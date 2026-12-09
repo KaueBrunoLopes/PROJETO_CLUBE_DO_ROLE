@@ -21,4 +21,4 @@
 
 Não há deploy automático. A conta Cloudflare, domínio, banco e segredos devem ser exclusivos deste projeto. Configure homologação e produção apenas após as decisões e gates. Não reutilize dados, código privado ou credenciais de outros projetos.
 
-**Privacidade:** o repositório estava público ao criar o kit. Não inserir documentos internos, dados pessoais, secrets ou políticas comerciais confidenciais. Tornar privado antes de incorporar materiais internos.
+**Visibilidade aprovada (09/12/2026):** manter público durante desenvolvimento e homologação para aproveitar GitHub Actions em runners padrão; tornar privado antes da publicação comercial. A privacidade posterior não revoga cópias anteriores. Não inserir dados reais, segredos, estratégias ou documentos comerciais confidenciais; utilizar versões sanitizadas e manter materiais integrais fora do Git público. Não há autorização para produção.

@@ -10,3 +10,5 @@ Leia docs/00-ESTADO-ATUAL.md, docs/01-DECISOES.md e docs/GUIA-DE-IMPLEMENTACAO.m
 - Use testes negativos e de concorrência. Não declarar sucesso sem logs reais. Não ocultar bloqueios. Não enfraquecer testes para passar CI.
 - Ao concluir uma etapa, registrar SHA, ambiente, testes, pendências, próxima ação e decisões no estado atual.
 - Materiais conceituais externos do proprietário devem ser lidos quando fornecidos em ambiente privado. Este arquivo não os substitui.
+
+- DEC-BASE-08: manter o GitHub público durante desenvolvimento/homologação; tornar privado antes do lançamento. Não bloquear entrevistas ou tarefas seguras por visibilidade pública. Registrar somente decisões não confidenciais; manter materiais integrais restritos e utilizar extratos sanitizados. CI com runners padrão e permissões mínimas, sem segredos em workflows de PR não confiáveis. Revisar histórico, logs e artefatos antes da transição.
