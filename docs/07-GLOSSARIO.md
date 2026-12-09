@@ -1,0 +1,12 @@
+# Glossário
+- Assinante: identidade individual autenticada, não necessariamente com acesso ativo.
+- Cobrança: obrigação financeira no provedor; não é direito de acesso.
+- Direito de acesso: permissão temporal derivada de contrato/política.
+- Oferta: condições versionadas de benefício disponibilizado por parceiro.
+- Cupom/direito de uso: elegibilidade individual sujeita a limites e ciclo definidos.
+- Resgate: confirmação persistida do consumo; exibir QR não é consumir.
+- Unidade: local autorizado de um parceiro.
+- Idempotência: repetição da mesma operação não gera efeito adicional.
+- Conciliação: comparação do estado financeiro do provedor com registros locais.
+- Snapshot: registro da regra/preço vigente no momento relevante.
+- Gate: conjunto de evidências necessárias para mudar de etapa.
