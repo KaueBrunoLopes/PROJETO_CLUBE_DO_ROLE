@@ -28,6 +28,8 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "Falta o segredo CLOUDFLARE_API_TOKEN"; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Falta o segredo CLOUDFLARE_ACCOUNT_ID"; exit 1; }
           ! grep -q 'PREENCHER_APOS_CRIAR' <(sed -n '/\[env.homolog\]/,/\[env.production\]/p' wrangler.toml) || { echo "Preencha o database_id de homologação no wrangler.toml"; exit 1; }
+      - name: Permissões do token (diagnóstico)
+        run: npx wrangler whoami
       - name: Migrations do banco de homologação
         run: npx wrangler d1 migrations apply clube-role-homolog --remote --env homolog
       - name: Publicar Worker de homologação
