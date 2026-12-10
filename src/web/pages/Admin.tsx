@@ -152,7 +152,9 @@ function Edicoes() {
 
 // ---------- Catálogo ----------
 type Partner = { id: string; name: string; category_id: string; category: string; description: string | null; instagram: string | null; site: string | null; contact_name: string | null; contact_phone: string | null; contact_email: string | null; active: number; ext_ref: string | null };
-type Loc = { id: string; partner_id: string; city_id: string; name: string; address: string; district: string | null; phone: string | null; hours: string | null; active: number };
+type Loc = { id: string; partner_id: string; city_id: string; name: string; address: string; district: string | null; phone: string | null; hours: string | null; active: number; lat: number | null; lng: number | null; geo_source: string | null; geo_checked_at: number | null; maps_url: string | null; checked?: boolean };
+const GEO_SOURCE: Record<string, string> = { LINK: 'link do Google Maps', MANUAL: 'digitado no painel', SUGESTAO: 'sugestão pelo endereço (OpenStreetMap)' };
+const geoState = (l: Loc) => (l.lat === null || l.lng === null ? 'sem ponto' : l.geo_checked_at ? null : 'ponto a conferir');
 type Offer = { id: string; partner_id: string; city_id: string; status: string; version: number; title: string; type: string; value: number | null; cap_cents: number | null; eligible_items: string | null; excluded_items: string | null; days_mask: number; start_min: number | null; end_min: number | null; min_people: number | null; usage_limit: number; ref_value_cents: number | null; rules_text: string | null; location_ids: string | null };
 const OFFER_STATUS: Record<string, string> = { DRAFT: 'Rascunho', PUBLISHED: 'Publicada', PAUSED: 'Pausada', ENDED: 'Encerrada' };
 
@@ -162,6 +164,7 @@ function Catalogo() {
   const [q, setQ] = useState('');
   const [editP, setEditP] = useState<Partial<Partner> | null>(null);
   const [editL, setEditL] = useState<Partial<Loc> | null>(null);
+  const [geoMsg, setGeoMsg] = useState('');
   const [editO, setEditO] = useState<(Partial<Offer> & { locs: string[] }) | null>(null);
   const a = useAction();
   if (c.loading && !c.data) return <Loading />;
@@ -178,9 +181,23 @@ function Catalogo() {
   const saveL = async (e: React.FormEvent) => {
     e.preventDefault();
     const l = editL!;
-    const b = { partnerId: l.partner_id, cityId: l.city_id, name: l.name, address: l.address, district: l.district || null, phone: l.phone || null, hours: l.hours || null, active: l.active !== 0 };
+    const geo = { lat: l.lat ?? null, lng: l.lng ?? null, source: l.geo_source ?? null, mapsUrl: l.maps_url || null, checked: !!l.checked };
+    const b = { partnerId: l.partner_id, cityId: l.city_id, name: l.name, address: l.address, district: l.district || null, phone: l.phone || null, hours: l.hours || null, active: l.active !== 0, geo };
     if (await a.run(() => (l.id ? put(`/api/admin/locations/${l.id}`, b) : post('/api/admin/locations', b)))) done();
   };
+  const readLink = () => a.run(async () => {
+    const r = await post<{ lat: number; lng: number; source: string }>('/api/admin/geo/resolve', { mapsUrl: editL!.maps_url });
+    setEditL({ ...editL!, lat: r.lat, lng: r.lng, geo_source: r.source, checked: false });
+  });
+  const suggest = () => a.run(async () => {
+    const r = await post<{ lat: number; lng: number; source: string }>(`/api/admin/locations/${editL!.id}/geo-suggest`);
+    setEditL({ ...editL!, lat: r.lat, lng: r.lng, geo_source: r.source, checked: false });
+  });
+  const fillPending = () => a.run(async () => {
+    const r = await post<{ processed: Array<{ found: boolean }>; pendingToCheck: number }>('/api/admin/geo/fill-pending');
+    setGeoMsg(`${r.processed.filter(x => x.found).length} de ${r.processed.length} unidades localizadas agora. ${r.pendingToCheck} aguardando conferência.`);
+    c.reload();
+  });
   const saveO = async (e: React.FormEvent) => {
     e.preventDefault();
     const o = editO!;
@@ -218,6 +235,25 @@ function Catalogo() {
       <Field label="Bairro"><input value={editL.district ?? ''} onChange={e => setEditL({ ...editL, district: e.target.value })} /></Field>
       <Field label="Telefone"><input value={editL.phone ?? ''} onChange={e => setEditL({ ...editL, phone: e.target.value })} /></Field>
       <Field label="Horário de funcionamento"><input value={editL.hours ?? ''} onChange={e => setEditL({ ...editL, hours: e.target.value })} /></Field>
+      <fieldset className="span stack">
+        <legend>Localização (Perto de mim e Como chegar)</legend>
+        <Field label="Link do Google Maps ou coordenadas" help="No Google Maps: abra o lugar, toque em Compartilhar e cole o link. Ou cole “-20.7849, -51.7007”.">
+          <input value={editL.maps_url ?? ''} onChange={e => setEditL({ ...editL, maps_url: e.target.value })} />
+        </Field>
+        <div className="row wrap">
+          <button type="button" className="btn quiet" disabled={a.busy || !editL.maps_url} onClick={readLink}>Ler link</button>
+          {editL.id && <button type="button" className="btn quiet" disabled={a.busy} onClick={suggest}>Sugerir pelo endereço</button>}
+        </div>
+        <div className="row wrap">
+          <Field label="Latitude"><input inputMode="decimal" value={editL.lat ?? ''} onChange={e => setEditL({ ...editL, lat: e.target.value === '' ? null : Number(e.target.value.replace(',', '.')), geo_source: 'MANUAL', checked: false })} /></Field>
+          <Field label="Longitude"><input inputMode="decimal" value={editL.lng ?? ''} onChange={e => setEditL({ ...editL, lng: e.target.value === '' ? null : Number(e.target.value.replace(',', '.')), geo_source: 'MANUAL', checked: false })} /></Field>
+        </div>
+        {editL.lat != null && editL.lng != null && <>
+          <small className="muted">Origem: {GEO_SOURCE[editL.geo_source ?? 'MANUAL']}. <a href={`https://www.google.com/maps?q=${editL.lat},${editL.lng}`} target="_blank" rel="noreferrer">Abrir no Google Maps para conferir</a></small>
+          <label className="check"><input type="checkbox" checked={!!editL.checked} onChange={e => setEditL({ ...editL, checked: e.target.checked })} /> Conferi: o ponto está na porta do estabelecimento</label>
+        </>}
+        {editL.geo_source === 'SUGESTAO' && <small className="muted">Dados de endereço © colaboradores do OpenStreetMap.</small>}
+      </fieldset>
       <label className="check"><input type="checkbox" checked={editL.active !== 0} onChange={e => setEditL({ ...editL, active: e.target.checked ? 1 : 0 })} /> Ativa</label>
       <div className="row span"><button className="btn primary" disabled={a.busy}>Salvar</button><button type="button" className="link" onClick={done}>Cancelar</button></div>
       <ErrorBox error={a.error} />
@@ -254,12 +290,22 @@ function Catalogo() {
     <section className="stack">
       <div className="row wrap"><h1 className="h2">Parceiros e ofertas</h1><button className="btn quiet" onClick={() => setEditP({ active: 1 })}>Novo parceiro</button></div>
       <input className="search" type="search" placeholder="Buscar parceiro" value={q} onChange={e => setQ(e.target.value)} />
+      {(() => {
+        const pend = d.locations.filter(l => l.active && geoState(l));
+        return pend.length > 0 && (
+          <div className="card row wrap">
+            <span className="grow">{pend.filter(l => geoState(l) === 'sem ponto').length} unidade(s) sem ponto no mapa e {pend.filter(l => geoState(l) === 'ponto a conferir').length} a conferir. Elas ficam sem distância no “Perto de mim”.</span>
+            <button className="btn quiet" disabled={a.busy} onClick={fillPending}>{a.busy ? 'Localizando…' : 'Preencher pendentes'}</button>
+            {geoMsg && <small className="muted span" role="status">{geoMsg}</small>}
+          </div>
+        );
+      })()}
       <ErrorBox error={a.error} />
       {partners.map(p => (
         <article key={p.id} className="card stack">
           <div className="row wrap"><div><b>{p.name}</b> <Badge tone="member">{p.category}</Badge> {!p.active && <Badge tone="bad">inativo</Badge>}</div>
             <div className="row"><button className="link" onClick={() => setEditP(p)}>Editar</button><button className="link" onClick={() => setEditL({ partner_id: p.id, city_id: cities.data?.cities[0]?.id, active: 1 })}>+ Unidade</button><button className="link" onClick={() => setEditO({ partner_id: p.id, type: '2POR1', days_mask: 127, usage_limit: 1, status: 'PUBLISHED', locs: d.locations.filter(l => l.partner_id === p.id).map(l => l.id) })}>+ Oferta</button></div></div>
-          <small className="muted">Unidades: {d.locations.filter(l => l.partner_id === p.id).map(l => <button key={l.id} className="link" onClick={() => setEditL(l)}>{l.name}{l.active ? '' : ' (inativa)'}</button>)}</small>
+          <small className="muted">Unidades: {d.locations.filter(l => l.partner_id === p.id).map(l => <button key={l.id} className="link" onClick={() => setEditL({ ...l, checked: !!l.geo_checked_at })}>{l.name}{l.active ? '' : ' (inativa)'}{geoState(l) ? ` (${geoState(l)})` : ''}</button>)}</small>
           {d.offers.filter(o => o.partner_id === p.id).map(o => (
             <div key={o.id} className="item">
               <div className="grow"><span>{o.title}</span><small className="muted">v{o.version} · {o.type} · {o.usage_limit} uso(s)</small></div>

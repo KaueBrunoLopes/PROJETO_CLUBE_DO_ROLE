@@ -5,11 +5,13 @@ import { brl, date, dateTime, go, useAction, useLoad } from '../ui';
 import { BottomNav, Brand, Categorias, CrApp, CrError, CrLoading, Foot, Head, LOGO, Passos, RoundBack, Tag, Thumb, arte, benefitTag, grafite, initials, seal, type NavTab } from '../cliente';
 import { Icon } from '../icons';
 import { TermsGate, type Me } from './Comprar';
+import { Bairros, ComoChegar, Mapa, PertoBar, distanceLabel, districtsOf, usePerto, useGeoConfig, type MapPoint, type Perto } from '../perto';
+import { byProximity, distanceKm, isValidLatLng } from '../../shared/geo';
 
 type Offer = {
   id: string; title: string; type: string; value: number | null; benefit: string; when: string; availableNow: boolean; remaining: number; usage_limit: number; partner: string; partner_description: string | null;
   instagram: string | null; category: string; min_people: number | null; eligible_items: string | null; excluded_items: string | null; rules_text: string | null; ref_value_cents: number | null;
-  locations: Array<{ name: string; address: string; district: string | null; hours: string | null; phone: string | null }>;
+  locations: Array<{ id: string; name: string; address: string; district: string | null; hours: string | null; phone: string | null; lat: number | null; lng: number | null }>;
 };
 type Receipt = { receiptCode: string; at: number; offerTitle: string; partner: string; location: string; useNumber: number; usageLimit: number };
 type Ent = Me['entitlements'][number];
@@ -17,6 +19,8 @@ type Ent = Me['entitlements'][number];
 /** Área do assinante (V2): Início, Compras, Usar cupom, Histórico e Conta, com navegação flutuante. */
 export function Conta({ me, tab, reloadMe, logout }: { me: Me; tab?: string; reloadMe: () => void; logout: () => void }) {
   const [open, setOpen] = useState<Offer | null>(null);
+  // Fica no topo para não perder a localização ao abrir e fechar uma oferta (só em memória, DEC-037).
+  const perto = usePerto();
   if (!me.termsAccepted) return <TermsGate me={me} onDone={reloadMe} />;
   const active = me.entitlements.find(e => e.status === 'ACTIVE' && e.valid_from <= me.now && me.now < e.valid_until);
   // Comprou uma edição que ainda não começou: o acesso já é dele, só passa a valer na data da edição (definida no painel).
@@ -26,10 +30,10 @@ export function Conta({ me, tab, reloadMe, logout }: { me: Me; tab?: string; rel
   const on: NavTab = t === 'presente' ? 'perfil' : t;
   const first = me.user.name?.split(' ')[0];
   // Oferta aberta: tela própria, sem a navegação (botão fixo embaixo); o cupom é sempre Noite.
-  if (open) return <Detalhe offer={open} onBack={() => setOpen(null)} />;
+  if (open) return <Detalhe offer={open} onBack={() => setOpen(null)} perto={perto} />;
   return (
     <CrApp nav={<BottomNav on={on} />}>
-      {(t === 'inicio' || t === 'cupons') && <Inicio me={me} first={first} active={active} upcoming={upcoming} suspended={suspended} onOpen={setOpen} lista={t === 'cupons'} />}
+      {(t === 'inicio' || t === 'cupons') && <Inicio me={me} first={first} active={active} upcoming={upcoming} suspended={suspended} onOpen={setOpen} lista={t === 'cupons'} perto={perto} />}
       {t === 'compras' && <><Head title="Compras" lifted /><div className="cr-scroll lift"><Compras /></div></>}
       {t === 'uso' && <Uso />}
       {t === 'perfil' && <Perfil me={me} plan={active ?? upcoming} logout={logout} />}
@@ -38,7 +42,7 @@ export function Conta({ me, tab, reloadMe, logout }: { me: Me; tab?: string; rel
   );
 }
 
-function Inicio({ me, first, active, upcoming, suspended, onOpen, lista }: { me: Me; first?: string; active?: Ent; upcoming?: Ent; suspended: boolean; onOpen: (o: Offer) => void; lista: boolean }) {
+function Inicio({ me, first, active, upcoming, suspended, onOpen, lista, perto }: { me: Me; first?: string; active?: Ent; upcoming?: Ent; suspended: boolean; onOpen: (o: Offer) => void; lista: boolean; perto: Perto }) {
   const [q, setQ] = useState('');
   const city = (active ?? upcoming ?? me.entitlements[0])?.city;
   return (
@@ -57,7 +61,7 @@ function Inicio({ me, first, active, upcoming, suspended, onOpen, lista }: { me:
             {city && <span className="cidade"><Icon name="pin" size={14} />{city}</span>}
           </label>
         )}
-        {active ? <Catalogo citySlug={active.city_slug} q={q} onOpen={onOpen} until={active.valid_until} edition={active.edition} lista={lista} />
+        {active ? <Catalogo citySlug={active.city_slug} q={q} onOpen={onOpen} until={active.valid_until} edition={active.edition} lista={lista} perto={perto} />
           : upcoming ? <>
             <div className="cr-destaque"><div><div className="k">Acesso garantido</div><div className="m" style={{ textAlign: 'left' }}>{upcoming.edition} · {upcoming.city}</div></div><span className="v">{date(upcoming.valid_from)}</span></div>
             <p className="cr-alert">Sua assinatura está confirmada. Os cupons ficam disponíveis a partir de {date(upcoming.valid_from)}. <a className="cr-link" href="#/">Ver parceiros</a></p>
@@ -76,31 +80,47 @@ function Inicio({ me, first, active, upcoming, suspended, onOpen, lista }: { me:
 }
 
 const livre = (o: Offer) => o.availableNow && o.remaining > 0;
-function Catalogo({ citySlug, q, onOpen, until, edition, lista }: { citySlug: string; q: string; onOpen: (o: Offer) => void; until: number; edition: string; lista: boolean }) {
+function Catalogo({ citySlug, q, onOpen, until, edition, lista, perto }: { citySlug: string; q: string; onOpen: (o: Offer) => void; until: number; edition: string; lista: boolean; perto: Perto }) {
   const l = useLoad(() => get<{ city: string; offers: Offer[] }>(`/api/offers?city=${citySlug}`), [citySlug]);
+  const geo = useGeoConfig();
   const [cat, setCat] = useState<string | null>(null);
+  const [bairro, setBairro] = useState<string | null>(null);
+  const [agora, setAgora] = useState(false);
+  const [radius, setRadius] = useState<number | null>(null);
+  const [view, setView] = useState<'lista' | 'mapa'>('lista');
   const offers = l.data?.offers ?? [];
   const cats = useMemo(() => [...new Set(offers.map(o => o.category))], [offers]);
-  const shown = offers.filter(o => (!cat || o.category === cat) && (!q || `${o.title} ${o.partner}`.toLowerCase().includes(q.toLowerCase())));
+  const bairros = useMemo(() => districtsOf(offers.flatMap(o => o.locations)), [offers]);
+  const filtered = offers.filter(o => (!cat || o.category === cat) && (!q || `${o.title} ${o.partner}`.toLowerCase().includes(q.toLowerCase()))
+    && (!bairro || o.locations.some(x => x.district?.trim() === bairro)) && (!agora || livre(o)));
+  // DEC-038: a ordem do admin vale até a pessoa tocar em "Perto de mim"; aí ordena pela unidade mais próxima.
+  const near = perto.status === 'on' && perto.origin ? byProximity(filtered, perto.origin, o => o.locations, radius) : null;
+  const shown = near ? near.map(n => n.item) : filtered;
+  const km = new Map(near?.map(n => [n.item.id, n.km]) ?? []);
   const now = offers.filter(livre).length;
   if (l.loading && !l.data) return <CrLoading />;
   if (l.error) return <CrError error={l.error} onRetry={l.reload} />;
+  const filtrando = !!near || agora || !!bairro;
   // Cada oferta aparece uma vez só: as disponíveis agora em destaque, o resto na lista.
-  const destaque = lista ? [] : shown.filter(livre).slice(0, 6);
-  const resto = shown.filter(o => !destaque.includes(o)).sort((a, b) => Number(livre(b)) - Number(livre(a)));
+  const destaque = lista || filtrando ? [] : shown.filter(livre).slice(0, 6);
+  const resto = shown.filter(o => !destaque.includes(o));
+  if (!near) resto.sort((a, b) => Number(livre(b)) - Number(livre(a)));
   return (
     <>
       {cats.length > 1 && <Categorias cats={cats} on={cat} set={setCat} />}
+      <PertoBar perto={perto} radii={geo.radiusKm} radius={radius} setRadius={setRadius} agora={agora} setAgora={setAgora} view={view} setView={setView} />
+      {perto.status !== 'on' && <Bairros all={bairros} on={bairro} set={setBairro} />}
+      {view === 'mapa' && <Mapa points={mapPoints(shown, onOpen)} origin={perto.origin} styleUrl={geo.mapStyle} city={l.data?.city} />}
       {lista
         ? <Passos items={['Escolha o benefício', 'Gere o código no balcão', 'O atendente confirma']} />
         : <div className="cr-destaque"><div><div className="k">{now ? 'Pra usar agora' : 'Na sua assinatura'}</div><div className="v">{now || offers.length}</div></div><span className="m">{edition}<br />até {date(until - 1)}</span></div>}
-      {destaque.length > 0 && <>
+      {view === 'lista' && destaque.length > 0 && <>
         <div className="cr-sec"><h2>Em destaque</h2></div>
         <div className="cr-carousel">{destaque.map(o => <OfferCard key={o.id} o={o} onOpen={onOpen} />)}</div>
       </>}
-      {resto.length > 0 && <>
-        <div className="cr-sec"><h2>{lista ? 'Benefícios' : destaque.length ? 'Mais benefícios' : 'Benefícios'}</h2><span className="cr-caption cr-muted">{shown.length} de {offers.length}</span></div>
-        <div className="cr-stack">{resto.map(o => <OfferRow key={o.id} o={o} onOpen={onOpen} />)}</div>
+      {view === 'lista' && resto.length > 0 && <>
+        <div className="cr-sec"><h2>{near ? 'Mais perto de você' : lista ? 'Benefícios' : destaque.length ? 'Mais benefícios' : 'Benefícios'}</h2><span className="cr-caption cr-muted">{shown.length} de {offers.length}</span></div>
+        <div className="cr-stack">{resto.map(o => <OfferRow key={o.id} o={o} onOpen={onOpen} km={km.get(o.id)} />)}</div>
       </>}
       {!shown.length && <p className="cr-muted" style={{ textAlign: 'center' }}>Nenhum benefício encontrado.</p>}
     </>
@@ -122,13 +142,26 @@ function OfferCard({ o, onOpen }: { o: Offer; onOpen: (o: Offer) => void }) {
   );
 }
 
-function OfferRow({ o, onOpen }: { o: Offer; onOpen: (o: Offer) => void }) {
+/** Um pino por unidade; o toque abre o primeiro benefício daquela unidade. */
+function mapPoints(offers: Offer[], onOpen: (o: Offer) => void): MapPoint[] {
+  const by = new Map<string, MapPoint & { titles: string[] }>();
+  for (const o of offers) for (const x of o.locations) {
+    if (!isValidLatLng({ lat: x.lat ?? undefined, lng: x.lng ?? undefined })) continue;
+    const p = by.get(x.id) ?? { id: x.id, lat: x.lat!, lng: x.lng!, title: o.partner, titles: [], onOpen: () => onOpen(o), dest: x };
+    p.titles.push(o.title);
+    p.subtitle = `${x.name}${x.district ? ` · ${x.district}` : ''} — ${p.titles.join(' · ')}`;
+    by.set(x.id, p);
+  }
+  return [...by.values()];
+}
+
+function OfferRow({ o, onOpen, km }: { o: Offer; onOpen: (o: Offer) => void; km?: number | null }) {
   return (
     <button type="button" className="cr-orow" onClick={() => onOpen(o)} disabled={o.remaining === 0}>
       <span className={`tile bg-${arte(o.partner)}`} aria-hidden="true">{seal(o.type, o.value)[0]}</span>
       <span className="body">
         <b>{o.partner}</b>
-        <span className="meta">{o.title}{o.locations[0]?.district ? ` · ${o.locations[0].district}` : ''}</span>
+        <span className="meta">{km !== undefined && km !== null && <span className="cr-dist">{distanceLabel(km)} · </span>}{o.title}{o.locations[0]?.district ? ` · ${o.locations[0].district}` : ''}</span>
         <span className="tags">
           <Tag tone="sol">{benefitTag(o.type, o.value)}</Tag>
           {o.remaining === 0 ? <Tag>Usado</Tag> : o.availableNow ? <Tag tone="ok">Disponível</Tag> : <Tag>Fora do horário</Tag>}
@@ -139,13 +172,17 @@ function OfferRow({ o, onOpen }: { o: Offer; onOpen: (o: Offer) => void }) {
   );
 }
 
-function Detalhe({ offer: o, onBack }: { offer: Offer; onBack: () => void }) {
+function Detalhe({ offer: o, onBack, perto }: { offer: Offer; onBack: () => void; perto: Perto }) {
   const [coupon, setCoupon] = useState<{ challengeId: string; qr: string; shortCode: string; expiresAt: number } | null>(null);
   const [confirm, setConfirm] = useState(false);
   const a = useAction();
   const gen = () => a.run(async () => { setCoupon(await post(`/api/offers/${o.id}/challenge`)); setConfirm(false); });
   if (coupon) return <Cupom coupon={coupon} offer={o} onClose={onBack} onRenew={gen} />;
-  const loc = o.locations[0];
+  const origin = perto.status === 'on' ? perto.origin : null;
+  const dist = (x: Offer['locations'][number]) => (origin && isValidLatLng({ lat: x.lat ?? undefined, lng: x.lng ?? undefined }) ? distanceKm(origin, { lat: x.lat!, lng: x.lng! }) : null);
+  // Com "Perto de mim" ligado, a unidade mais próxima vem primeiro.
+  const locs = origin ? byProximity(o.locations, origin, x => [x]).map(n => n.item) : o.locations;
+  const loc = locs[0];
   const [v, r] = seal(o.type, o.value);
   return (
     <CrApp cta>
@@ -160,7 +197,8 @@ function Detalhe({ offer: o, onBack }: { offer: Offer; onBack: () => void }) {
           <span style={{ fontSize: 15, fontWeight: 600 }}>{o.title}</span>
         </div>
         <p className="cr-muted" style={{ margin: '-8px 0 0', fontSize: 15 }}>{o.benefit}{o.partner_description ? `. ${o.partner_description}` : ''}</p>
-        {loc && <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14, fontWeight: 600, marginTop: -8 }}><Icon name="pin" size={16} />{loc.address}{loc.district ? `, ${loc.district}` : ''}</span>}
+        {loc && <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14, fontWeight: 600, marginTop: -8 }}><Icon name="pin" size={16} />{loc.address}{loc.district ? `, ${loc.district}` : ''}{dist(loc) !== null && <span className="cr-dist"> · {distanceLabel(dist(loc))}</span>}</span>}
+        {loc && <ComoChegar loc={loc} />}
         <div className="cr-chips">
           <span className="cr-chip"><Icon name="calendar" size={15} />{o.when}</span>
           <span className="cr-chip"><Icon name="ticket" size={15} />Usos nesta edição: {o.usage_limit - o.remaining} de {o.usage_limit}</span>
@@ -175,7 +213,7 @@ function Detalhe({ offer: o, onBack }: { offer: Offer; onBack: () => void }) {
             {o.eligible_items && <li><b>Vale para:</b> {o.eligible_items}</li>}
             {o.excluded_items && <li><b>Não vale para:</b> {o.excluded_items}</li>}
             {o.rules_text && <li style={{ whiteSpace: 'pre-wrap' }}>{o.rules_text}</li>}
-            {o.locations.map((l, i) => <li key={i}><b>{l.name}:</b> {l.address}{l.district ? `, ${l.district}` : ''}{l.hours ? ` · ${l.hours}` : ''}{l.phone ? ` · ${l.phone}` : ''}</li>)}
+            {locs.map((l, i) => <li key={i}><b>{l.name}:</b> {l.address}{l.district ? `, ${l.district}` : ''}{l.hours ? ` · ${l.hours}` : ''}{l.phone ? ` · ${l.phone}` : ''}{dist(l) !== null ? ` · ${distanceLabel(dist(l))}` : ''}{locs.length > 1 && <> <ComoChegar loc={l} /></>}</li>)}
           </ul>
         </section>
         {o.instagram && <a className="cr-link" style={{ alignSelf: 'flex-start', padding: 0 }} href={`https://instagram.com/${o.instagram.replace(/^@/, '')}`} target="_blank" rel="noreferrer">{o.instagram}</a>}

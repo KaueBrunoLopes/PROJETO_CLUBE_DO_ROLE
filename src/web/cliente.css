@@ -240,3 +240,22 @@ a.cr-row, button.cr-row { cursor: pointer; }
   .cr-grafite-titulo { font-size: 60px; }
 }
 @media (prefers-reduced-motion: reduce) { .cr-btn-primary:active { transform: none; } }
+
+/* Proximidade e mapa (DEC-035..039): só tokens V2. */
+.cr-perto { display: flex; flex-direction: column; gap: 6px; }
+.cr-perto .cr-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--margem-tela)); padding: 2px var(--margem-tela) 4px; }
+.cr-perto .cr-chips::-webkit-scrollbar { display: none; }
+.cr-perto button.cr-chip { flex: none; white-space: nowrap; }
+.cr-perto .cr-note { margin: 0; }
+.cr-bairro { min-height: var(--toque-minimo); border-radius: var(--radius-pilula); background: var(--papel); border: var(--borda-fina); display: flex; align-items: center; gap: 8px; padding: 0 14px; color: var(--asfalto); }
+.cr-bairro select { flex: 1; min-width: 0; border: 0; background: none; min-height: 42px; font: 700 14px/1 var(--font-texto); color: var(--asfalto); outline: none; }
+.cr-dist { font-weight: 700; color: var(--asfalto); white-space: nowrap; }
+a.cr-chip { text-decoration: none; min-height: var(--toque-minimo); padding: 0 16px; font-size: 14px; }
+.cr-mapa { height: min(62vh, 520px); border-radius: var(--radius-card); border: var(--borda-adesivo); box-shadow: var(--sombra-adesivo); overflow: hidden; background: var(--giz-suave); }
+.cr-mapa-pin { width: 44px; height: 44px; display: flex; align-items: flex-start; justify-content: center; background: none; border: 0; padding: 0; cursor: pointer; }
+.cr-mapa-pin .gota { width: 28px; height: 28px; margin-top: 4px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--sol); border: 3px solid var(--asfalto); }
+.cr-mapa-eu { width: 18px; height: 18px; border-radius: 50%; background: var(--ceu); border: 3px solid var(--papel); box-shadow: 0 0 0 6px color-mix(in srgb, var(--ceu) 25%, transparent); }
+.cr-mapa-pop { display: flex; flex-direction: column; gap: 4px; font: 400 14px/1.3 var(--font-texto); color: var(--asfalto); }
+.cr-mapa-pop b { font-weight: 800; font-size: 15px; }
+.cr-mapa-pop .acoes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.cr-mapa-pop .cr-chip { min-height: 36px; padding: 0 12px; font-size: 13px; }

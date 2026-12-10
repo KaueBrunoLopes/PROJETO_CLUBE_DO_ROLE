@@ -11,13 +11,13 @@ import { editionOnSale, quote, redeemGift, requestRefund, startPurchase, type Ed
 import { activeEntitlement, issueChallenge, receiptByChallenge } from '../lib/redeem';
 import { describeBenefit, type OfferType } from '../../shared/offers';
 import { describeDays, formatMinutes, isWithinSchedule } from '../../shared/schedule';
-import { DEFAULT_RADIUS_KM, parseRadiusOptions } from '../../shared/geo';
+import { DEFAULT_MAP_STYLE, DEFAULT_RADIUS_KM, parseRadiusOptions } from '../../shared/geo';
 
 export async function publicConfig(env: Env) {
   const terms = await env.DB.prepare("SELECT value FROM settings WHERE key='terms_version'").first<{ value: string }>();
   const radius = await env.DB.prepare("SELECT value FROM settings WHERE key='geo_radius_km'").first<{ value: string }>();
   const radiusKm = parseRadiusOptions(radius?.value);
-  return json({ env: env.APP_ENV, termsVersion: terms?.value, turnstileSiteKey: env.TURNSTILE_SITE_KEY ?? null, google: !!env.GOOGLE_CLIENT_ID, geo: { radiusKm: radiusKm.length ? radiusKm : DEFAULT_RADIUS_KM } });
+  return json({ env: env.APP_ENV, termsVersion: terms?.value, turnstileSiteKey: env.TURNSTILE_SITE_KEY ?? null, google: !!env.GOOGLE_CLIENT_ID, geo: { radiusKm: radiusKm.length ? radiusKm : DEFAULT_RADIUS_KM, mapStyle: env.MAP_STYLE_URL || DEFAULT_MAP_STYLE } });
 }
 
 export async function publicCities(env: Env) {

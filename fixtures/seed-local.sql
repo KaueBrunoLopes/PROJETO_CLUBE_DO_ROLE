@@ -12,6 +12,9 @@ INSERT OR IGNORE INTO locations(id,partner_id,city_id,name,address,district,hour
   ('loc_demo1','ptn_demo1','cty_tl','Centro','Rua Exemplo, 100','Centro','Ter a dom, 18h–23h',0,0),
   ('loc_demo2','ptn_demo2','cty_tl','Lagoa Maior','Av. Exemplo, 200','Lagoa','Todos os dias, 16h–1h',0,0),
   ('loc_demo3','ptn_demo3','cty_tl','Jardim','Rua Fictícia, 30','Jardim','Seg a sáb, 9h–19h',0,0);
+-- Pontos fictícios em Três Lagoas para testar "Perto de mim" (o terceiro fica sem ponto de propósito).
+UPDATE locations SET lat=-20.7849,lng=-51.7007,geo_source='MANUAL',geo_checked_at=0 WHERE id='loc_demo1' AND lat IS NULL;
+UPDATE locations SET lat=-20.7935,lng=-51.7120,geo_source='MANUAL',geo_checked_at=0 WHERE id='loc_demo2' AND lat IS NULL;
 INSERT OR IGNORE INTO offers(id,partner_id,city_id,status,created_at,updated_at) VALUES
   ('ofr_demo1','ptn_demo1','cty_tl','PUBLISHED',0,0),('ofr_demo2','ptn_demo2','cty_tl','PUBLISHED',0,0),('ofr_demo3','ptn_demo3','cty_tl','PUBLISHED',0,0);
 INSERT OR IGNORE INTO offer_versions(id,offer_id,version,title,type,value,cap_cents,eligible_items,days_mask,usage_limit,ref_value_cents,rules_text,created_at) VALUES

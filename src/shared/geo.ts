@@ -7,7 +7,8 @@ export type LatLng = { lat: number; lng: number };
 const EARTH_RADIUS_KM = 6371.0088;
 const rad = (d: number) => (d * Math.PI) / 180;
 
-export function isValidLatLng(p: Partial<LatLng> | null | undefined): p is LatLng {
+type MaybePoint = { lat?: number | null; lng?: number | null } | null | undefined;
+export function isValidLatLng(p: MaybePoint): p is LatLng {
   return !!p && typeof p.lat === 'number' && typeof p.lng === 'number' && Number.isFinite(p.lat) && Number.isFinite(p.lng)
     && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180 && !(p.lat === 0 && p.lng === 0);
 }
@@ -31,7 +32,7 @@ export function formatDistance(km: number): string {
  * (DEC-038: a ordem do admin continua valendo como desempate e para quem não tem coordenada).
  * radiusKm null = cidade toda.
  */
-export function byProximity<T>(items: T[], origin: LatLng, points: (item: T) => Array<Partial<LatLng> | null | undefined>, radiusKm: number | null = null) {
+export function byProximity<T>(items: T[], origin: LatLng, points: (item: T) => MaybePoint[], radiusKm: number | null = null) {
   const scored = items.map((item, index) => {
     const ds = points(item).filter(isValidLatLng).map(p => distanceKm(origin, p));
     return { item, index, km: ds.length ? Math.min(...ds) : null };
@@ -104,3 +105,6 @@ export function parseRadiusOptions(value: string | null | undefined): number[] {
   return [...new Set(out)].sort((a, b) => a - b).slice(0, 4);
 }
 export const DEFAULT_RADIUS_KM = [2, 5];
+
+/** Mapa base gratuito e sem chave (homologação). Atribuição OpenStreetMap/OpenMapTiles/OpenFreeMap aparece no mapa. */
+export const DEFAULT_MAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty';

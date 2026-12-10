@@ -28,6 +28,7 @@
     "@fontsource/permanent-marker": "^5.3.1",
     "@fontsource/sedgwick-ave-display": "^5.3.1",
     "jsqr": "^1.4.0",
+    "maplibre-gl": "^5.24.1",
     "qrcode": "^1.5.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
