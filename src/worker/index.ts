@@ -115,6 +115,16 @@ export async function queueExpiryNotices(env: Env, days = 15): Promise<number> {
   return rows.results.length;
 }
 
+/** Limpeza de dados temporários (códigos de login, sessões vencidas, janelas de limite). */
+export async function cleanup(env: Env) {
+  const t = now();
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM login_codes WHERE expires_at<?').bind(t - 86400000),
+    env.DB.prepare('DELETE FROM sessions WHERE expires_at<? OR revoked_at<?').bind(t, t - 86400000),
+    env.DB.prepare('DELETE FROM rate_limits WHERE window_start<?').bind(t - 86400000),
+  ]);
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
@@ -129,6 +139,7 @@ export default {
       await step('reconcile', () => reconcile(env, 30));
       await step('expiry', () => queueExpiryNotices(env));
       await step('outbox', () => drainOutbox(env, 50));
+      await step('cleanup', () => cleanup(env));
     })());
   },
 } satisfies ExportedHandler<Env>;

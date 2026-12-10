@@ -112,3 +112,19 @@ describe('roteador da API', () => {
     expect((await handleApi(env, new Request('https://app.test/api/health'), ctx)).status).toBe(503);
   });
 });
+
+describe('rotinas agendadas', () => {
+  it('limpeza remove códigos e sessões vencidos e aviso de vencimento sai uma vez só', async () => {
+    const { cleanup, queueExpiryNotices } = await import('../../src/worker/index');
+    const w = await world();
+    await w.run("INSERT INTO login_codes(id,email,code_hash,expires_at,created_at) VALUES('lgc_old','x@x.com',?,1,1)", 'a'.repeat(64));
+    await w.run("INSERT INTO sessions(token_hash,user_id,created_at,expires_at) VALUES(?,'usr_bob',1,2)", 'b'.repeat(64));
+    await cleanup(w.env);
+    expect(await w.count('SELECT COUNT(*) n FROM login_codes')).toBe(0);
+    expect(await w.count('SELECT COUNT(*) n FROM sessions')).toBe(0);
+    await w.run("UPDATE entitlements SET valid_until=? WHERE id='ent_ana'", w.t + 10 * 86400000);
+    expect(await queueExpiryNotices(w.env)).toBe(1);
+    await queueExpiryNotices(w.env);
+    expect(await w.count("SELECT COUNT(*) n FROM outbox WHERE kind='EXPIRY_NOTICE'")).toBe(1);
+  });
+});
