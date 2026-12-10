@@ -1,10 +1,8 @@
 name: Publicar homologação
 # Publica só a HOMOLOGAÇÃO (workers.dev), autorizada pelo Kaue em 10/12/2026. Nunca publica produção.
-# Roda em push na branch de construção do MVP e na main, ou manualmente (Actions › Publicar homologação).
+# Só manual (Actions › Publicar homologação › Run workflow): o Kaue pediu em 10/12 que nada seja publicado sem autorização dele.
 on:
   workflow_dispatch:
-  push:
-    branches: [main, claude/project-thread-ce5dcv]
 permissions:
   contents: read
 concurrency: deploy-homolog
