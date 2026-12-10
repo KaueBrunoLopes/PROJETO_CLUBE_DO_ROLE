@@ -1,6 +1,6 @@
 # 07 — Arquitetura e dados
 
-Estado: **PROPOSTA (P2 em preparação)** · Atualizado em 10/12/2026 (Rodadas 1 a 4 e decisões técnicas DEC-T01 a T12) · Não é migration aprovada nem autorização para codificar.
+Estado: **PROPOSTA (P2 em preparação)** · Atualizado em 10/12/2026 (DEC-001 a 034 e DEC-T01 a T12) · Não é migration aprovada nem autorização para codificar.
 
 Este documento descreve como o Clube do Rolê funciona por dentro: as frentes de uso, os componentes, os fluxos críticos (compra, pagamento, acesso e resgate), o modelo lógico de dados e o isolamento de ambientes. A versão visual, com diagramas, está na página "Fluxo do sistema e plano de entrega", publicada para o proprietário.
 
@@ -12,7 +12,7 @@ Convenção de status usada aqui:
 
 Decisões já tomadas que este documento respeita: Asaas como provedor de pagamentos; conta Cloudflare, conta GitHub e domínio próprios e independentes de outros projetos; stack preferencial React + TypeScript + Vite + PWA e Cloudflare Workers + D1 + R2 + Turnstile; ambientes dev, homologação e produção isolados; publicação só com autorização explícita; nome comercial **Clube do Rolê**.
 
-Decisões de negócio das Rodadas 1 a 4 que moldam a arquitetura (10/12/2026): o Clube do Rolê **já existe em versão impressa**, com parceiros e vendas, e o projeto é a sua versão digital, não um piloto; catálogo **multissegmento**; primeira cidade **Três Lagoas-MS**, com **uma assinatura por cidade** e direitos independentes quando houver mais cidades; cupons e área do assinante **só para quem pagou**; o parceiro banca o desconto, **sem repasse nem split**; **sem integração com o Orquestra**; titular MEI já existente; acesso **por edição com datas fixas**, compra **avulsa** sem renovação automática; quatro tipos de oferta no lançamento; cupom de **uso único por edição**; **o digital lança junto com uma nova edição e o impresso deixa de ser vendido**, sem sobreposição; **datas, edições e preços configuráveis no painel central**, nunca fixos no código; conta individual (acompanhante permitido, só o titular resgata); login sem custo por uso; CPF coletado só pelo checkout do Asaas; maiores de 18 anos; compra de presente por código; pagamento por Pix, cartão e cartão parcelado no checkout hospedado do Asaas; venda **só online** e só com edição à venda; nota fiscal emitida pelo Asaas. Prazo: **lançamento em janeiro de 2027** (ver doc 10).
+Decisões de negócio das Rodadas 1 a 4 que moldam a arquitetura (10/12/2026): o Clube do Rolê **já existe em versão impressa**, com parceiros e vendas, e o projeto é a sua versão digital, não um piloto; catálogo **multissegmento**; primeira cidade **Três Lagoas-MS**, com **uma assinatura por cidade** e direitos independentes quando houver mais cidades; cupons e área do assinante **só para quem pagou**; o parceiro banca o desconto, **sem repasse nem split**; **sem integração com o Orquestra**; titular MEI já existente; acesso **por edição com datas fixas**, compra **avulsa** sem renovação automática; quatro tipos de oferta no lançamento; cupom de **uso único por edição**; **o digital lança junto com uma nova edição e o impresso deixa de ser vendido**, sem sobreposição; **datas, edições e preços configuráveis no painel central**, nunca fixos no código; conta individual (acompanhante permitido, só o titular resgata); login sem custo por uso; CPF coletado só pelo checkout do Asaas; maiores de 18 anos; compra de presente por código; pagamento por Pix, cartão e cartão parcelado no checkout hospedado do Asaas; venda **só online** e só com edição à venda; nota fiscal emitida pelo Asaas. Validação no balcão pelo atendente logado no próprio celular (DEC-029); app web instalável, sem lojas (DEC-030). Prazo: **edição de lançamento de 05/01/2027 a 30/11/2027, digital em produção em 05/01** (DEC-031, doc 10).
 
 ## 1. Frentes do sistema
 
@@ -129,7 +129,7 @@ Renovação é uma nova compra avulsa para a próxima edição (DEC-011). Estorn
 
 ### 3.3 Resgate
 
-**HIPÓTESE (forma de validação na última rodada):** QR dinâmico de curta validade apresentado pelo cliente, lido (ou digitado como código curto) pelo operador autenticado da unidade, com confirmação final do parceiro.
+**APROVADO (DEC-029):** QR dinâmico de curta validade apresentado pelo cliente, lido (ou digitado como código curto) pelo operador autenticado da unidade, com confirmação final do parceiro.
 
 1. Cliente abre a oferta, lê as regras e pede o código. API verifica elegibilidade preliminar (acesso ativo, escopo, horário, limite) e emite um **desafio**: token aleatório e opaco, guardado como hash, vinculado a conta, oferta e unidade, com expiração curta.
 2. Operador lê o QR. API confere papel e unidade do operador e mostra só o necessário (oferta, regras, primeiro nome). Nada de dados financeiros. A conta é individual: o titular pode levar acompanhante quando a oferta prevê, mas só ele resgata (DEC-015).
@@ -189,7 +189,7 @@ Segredos fora do código, um conjunto por ambiente; MFA nas contas privilegiadas
 
 O clube já funciona em papel. A versão digital precisa receber o que existe, sem perder rastreabilidade:
 
-- **Carga inicial do catálogo:** parceiros, unidades e ofertas atuais entram por importação controlada no painel central (lote com origem, autor e data), passam por revisão e só então são publicados como versão 1 de cada oferta. As regras do impresso viram referência primária das regras executáveis.
+- **Carga inicial do catálogo:** parceiros, unidades e ofertas atuais entram por planilha importada no painel central (lote com origem, autor e data) ou por cadastro manual no mesmo painel (DEC-032), passam por revisão e só então são publicados como versão 1 de cada oferta. As regras do impresso viram referência primária das regras executáveis.
 - **Fim do impresso (DEC-014, DEC-014b, APROVADO):** o digital lança junto com uma nova edição e o impresso deixa de ser vendido. Não há sobreposição, então não há migração de clientes do livreto nem código de ativação do impresso. A data de início dessa edição é o prazo do MVP.
 
 ## 8. Decisões abertas que mexem na arquitetura
@@ -198,8 +198,6 @@ O clube já funciona em papel. A versão digital precisa receber o que existe, s
 |---|---|---|
 | Provedor de e-mail transacional | P2 | envio de código de login, recibos e aviso de vencimento |
 | Parâmetros de cada tipo de oferta (teto, arredondamento, itens elegíveis) | P5, configurável por oferta (DEC-T03) | campos do motor de regras, preenchidos na carga do catálogo |
-| Forma de validação no balcão | última rodada | QR lido pelo caixa ou código curto digitado; sem reservas e sem offline (DEC-T05) |
-| Site instalável ou app nas lojas (DEC-030) | última rodada | distribuição e prazo; lojas aumentam o tempo de publicação |
 | Volume, RPO/RTO, retenção técnica | P2, decisão técnica | backup, plano B do D1, observabilidade |
 
 ## 9. Relação com o kit de fundação (PR #1)
