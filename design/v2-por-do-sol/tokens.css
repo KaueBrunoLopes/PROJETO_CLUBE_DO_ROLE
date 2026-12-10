@@ -1,0 +1,35 @@
+/* Clube do Rolê — V2 Pôr do Sol. Gerado a partir de tokens.json. */
+:root {
+  --asfalto: #0D0C12;
+  --giz: #FFF8EC;
+  --papel: #FFFFFF;
+  --sol: #FFC21A;
+  --laranja: #FF7A1A;
+  --brasa: #F0412A;
+  --spray: #7A3CF0;
+  --ceu: #2E8BFF;
+  --tinta-suave: #4A4453;
+  --tinta-placeholder: #6B6475;
+  --giz-suave: #CFC8BC;
+  --linha: #E6DCC8;
+  --mapa: #F3E3C3;
+  --font-grafite: 'Sedgwick Ave Display', cursive;
+  --font-marker: 'Permanent Marker', cursive;
+  --font-numero: 'Anton', sans-serif;
+  --font-texto: 'Outfit', system-ui, sans-serif;
+  --radius-pilula: 999px;
+  --radius-card: 20px;
+  --radius-card-lista: 18px;
+  --radius-sheet: 28px;
+  --radius-cabecalho: 32px;
+  --radius-nav: 24px;
+  --borda-adesivo: 3px solid var(--asfalto);
+  --borda-fina: 2px solid var(--asfalto);
+  --sombra-adesivo: 4px 4px 0 var(--asfalto);
+  --sombra-card: 5px 5px 0 var(--asfalto);
+  --sombra-ingresso: 6px 6px 0 var(--laranja);
+  --sombra-botao-central: 3px 3px 0 var(--brasa);
+  --sol-listrado: repeating-linear-gradient(180deg, var(--sol) 0 22px, var(--laranja) 22px 30px, var(--sol) 30px 44px, var(--brasa) 44px 50px);
+  --margem-tela: 20px;
+  --toque-minimo: 44px;
+}
