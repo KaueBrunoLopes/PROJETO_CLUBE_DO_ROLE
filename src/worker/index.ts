@@ -9,6 +9,7 @@ import * as A from './routes/auth';
 import * as P from './routes/app';
 import * as O from './routes/operator';
 import { adminRoute } from './routes/admin';
+import * as I from './routes/indicadores';
 import { asaasWebhook } from './routes/webhook';
 
 const SECURITY_HEADERS: Record<string, string> = {
@@ -37,6 +38,7 @@ on('GET', '/api/health', async env => json({ status: 'ok', env: env.APP_ENV }));
 on('GET', '/api/public/config', env => P.publicConfig(env));
 on('GET', '/api/public/cities', env => P.publicCities(env));
 on('GET', '/api/public/catalog', (env, r) => P.publicCatalog(env, r));
+on('POST', '/api/public/visit', (env, r) => I.countVisit(env, r));
 
 on('POST', '/api/auth/email/start', (env, r) => A.startEmailLogin(env, r));
 on('POST', '/api/auth/email/verify', (env, r) => A.verifyEmailLogin(env, r));
@@ -63,6 +65,7 @@ on('GET', '/api/operator/me', withAuth((env, _r, a) => O.operatorMe(env, a)));
 on('POST', '/api/operator/lookup', withAuth((env, r, a) => O.operatorLookup(env, r, a)));
 on('POST', '/api/operator/confirm', withAuth((env, r, a) => O.operatorConfirm(env, r, a)));
 on('GET', '/api/operator/history', withAuth((env, r, a) => O.operatorHistory(env, r, a)));
+on('GET', '/api/operator/stats', withAuth((env, r, a) => I.operatorStats(env, r, a)));
 
 on('POST', '/api/webhooks/asaas', (env, r, _m, ctx) => asaasWebhook(env, r, ctx, () => drainAsaasInbox(env, 5)));
 

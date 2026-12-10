@@ -1,12 +1,14 @@
 import { expect, test } from '@playwright/test';
 import { login, totp } from './helpers';
 
-test('admin passa pelo MFA, cria edição com datas locais e vê métricas', async ({ page }) => {
+test('admin passa pelo MFA, cria edição com datas locais e vê indicadores', async ({ page }) => {
   await login(page, 'admin@exemplo.test', '/#/admin');
   const secret = (await page.locator('p.code.small').innerText()).trim();
   await page.getByLabel('Código').fill(totp(secret));
   await page.getByRole('button', { name: 'Confirmar' }).click();
-  await expect(page.getByRole('heading', { name: 'Métricas' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Indicadores' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Parceiros e ofertas' }).click();
+  await expect(page.getByRole('heading', { name: 'Parceiros', exact: true })).toBeVisible();
 
   await page.getByRole('link', { name: 'Cidades e edições' }).click();
   await page.getByRole('button', { name: 'Nova edição' }).click();

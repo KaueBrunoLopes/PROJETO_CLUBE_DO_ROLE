@@ -259,3 +259,18 @@ a.cr-chip { text-decoration: none; min-height: var(--toque-minimo); padding: 0 1
 .cr-mapa-pop b { font-weight: 800; font-size: 15px; }
 .cr-mapa-pop .acoes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .cr-mapa-pop .cr-chip { min-height: 36px; padding: 0 12px; font-size: 13px; }
+
+/* Painel do parceiro: números da própria empresa (DEC-041). */
+.pn-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pn-kpi { padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; }
+.pn-kpi b { font: 400 34px/1.1 var(--font-numero); }
+.pn-box { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.pn-title { margin: 0; font: 700 15px/1.3 var(--font-texto); }
+.pn-cols { display: flex; align-items: flex-end; gap: 2px; height: 96px; }
+.pn-col { flex: 1; background: var(--laranja); border-radius: 3px 3px 0 0; min-width: 2px; }
+.pn-axis { display: flex; justify-content: space-between; }
+.pn-bars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.pn-bars li { display: grid; grid-template-columns: minmax(48px, 1fr) 1.4fr auto; gap: 10px; align-items: center; font: 600 14px/1.3 var(--font-texto); }
+.pn-bars li > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.pn-track { height: 10px; background: var(--giz-suave); border-radius: 4px; overflow: hidden; }
+.pn-track span { display: block; height: 100%; background: var(--laranja); }
