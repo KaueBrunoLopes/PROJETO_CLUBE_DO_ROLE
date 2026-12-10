@@ -28,7 +28,8 @@ migrations_dir = "migrations"
 # ---- Homologação (sandbox do Asaas). Preencher database_id após criar o D1 na conta do clube. ----
 [env.homolog]
 name = "clube-role-homolog"
-workers_dev = false
+# Endereço de teste *.workers.dev até o domínio existir.
+workers_dev = true
 [env.homolog.vars]
 APP_ENV = "homolog"
 EMAIL_PROVIDER = "resend"
