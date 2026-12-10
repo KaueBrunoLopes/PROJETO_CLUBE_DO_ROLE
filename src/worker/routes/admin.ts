@@ -1,0 +1,522 @@
+import { z } from 'zod';
+import type { Env } from '../lib/env';
+import { body, fail, json } from '../lib/http';
+import { type Auth, requireAdmin, upsertUserByEmail } from '../lib/auth';
+import { audit, auditStmt } from '../lib/audit';
+import { newId, now } from '../lib/util';
+import { requestRefund, verifyPurchase } from '../lib/billing';
+import { reverseRedemption } from '../lib/redeem';
+import { localDateToEpoch, epochToLocalDate, parseDays, parseTime } from '../../shared/schedule';
+import { parseBRL } from '../../shared/money';
+import { OFFER_TYPES } from '../../shared/offers';
+
+type Ctx = { env: Env; request: Request; auth: Auth; url: URL };
+const DateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const addDay = (d: string) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCDate(x.getUTCDate() + 1); return x.toISOString().slice(0, 10); };
+
+async function chunkedBatch(db: D1Database, stmts: D1PreparedStatement[], size = 50) {
+  for (let i = 0; i < stmts.length; i += size) await db.batch(stmts.slice(i, i + size));
+}
+async function cityTz(env: Env, cityId: string) {
+  const c = await env.DB.prepare('SELECT timezone FROM cities WHERE id=?').bind(cityId).first<{ timezone: string }>();
+  if (!c) fail(404, 'CITY_NOT_FOUND');
+  return c!.timezone;
+}
+
+// ---------- Cidades e edições ----------
+const CityInput = z.object({ slug: z.string().regex(/^[a-z0-9-]{2,60}$/), name: z.string().trim().min(2).max(80), uf: z.string().length(2).toUpperCase(), timezone: z.string().min(3).max(64), active: z.boolean().default(true) });
+async function listCities({ env }: Ctx) {
+  return json({ cities: (await env.DB.prepare('SELECT * FROM cities ORDER BY name').all()).results });
+}
+async function saveCity({ env, request, auth }: Ctx, id?: string) {
+  const i = await body(request, CityInput);
+  try { new Intl.DateTimeFormat('en-US', { timeZone: i.timezone }); } catch { fail(422, 'TIMEZONE_INVALID'); }
+  const cid = id ?? newId('cty');
+  if (id) await env.DB.prepare('UPDATE cities SET slug=?,name=?,uf=?,timezone=?,active=? WHERE id=?').bind(i.slug, i.name, i.uf, i.timezone, i.active ? 1 : 0, id).run();
+  else await env.DB.prepare('INSERT INTO cities(id,slug,name,uf,timezone,active,created_at) VALUES(?,?,?,?,?,?,?)').bind(cid, i.slug, i.name, i.uf, i.timezone, i.active ? 1 : 0, now()).run();
+  await audit(env.DB, auth.user.id, id ? 'CITY_UPDATED' : 'CITY_CREATED', 'city', cid, i);
+  return json({ id: cid });
+}
+
+const EditionInput = z.object({
+  cityId: z.string(), name: z.string().trim().min(2).max(80),
+  saleStart: DateStr, saleEnd: DateStr, validFrom: DateStr, validUntil: DateStr,
+  priceCents: z.number().int().min(500).max(10000000), maxInstallments: z.number().int().min(1).max(21),
+  status: z.enum(['DRAFT', 'PUBLISHED', 'ARCHIVED']),
+});
+async function listEditions({ env }: Ctx) {
+  const rows = await env.DB.prepare(`SELECT e.*,c.name city,c.timezone FROM editions e JOIN cities c ON c.id=e.city_id ORDER BY e.valid_from DESC`).all<Record<string, unknown> & { timezone: string; sale_starts_at: number; sale_ends_at: number; valid_from: number; valid_until: number }>();
+  return json({
+    editions: rows.results.map(e => ({
+      ...e,
+      saleStart: epochToLocalDate(e.sale_starts_at, e.timezone), saleEnd: epochToLocalDate(e.sale_ends_at - 1, e.timezone),
+      validFrom: epochToLocalDate(e.valid_from, e.timezone), validUntil: epochToLocalDate(e.valid_until - 1, e.timezone),
+    })),
+  });
+}
+/** Datas são dias locais da cidade, inclusivos: fim = meia-noite do dia seguinte. */
+async function saveEdition({ env, request, auth }: Ctx, id?: string) {
+  const i = await body(request, EditionInput);
+  const tz = await cityTz(env, i.cityId);
+  const t = (d: string) => localDateToEpoch(d, tz)!;
+  const v = { saleStart: t(i.saleStart), saleEnd: t(addDay(i.saleEnd)), validFrom: t(i.validFrom), validUntil: t(addDay(i.validUntil)) };
+  if (v.saleStart >= v.saleEnd || v.validFrom >= v.validUntil || v.saleEnd > v.validUntil) fail(422, 'DATES_INVALID');
+  const eid = id ?? newId('edi');
+  if (id) {
+    // Mudança de preço vale só para compras novas (a compra guarda o próprio valor). Direitos existentes acompanham as novas datas.
+    await env.DB.batch([
+      env.DB.prepare('UPDATE editions SET name=?,sale_starts_at=?,sale_ends_at=?,valid_from=?,valid_until=?,price_cents=?,max_installments=?,status=?,updated_at=? WHERE id=? AND city_id=?')
+        .bind(i.name, v.saleStart, v.saleEnd, v.validFrom, v.validUntil, i.priceCents, i.maxInstallments, i.status, now(), id, i.cityId),
+      env.DB.prepare("UPDATE entitlements SET valid_from=?,valid_until=?,updated_at=? WHERE edition_id=?").bind(v.validFrom, v.validUntil, now(), id),
+      auditStmt(env.DB, auth.user.id, 'EDITION_UPDATED', 'edition', id, i),
+    ]);
+  } else {
+    await env.DB.batch([
+      env.DB.prepare('INSERT INTO editions(id,city_id,name,sale_starts_at,sale_ends_at,valid_from,valid_until,price_cents,max_installments,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)')
+        .bind(eid, i.cityId, i.name, v.saleStart, v.saleEnd, v.validFrom, v.validUntil, i.priceCents, i.maxInstallments, i.status, now(), now()),
+      auditStmt(env.DB, auth.user.id, 'EDITION_CREATED', 'edition', eid, i),
+    ]);
+  }
+  return json({ id: eid });
+}
+
+// ---------- Parceiros, unidades e ofertas ----------
+async function listCatalog({ env, url }: Ctx) {
+  const cityId = url.searchParams.get('city');
+  const partners = await env.DB.prepare('SELECT p.*,c.name category FROM partners p JOIN categories c ON c.id=p.category_id ORDER BY p.name').all();
+  const locations = await env.DB.prepare('SELECT * FROM locations ORDER BY name').all();
+  const offers = await env.DB.prepare(
+    `SELECT o.id,o.partner_id,o.city_id,o.status,o.ext_ref,o.replaced_by_offer_id,v.version,v.title,v.type,v.value,v.cap_cents,v.eligible_items,v.excluded_items,v.days_mask,v.start_min,v.end_min,v.min_people,v.usage_limit,v.ref_value_cents,v.rules_text,
+      (SELECT group_concat(location_id) FROM offer_locations WHERE offer_id=o.id) location_ids
+     FROM offers o JOIN offer_versions v ON v.id=o.current_version_id ${cityId ? 'WHERE o.city_id=?' : ''} ORDER BY v.title`)
+    .bind(...(cityId ? [cityId] : [])).all();
+  const categories = await env.DB.prepare('SELECT * FROM categories ORDER BY sort').all();
+  return json({ partners: partners.results, locations: locations.results, offers: offers.results, categories: categories.results });
+}
+
+const PartnerInput = z.object({
+  name: z.string().trim().min(2).max(120), categoryId: z.string(), description: z.string().trim().max(300).nullable().optional(),
+  instagram: z.string().trim().max(80).nullable().optional(), site: z.string().trim().max(200).nullable().optional(),
+  contactName: z.string().trim().max(120).nullable().optional(), contactPhone: z.string().trim().max(40).nullable().optional(), contactEmail: z.string().trim().max(254).nullable().optional(),
+  active: z.boolean().default(true), extRef: z.string().trim().max(40).nullable().optional(),
+});
+async function savePartner({ env, request, auth }: Ctx, id?: string) {
+  const i = await body(request, PartnerInput);
+  const pid = id ?? newId('ptn');
+  const vals = [i.name, i.categoryId, i.description ?? null, i.instagram ?? null, i.site ?? null, i.contactName ?? null, i.contactPhone ?? null, i.contactEmail ?? null, i.active ? 1 : 0, i.extRef || null];
+  if (id) await env.DB.prepare('UPDATE partners SET name=?,category_id=?,description=?,instagram=?,site=?,contact_name=?,contact_phone=?,contact_email=?,active=?,ext_ref=?,updated_at=? WHERE id=?').bind(...vals, now(), id).run();
+  else await env.DB.prepare('INSERT INTO partners(name,category_id,description,instagram,site,contact_name,contact_phone,contact_email,active,ext_ref,id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(...vals, pid, now(), now()).run();
+  await audit(env.DB, auth.user.id, id ? 'PARTNER_UPDATED' : 'PARTNER_CREATED', 'partner', pid);
+  return json({ id: pid });
+}
+
+const LocationInput = z.object({
+  partnerId: z.string(), cityId: z.string(), name: z.string().trim().min(1).max(120), address: z.string().trim().min(3).max(200),
+  district: z.string().trim().max(80).nullable().optional(), phone: z.string().trim().max(40).nullable().optional(), hours: z.string().trim().max(120).nullable().optional(),
+  active: z.boolean().default(true), extRef: z.string().trim().max(40).nullable().optional(),
+});
+async function saveLocation({ env, request, auth }: Ctx, id?: string) {
+  const i = await body(request, LocationInput);
+  const lid = id ?? newId('loc');
+  const vals = [i.partnerId, i.cityId, i.name, i.address, i.district ?? null, i.phone ?? null, i.hours ?? null, i.active ? 1 : 0, i.extRef || null];
+  if (id) await env.DB.prepare('UPDATE locations SET partner_id=?,city_id=?,name=?,address=?,district=?,phone=?,hours=?,active=?,ext_ref=?,updated_at=? WHERE id=?').bind(...vals, now(), id).run();
+  else await env.DB.prepare('INSERT INTO locations(partner_id,city_id,name,address,district,phone,hours,active,ext_ref,id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').bind(...vals, lid, now(), now()).run();
+  await audit(env.DB, auth.user.id, id ? 'LOCATION_UPDATED' : 'LOCATION_CREATED', 'location', lid);
+  return json({ id: lid });
+}
+
+const OfferContent = z.object({
+  title: z.string().trim().min(3).max(80), type: z.enum(OFFER_TYPES), value: z.number().int().positive().nullable(), capCents: z.number().int().positive().nullable(),
+  eligibleItems: z.string().trim().max(500).nullable(), excludedItems: z.string().trim().max(500).nullable(),
+  daysMask: z.number().int().min(1).max(127), startMin: z.number().int().min(0).max(1439).nullable(), endMin: z.number().int().min(1).max(1440).nullable(),
+  minPeople: z.number().int().min(1).max(50).nullable(), usageLimit: z.number().int().min(1).max(100), refValueCents: z.number().int().min(0).nullable(),
+  rulesText: z.string().trim().max(2000).nullable(),
+}).superRefine((o, ctx) => {
+  if (o.type === '2POR1' && o.value !== null) ctx.addIssue({ code: 'custom', message: '2POR1 não tem valor', path: ['value'] });
+  if (o.type !== '2POR1' && !o.value) ctx.addIssue({ code: 'custom', message: 'valor obrigatório', path: ['value'] });
+  if (o.type === 'PERCENTUAL' && (o.value ?? 0) > 100) ctx.addIssue({ code: 'custom', message: 'percentual até 100', path: ['value'] });
+  if ((o.startMin === null) !== (o.endMin === null)) ctx.addIssue({ code: 'custom', message: 'informe início e fim', path: ['startMin'] });
+});
+type OfferContentT = z.infer<typeof OfferContent>;
+function versionStmt(db: D1Database, vid: string, offerId: string, version: number, c: OfferContentT, by: string) {
+  return db.prepare(`INSERT INTO offer_versions(id,offer_id,version,title,type,value,cap_cents,eligible_items,excluded_items,days_mask,start_min,end_min,min_people,usage_limit,ref_value_cents,rules_text,created_by,created_at)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(vid, offerId, version, c.title, c.type, c.value, c.capCents, c.eligibleItems, c.excludedItems, c.daysMask, c.startMin, c.endMin, c.minPeople, c.usageLimit, c.refValueCents, c.rulesText, by, now());
+}
+async function locationsCity(env: Env, partnerId: string, locationIds: string[]): Promise<string> {
+  if (!locationIds.length) fail(422, 'LOCATIONS_REQUIRED');
+  const rows = await env.DB.prepare(`SELECT city_id,partner_id FROM locations WHERE id IN (${locationIds.map(() => '?').join(',')})`).bind(...locationIds).all<{ city_id: string; partner_id: string }>();
+  if (rows.results.length !== locationIds.length || rows.results.some(r => r.partner_id !== partnerId)) fail(422, 'LOCATIONS_INVALID');
+  const cities = new Set(rows.results.map(r => r.city_id));
+  if (cities.size !== 1) fail(422, 'LOCATIONS_MULTIPLE_CITIES');
+  return [...cities][0];
+}
+async function createOffer({ env, request, auth }: Ctx) {
+  const i = await body(request, z.object({ partnerId: z.string(), locationIds: z.array(z.string()).min(1).max(50), publish: z.boolean(), content: OfferContent, extRef: z.string().trim().max(40).nullable().optional() }));
+  const cityId = await locationsCity(env, i.partnerId, i.locationIds);
+  const oid = newId('ofr'), vid = newId('ofv');
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO offers(id,partner_id,city_id,ext_ref,status,current_version_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)').bind(oid, i.partnerId, cityId, i.extRef || null, i.publish ? 'PUBLISHED' : 'DRAFT', vid, now(), now()),
+    versionStmt(env.DB, vid, oid, 1, i.content, auth.user.id),
+    ...i.locationIds.map(l => env.DB.prepare('INSERT INTO offer_locations(offer_id,location_id) VALUES(?,?)').bind(oid, l)),
+    auditStmt(env.DB, auth.user.id, 'OFFER_CREATED', 'offer', oid, { publish: i.publish }),
+  ]);
+  return json({ id: oid });
+}
+/** Editar oferta = nova versão imutável. O limite de uso pertence à família, então nada é "resetado". */
+async function newOfferVersion({ env, request, auth }: Ctx, offerId: string) {
+  const i = await body(request, z.object({ locationIds: z.array(z.string()).min(1).max(50), content: OfferContent }));
+  const o = await env.DB.prepare('SELECT partner_id,city_id,(SELECT max(version) FROM offer_versions WHERE offer_id=offers.id) v FROM offers WHERE id=?').bind(offerId).first<{ partner_id: string; city_id: string; v: number }>();
+  if (!o) fail(404, 'NOT_FOUND');
+  const cityId = await locationsCity(env, o!.partner_id, i.locationIds);
+  if (cityId !== o!.city_id) fail(422, 'LOCATIONS_MULTIPLE_CITIES');
+  const vid = newId('ofv');
+  await env.DB.batch([
+    versionStmt(env.DB, vid, offerId, o!.v + 1, i.content, auth.user.id),
+    env.DB.prepare('UPDATE offers SET current_version_id=?,updated_at=? WHERE id=?').bind(vid, now(), offerId),
+    env.DB.prepare('DELETE FROM offer_locations WHERE offer_id=?').bind(offerId),
+    ...i.locationIds.map(l => env.DB.prepare('INSERT INTO offer_locations(offer_id,location_id) VALUES(?,?)').bind(offerId, l)),
+    // Códigos abertos da versão anterior deixam de valer.
+    env.DB.prepare("UPDATE redemption_challenges SET status='INVALIDATED' WHERE offer_id=? AND status='ISSUED'").bind(offerId),
+    auditStmt(env.DB, auth.user.id, 'OFFER_VERSIONED', 'offer', offerId, { version: o!.v + 1 }),
+  ]);
+  return json({ id: offerId, version: o!.v + 1 });
+}
+async function setOfferStatus({ env, request, auth }: Ctx, offerId: string) {
+  const i = await body(request, z.object({ status: z.enum(['DRAFT', 'PUBLISHED', 'PAUSED', 'ENDED']), replacedByOfferId: z.string().nullable().optional() }));
+  const stmts = [
+    env.DB.prepare('UPDATE offers SET status=?,replaced_by_offer_id=coalesce(?,replaced_by_offer_id),updated_at=? WHERE id=?').bind(i.status, i.replacedByOfferId ?? null, now(), offerId),
+    auditStmt(env.DB, auth.user.id, 'OFFER_STATUS', 'offer', offerId, i),
+  ];
+  if (i.status !== 'PUBLISHED') stmts.push(env.DB.prepare("UPDATE redemption_challenges SET status='INVALIDATED' WHERE offer_id=? AND status='ISSUED'").bind(offerId));
+  await env.DB.batch(stmts);
+  return json({ ok: true });
+}
+
+// ---------- Importação da planilha (DEC-032) ----------
+const Cell = z.union([z.string(), z.number(), z.boolean(), z.null()]).optional();
+const Row = z.record(z.string(), Cell);
+const ImportInput = z.object({ dryRun: z.boolean(), partners: z.array(Row).max(2000), locations: z.array(Row).max(5000), offers: z.array(Row).max(5000) });
+const s = (v: unknown) => (v === null || v === undefined ? '' : String(v).trim());
+const yes = (v: unknown) => !/^(n|nao|não|no|false|0)$/i.test(s(v) || 'SIM');
+const norm = (v: string) => v.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+
+async function importCatalog({ env, request, auth }: Ctx) {
+  const input = await body(request, ImportInput, 4 * 1024 * 1024);
+  const errors: { sheet: string; row: number; message: string }[] = [];
+  const err = (sheet: string, row: number, message: string) => { if (errors.length < 300) errors.push({ sheet, row, message }); };
+  const cats = (await env.DB.prepare('SELECT id,name FROM categories').all<{ id: string; name: string }>()).results;
+  const cities = (await env.DB.prepare('SELECT id,name,uf FROM cities').all<{ id: string; name: string; uf: string }>()).results;
+  const existingPartners = new Map((await env.DB.prepare('SELECT id,ext_ref FROM partners WHERE ext_ref IS NOT NULL').all<{ id: string; ext_ref: string }>()).results.map(r => [r.ext_ref, r.id]));
+  const existingLocs = new Map((await env.DB.prepare('SELECT id,ext_ref FROM locations WHERE ext_ref IS NOT NULL').all<{ id: string; ext_ref: string }>()).results.map(r => [r.ext_ref, r.id]));
+  const existingOffers = new Map((await env.DB.prepare(`SELECT o.id,o.ext_ref,o.city_id,v.version,v.title,v.type,v.value,v.cap_cents,v.eligible_items,v.excluded_items,v.days_mask,v.start_min,v.end_min,v.min_people,v.usage_limit,v.ref_value_cents,v.rules_text
+    FROM offers o JOIN offer_versions v ON v.id=o.current_version_id WHERE o.ext_ref IS NOT NULL`).all<Record<string, unknown> & { id: string; ext_ref: string }>()).results.map(r => [r.ext_ref, r]));
+
+  const partnerRefs = new Map<string, { id: string; isNew: boolean }>();
+  const P: { id: string; isNew: boolean; ref: string; v: unknown[] }[] = [];
+  input.partners.forEach((r, idx) => {
+    const row = idx + 2, ref = s(r['id_parceiro']), name = s(r['nome_fantasia']), cat = cats.find(c => norm(c.name) === norm(s(r['categoria'])));
+    if (!ref) return err('Parceiros', row, 'id_parceiro vazio');
+    if (partnerRefs.has(ref)) return err('Parceiros', row, `id_parceiro ${ref} repetido`);
+    if (name.length < 2) return err('Parceiros', row, 'nome_fantasia obrigatório');
+    if (!cat) return err('Parceiros', row, `categoria "${s(r['categoria'])}" não existe`);
+    const id = existingPartners.get(ref) ?? newId('ptn');
+    partnerRefs.set(ref, { id, isNew: !existingPartners.has(ref) });
+    P.push({ id, isNew: !existingPartners.has(ref), ref, v: [name, cat!.id, s(r['descricao_curta']).slice(0, 300) || null, s(r['instagram']) || null, s(r['site']) || null, s(r['responsavel_nome']) || null, s(r['responsavel_telefone']) || null, s(r['responsavel_email']) || null, yes(r['ativo']) ? 1 : 0] });
+  });
+  const locRefs = new Map<string, { id: string; partnerRef: string; cityId: string }>();
+  const L: { id: string; isNew: boolean; ref: string; v: unknown[] }[] = [];
+  input.locations.forEach((r, idx) => {
+    const row = idx + 2, ref = s(r['id_unidade']), pref = s(r['id_parceiro']);
+    if (!ref) return err('Unidades', row, 'id_unidade vazio');
+    if (locRefs.has(ref)) return err('Unidades', row, `id_unidade ${ref} repetido`);
+    const partner = partnerRefs.get(pref) ?? (existingPartners.has(pref) ? { id: existingPartners.get(pref)!, isNew: false } : undefined);
+    if (!partner) return err('Unidades', row, `id_parceiro ${pref} não encontrado`);
+    const city = cities.find(c => norm(c.name) === norm(s(r['cidade'])) && c.uf.toUpperCase() === s(r['uf']).toUpperCase());
+    if (!city) return err('Unidades', row, `cidade "${s(r['cidade'])}-${s(r['uf'])}" não cadastrada`);
+    if (s(r['endereco']).length < 3) return err('Unidades', row, 'endereco obrigatório');
+    if (!s(r['nome_unidade'])) return err('Unidades', row, 'nome_unidade obrigatório');
+    const id = existingLocs.get(ref) ?? newId('loc');
+    locRefs.set(ref, { id, partnerRef: pref, cityId: city!.id });
+    L.push({ id, isNew: !existingLocs.has(ref), ref, v: [partner.id, city!.id, s(r['nome_unidade']), s(r['endereco']), s(r['bairro']) || null, s(r['telefone']) || null, s(r['horario_funcionamento']) || null, yes(r['ativa']) ? 1 : 0] });
+  });
+  const O: { ref: string; existing?: Record<string, unknown> & { id: string }; partnerId: string; cityId: string; locIds: string[]; content: OfferContentT; publish: boolean }[] = [];
+  const offerRefs = new Set<string>();
+  input.offers.forEach((r, idx) => {
+    const row = idx + 2, ref = s(r['id_oferta']), pref = s(r['id_parceiro']);
+    if (!ref) return err('Ofertas', row, 'id_oferta vazio');
+    if (offerRefs.has(ref)) return err('Ofertas', row, `id_oferta ${ref} repetido`);
+    offerRefs.add(ref);
+    const partnerId = partnerRefs.get(pref)?.id ?? existingPartners.get(pref);
+    if (!partnerId) return err('Ofertas', row, `id_parceiro ${pref} não encontrado`);
+    const units = s(r['unidades']).toUpperCase();
+    const unitRefs = units === 'TODAS' || !units ? [...locRefs.entries()].filter(([, l]) => l.partnerRef === pref).map(([k]) => k) : units.split(/[,;\s]+/).filter(Boolean);
+    const locs = unitRefs.map(u => locRefs.get(u));
+    if (!locs.length) return err('Ofertas', row, 'nenhuma unidade para esta oferta (preencha a aba Unidades)');
+    if (locs.some(l => !l || l.partnerRef !== pref)) return err('Ofertas', row, `unidade não encontrada ou de outro parceiro: ${unitRefs.join(',')}`);
+    const cityIds = new Set(locs.map(l => l!.cityId));
+    if (cityIds.size > 1) return err('Ofertas', row, 'unidades de cidades diferentes na mesma oferta');
+    const type = s(r['tipo']).toUpperCase() as OfferContentT['type'];
+    if (!OFFER_TYPES.includes(type)) return err('Ofertas', row, `tipo "${s(r['tipo'])}" inválido`);
+    let value: number | null = null;
+    if (type === 'PERCENTUAL') { value = Math.round(Number(s(r['valor']).replace(',', '.').replace('%', ''))); if (!(value > 0 && value <= 100)) return err('Ofertas', row, 'percentual inválido'); }
+    if (type === 'VALOR_FIXO' || type === 'COMBO') { value = parseBRL(s(r['valor'])); if (!value) return err('Ofertas', row, 'valor em reais inválido'); }
+    const cap = s(r['teto_desconto']) ? parseBRL(s(r['teto_desconto'])) : null;
+    if (s(r['teto_desconto']) && !cap) return err('Ofertas', row, 'teto_desconto inválido');
+    const days = parseDays(s(r['dias_semana']));
+    if (!days) return err('Ofertas', row, 'dias_semana inválido (use SEG,TER,... ou TODOS)');
+    const st = parseTime(s(r['horario_inicio'])), en = parseTime(s(r['horario_fim']));
+    if (st === 'invalid' || en === 'invalid' || (st === null) !== (en === null)) return err('Ofertas', row, 'horário inválido (use 18:00 e preencha início e fim)');
+    const limit = s(r['limite_usos']) ? Number(s(r['limite_usos'])) : 1;
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) return err('Ofertas', row, 'limite_usos inválido');
+    const minPeople = s(r['minimo_pessoas']) ? Number(s(r['minimo_pessoas'])) : null;
+    if (minPeople !== null && (!Number.isInteger(minPeople) || minPeople < 1 || minPeople > 50)) return err('Ofertas', row, 'minimo_pessoas inválido');
+    const refValue = s(r['valor_referencia']) ? parseBRL(s(r['valor_referencia'])) : null;
+    const content = OfferContent.safeParse({
+      title: s(r['titulo']), type, value, capCents: cap, eligibleItems: s(r['itens_elegiveis']) || null, excludedItems: s(r['itens_excluidos']) || null,
+      daysMask: days, startMin: st, endMin: en === 0 ? 1440 : en, minPeople, usageLimit: limit, refValueCents: refValue, rulesText: s(r['regras_observacoes']) || null,
+    });
+    if (!content.success) return err('Ofertas', row, content.error.issues.map(i => `${i.path.join('.')}: ${i.message}`).join('; '));
+    const existing = existingOffers.get(ref);
+    if (existing && existing.city_id !== [...cityIds][0]) return err('Ofertas', row, 'oferta existente não pode mudar de cidade');
+    O.push({ ref, existing, partnerId, cityId: [...cityIds][0], locIds: locs.map(l => l!.id), content: content.data, publish: yes(r['ativa']) });
+  });
+
+  const summary = {
+    partners: { new: P.filter(p => p.isNew).length, updated: P.filter(p => !p.isNew).length },
+    locations: { new: L.filter(l => l.isNew).length, updated: L.filter(l => !l.isNew).length },
+    offers: { new: O.filter(o => !o.existing).length, updated: O.filter(o => o.existing).length },
+    errors,
+  };
+  if (input.dryRun || errors.length) return json({ ok: !errors.length, committed: false, summary });
+
+  const t = now();
+  const stmts: D1PreparedStatement[] = [];
+  for (const p of P) stmts.push(p.isNew
+    ? env.DB.prepare('INSERT INTO partners(name,category_id,description,instagram,site,contact_name,contact_phone,contact_email,active,id,ext_ref,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(...p.v, p.id, p.ref, t, t)
+    : env.DB.prepare('UPDATE partners SET name=?,category_id=?,description=?,instagram=?,site=?,contact_name=?,contact_phone=?,contact_email=?,active=?,updated_at=? WHERE id=?').bind(...p.v, t, p.id));
+  for (const l of L) stmts.push(l.isNew
+    ? env.DB.prepare('INSERT INTO locations(partner_id,city_id,name,address,district,phone,hours,active,id,ext_ref,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').bind(...l.v, l.id, l.ref, t, t)
+    : env.DB.prepare('UPDATE locations SET partner_id=?,city_id=?,name=?,address=?,district=?,phone=?,hours=?,active=?,updated_at=? WHERE id=?').bind(...l.v, t, l.id));
+  for (const o of O) {
+    const c = o.content;
+    const same = o.existing && ['title', 'type', 'value', 'cap_cents', 'eligible_items', 'excluded_items', 'days_mask', 'start_min', 'end_min', 'min_people', 'usage_limit', 'ref_value_cents', 'rules_text']
+      .every((k, i) => (o.existing![k] ?? null) === ([c.title, c.type, c.value, c.capCents, c.eligibleItems, c.excludedItems, c.daysMask, c.startMin, c.endMin, c.minPeople, c.usageLimit, c.refValueCents, c.rulesText][i] ?? null));
+    const oid = o.existing?.id ?? newId('ofr');
+    if (!o.existing) {
+      const vid = newId('ofv');
+      stmts.push(env.DB.prepare('INSERT INTO offers(id,partner_id,city_id,ext_ref,status,current_version_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)').bind(oid, o.partnerId, o.cityId, o.ref, o.publish ? 'PUBLISHED' : 'DRAFT', vid, t, t));
+      stmts.push(versionStmt(env.DB, vid, oid, 1, c, auth.user.id));
+    } else {
+      if (!same) {
+        const vid = newId('ofv');
+        stmts.push(versionStmt(env.DB, vid, oid, Number(o.existing.version) + 1, c, auth.user.id));
+        stmts.push(env.DB.prepare('UPDATE offers SET current_version_id=? WHERE id=?').bind(vid, oid));
+        stmts.push(env.DB.prepare("UPDATE redemption_challenges SET status='INVALIDATED' WHERE offer_id=? AND status='ISSUED'").bind(oid));
+      }
+      stmts.push(env.DB.prepare('UPDATE offers SET status=?,updated_at=? WHERE id=?').bind(o.publish ? 'PUBLISHED' : 'PAUSED', t, oid));
+      stmts.push(env.DB.prepare('DELETE FROM offer_locations WHERE offer_id=?').bind(oid));
+    }
+    for (const l of o.locIds) stmts.push(env.DB.prepare('INSERT INTO offer_locations(offer_id,location_id) VALUES(?,?)').bind(oid, l));
+  }
+  const batchId = newId('imp');
+  stmts.push(env.DB.prepare('INSERT INTO import_batches(id,created_by,created_at,summary_json) VALUES(?,?,?,?)').bind(batchId, auth.user.id, t, JSON.stringify(summary)));
+  stmts.push(auditStmt(env.DB, auth.user.id, 'CATALOG_IMPORTED', 'import', batchId, summary));
+  await chunkedBatch(env.DB, stmts);
+  return json({ ok: true, committed: true, summary, batchId });
+}
+
+// ---------- Operadores ----------
+async function listOperators({ env }: Ctx) {
+  const rows = await env.DB.prepare(
+    `SELECT r.id,u.email,l.name location,p.name partner,r.granted_at FROM user_roles r JOIN users u ON u.id=r.user_id JOIN locations l ON l.id=r.location_id JOIN partners p ON p.id=l.partner_id
+     WHERE r.role='OPERATOR' AND r.revoked_at IS NULL ORDER BY p.name,l.name`).all();
+  return json({ operators: rows.results });
+}
+async function addOperator({ env, request, auth }: Ctx) {
+  const i = await body(request, z.object({ email: z.string().trim().toLowerCase().email(), locationId: z.string() }));
+  const loc = await env.DB.prepare('SELECT id FROM locations WHERE id=?').bind(i.locationId).first();
+  if (!loc) fail(404, 'LOCATION_NOT_FOUND');
+  const user = await upsertUserByEmail(env, i.email);
+  const id = newId('rol');
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO user_roles(id,user_id,role,location_id,granted_by,granted_at) VALUES(?,?,'OPERATOR',?,?,?) ON CONFLICT DO NOTHING").bind(id, user.id, i.locationId, auth.user.id, now()),
+    auditStmt(env.DB, auth.user.id, 'OPERATOR_GRANTED', 'user', user.id, { location: i.locationId }),
+  ]);
+  return json({ ok: true });
+}
+async function revokeOperator({ env, auth }: Ctx, roleId: string) {
+  await env.DB.batch([
+    env.DB.prepare("UPDATE user_roles SET revoked_at=? WHERE id=? AND role='OPERATOR' AND revoked_at IS NULL").bind(now(), roleId),
+    auditStmt(env.DB, auth.user.id, 'OPERATOR_REVOKED', 'role', roleId),
+  ]);
+  return json({ ok: true });
+}
+
+// ---------- Assinantes, direitos e cortesias ----------
+async function searchUsers({ env, url }: Ctx) {
+  const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
+  if (q.length < 3) return json({ users: [] });
+  const users = await env.DB.prepare('SELECT id,email,name,created_at,blocked_at FROM users WHERE email LIKE ? ORDER BY email LIMIT 20').bind(`%${q.replace(/[%_]/g, '')}%`).all<{ id: string }>();
+  const ids = users.results.map(u => u.id);
+  if (!ids.length) return json({ users: [] });
+  const marks = ids.map(() => '?').join(',');
+  const ents = await env.DB.prepare(`SELECT e.*,ed.name edition FROM entitlements e JOIN editions ed ON ed.id=e.edition_id WHERE e.user_id IN (${marks})`).bind(...ids).all<{ user_id: string }>();
+  const purs = await env.DB.prepare(`SELECT p.id,p.user_id,p.kind,p.status,p.amount_cents,p.created_at,p.confirmed_at,p.cancel_requested_at,p.review_reason,ed.name edition FROM purchases p JOIN editions ed ON ed.id=p.edition_id WHERE p.user_id IN (${marks}) ORDER BY p.created_at DESC`).bind(...ids).all<{ user_id: string }>();
+  return json({ users: users.results.map(u => ({ ...u, entitlements: ents.results.filter(e => e.user_id === u.id), purchases: purs.results.filter(p => p.user_id === u.id) })) });
+}
+async function grantCourtesy({ env, request, auth }: Ctx) {
+  const i = await body(request, z.object({ email: z.string().trim().toLowerCase().email(), editionId: z.string(), reason: z.string().trim().min(3).max(300) }));
+  const ed = await env.DB.prepare('SELECT city_id,valid_from,valid_until FROM editions WHERE id=?').bind(i.editionId).first<{ city_id: string; valid_from: number; valid_until: number }>();
+  if (!ed) fail(404, 'EDITION_NOT_FOUND');
+  const user = await upsertUserByEmail(env, i.email);
+  const id = newId('ent');
+  try {
+    await env.DB.batch([
+      env.DB.prepare(`INSERT INTO entitlements(id,user_id,edition_id,city_id,source,granted_by,reason,status,valid_from,valid_until,created_at,updated_at) VALUES(?,?,?,?,'COURTESY',?,?,'ACTIVE',?,?,?,?)`)
+        .bind(id, user.id, i.editionId, ed!.city_id, auth.user.id, i.reason, ed!.valid_from, ed!.valid_until, now(), now()),
+      auditStmt(env.DB, auth.user.id, 'COURTESY_GRANTED', 'entitlement', id, { email: i.email, reason: i.reason }),
+    ]);
+  } catch { fail(409, 'ALREADY_HAS_ACCESS'); }
+  return json({ id });
+}
+async function setEntitlementStatus({ env, request, auth }: Ctx, id: string) {
+  const i = await body(request, z.object({ status: z.enum(['ACTIVE', 'SUSPENDED', 'REVOKED']), reason: z.string().trim().min(3).max(300) }));
+  const r = await env.DB.prepare("UPDATE entitlements SET status=?,reason=?,updated_at=? WHERE id=? AND status<>'REVOKED'").bind(i.status, i.reason, now(), id).run();
+  if (!r.meta.changes) fail(409, 'NOT_CHANGEABLE');
+  await audit(env.DB, auth.user.id, 'ENTITLEMENT_STATUS', 'entitlement', id, i);
+  return json({ ok: true });
+}
+
+// ---------- Vendas e conciliação ----------
+async function listPurchases({ env, url }: Ctx) {
+  const status = url.searchParams.get('status');
+  const filter = status === 'ATTENTION' ? "WHERE p.status='REVIEW' OR (p.cancel_requested_at IS NOT NULL AND p.status='CONFIRMED')" : status ? 'WHERE p.status=?' : '';
+  const rows = await env.DB.prepare(
+    `SELECT p.id,p.kind,p.status,p.amount_cents,p.discount_cents,p.created_at,p.confirmed_at,p.cancel_requested_at,p.cancel_reason,p.review_reason,p.external_reference,u.email,ed.name edition
+     FROM purchases p JOIN users u ON u.id=p.user_id JOIN editions ed ON ed.id=p.edition_id ${filter} ORDER BY p.created_at DESC LIMIT 200`)
+    .bind(...(status && status !== 'ATTENTION' ? [status] : [])).all();
+  const events = await env.DB.prepare("SELECT event_id,event_type,object_id,state,attempts,note,received_at FROM asaas_events WHERE state IN ('REVIEW','RETRY') ORDER BY received_at DESC LIMIT 50").all();
+  return json({ purchases: rows.results, eventsNeedingAttention: events.results });
+}
+async function verifyPurchaseRoute({ env, auth }: Ctx, id: string) {
+  return json({ result: await verifyPurchase(env, id, auth.user.id) });
+}
+async function refundPurchaseRoute({ env, request, auth }: Ctx, id: string) {
+  const i = await body(request, z.object({ reason: z.string().trim().min(3).max(300) }));
+  return json(await requestRefund(env, id, auth.user.id, i.reason, true));
+}
+
+// ---------- Cupons promocionais ----------
+async function listPromos({ env }: Ctx) {
+  return json({ promos: (await env.DB.prepare('SELECT * FROM promo_codes ORDER BY created_at DESC').all()).results });
+}
+async function createPromo({ env, request, auth }: Ctx) {
+  const i = await body(request, z.object({
+    code: z.string().trim().regex(/^[A-Za-z0-9_-]{3,32}$/), kind: z.enum(['PERCENT', 'FIXED']), value: z.number().int().positive(),
+    editionId: z.string().nullable(), validFrom: DateStr, validUntil: DateStr, maxUses: z.number().int().positive().max(100000),
+  }));
+  if (i.kind === 'PERCENT' && i.value > 100) fail(422, 'PERCENT_MAX_100');
+  const tzRow = i.editionId
+    ? await env.DB.prepare('SELECT c.timezone FROM editions e JOIN cities c ON c.id=e.city_id WHERE e.id=?').bind(i.editionId).first<{ timezone: string }>()
+    : await env.DB.prepare('SELECT timezone FROM cities WHERE active=1 ORDER BY created_at LIMIT 1').first<{ timezone: string }>();
+  if (!tzRow) fail(422, 'CITY_REQUIRED');
+  const tz = tzRow!.timezone;
+  const vf = localDateToEpoch(i.validFrom, tz)!, vu = localDateToEpoch(addDay(i.validUntil), tz)!;
+  if (vf >= vu) fail(422, 'DATES_INVALID');
+  const id = newId('prm');
+  try {
+    await env.DB.batch([
+      env.DB.prepare('INSERT INTO promo_codes(id,code,kind,value,edition_id,valid_from,valid_until,max_uses,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(id, i.code.toUpperCase(), i.kind, i.value, i.editionId, vf, vu, i.maxUses, auth.user.id, now()),
+      auditStmt(env.DB, auth.user.id, 'PROMO_CREATED', 'promo', id, i),
+    ]);
+  } catch { fail(409, 'PROMO_CODE_EXISTS'); }
+  return json({ id });
+}
+async function setPromoActive({ env, request, auth }: Ctx, id: string) {
+  const i = await body(request, z.object({ active: z.boolean() }));
+  await env.DB.batch([env.DB.prepare('UPDATE promo_codes SET active=? WHERE id=?').bind(i.active ? 1 : 0, id), auditStmt(env.DB, auth.user.id, 'PROMO_ACTIVE', 'promo', id, i)]);
+  return json({ ok: true });
+}
+
+// ---------- Resgates ----------
+async function listRedemptions({ env, url }: Ctx) {
+  const q = (url.searchParams.get('q') ?? '').trim();
+  const rows = await env.DB.prepare(
+    `SELECT r.id,r.receipt_code,r.created_at,r.reversed_at,r.reversal_reason,r.snapshot_json,u.email,l.name location,p.name partner
+     FROM redemptions r JOIN users u ON u.id=r.user_id JOIN locations l ON l.id=r.location_id JOIN partners p ON p.id=l.partner_id
+     ${q ? 'WHERE r.receipt_code=? OR u.email LIKE ?' : ''} ORDER BY r.created_at DESC LIMIT 200`)
+    .bind(...(q ? [q.toUpperCase(), `%${q.toLowerCase().replace(/[%_]/g, '')}%`] : [])).all<{ snapshot_json: string } & Record<string, unknown>>();
+  return json({ redemptions: rows.results.map(({ snapshot_json, ...r }) => ({ ...r, title: (JSON.parse(snapshot_json) as { title: string }).title })) });
+}
+async function reverseRoute({ env, request, auth }: Ctx, id: string) {
+  const i = await body(request, z.object({ reason: z.string().trim().min(5).max(500) }));
+  await reverseRedemption(env, auth.user.id, id, i.reason);
+  return json({ ok: true });
+}
+
+// ---------- Métricas (DEC-008b: vendas, uso real, adoção pelos parceiros) ----------
+async function metrics({ env, url }: Ctx) {
+  const editionId = url.searchParams.get('edition');
+  const ed = editionId ? 'AND p.edition_id=?' : '';
+  const args = editionId ? [editionId] : [];
+  const sales = await env.DB.prepare(`SELECT COUNT(*) n,coalesce(sum(amount_cents),0) total,sum(kind='GIFT') gifts FROM purchases p WHERE status='CONFIRMED' ${ed}`).bind(...args).first();
+  const refunds = await env.DB.prepare(`SELECT COUNT(*) n FROM purchases p WHERE status='REFUNDED' ${ed}`).bind(...args).first();
+  const active = await env.DB.prepare(`SELECT COUNT(*) n FROM entitlements p WHERE status='ACTIVE' AND valid_until>? ${ed}`).bind(now(), ...args).first();
+  const uses = await env.DB.prepare(`SELECT COUNT(*) n,COUNT(DISTINCT user_id) users FROM redemptions p WHERE reversed_at IS NULL ${ed}`).bind(...args).first();
+  const partnersTotal = await env.DB.prepare("SELECT COUNT(*) n FROM partners WHERE active=1").first();
+  const partnersUsing = await env.DB.prepare(`SELECT COUNT(DISTINCT l.partner_id) n FROM redemptions p JOIN locations l ON l.id=p.location_id WHERE p.reversed_at IS NULL ${ed}`).bind(...args).first();
+  const byPartner = await env.DB.prepare(
+    `SELECT pt.name partner,COUNT(p.id) uses FROM partners pt LEFT JOIN locations l ON l.partner_id=pt.id LEFT JOIN redemptions p ON p.location_id=l.id AND p.reversed_at IS NULL ${ed}
+     WHERE pt.active=1 GROUP BY pt.id ORDER BY uses DESC LIMIT 100`).bind(...args).all();
+  const byDay = await env.DB.prepare(`SELECT date(created_at/1000,'unixepoch','-4 hours') day,COUNT(*) uses FROM redemptions p WHERE reversed_at IS NULL ${ed} GROUP BY day ORDER BY day DESC LIMIT 60`).bind(...args).all();
+  return json({ sales, refunds, activeSubscribers: active, uses, partnersTotal, partnersUsing, byPartner: byPartner.results, byDay: byDay.results });
+}
+
+async function listAudit({ env, url }: Ctx) {
+  const entity = url.searchParams.get('entity');
+  const rows = await env.DB.prepare(`SELECT a.*,u.email actor FROM audit_events a LEFT JOIN users u ON u.id=a.actor_user_id ${entity ? 'WHERE a.entity=?' : ''} ORDER BY a.at DESC LIMIT 200`)
+    .bind(...(entity ? [entity] : [])).all();
+  return json({ events: rows.results });
+}
+async function setTermsVersion({ env, request, auth }: Ctx) {
+  const i = await body(request, z.object({ version: z.string().trim().regex(/^[a-z0-9.-]{3,40}$/) }));
+  await env.DB.batch([
+    env.DB.prepare("UPDATE settings SET value=?,updated_at=? WHERE key='terms_version'").bind(i.version, now()),
+    auditStmt(env.DB, auth.user.id, 'TERMS_VERSION', 'settings', 'terms_version', i),
+  ]);
+  return json({ ok: true });
+}
+
+export async function adminRoute(env: Env, request: Request, auth: Auth | null, path: string): Promise<Response | null> {
+  const a = requireAdmin(auth);
+  const ctx: Ctx = { env, request, auth: a, url: new URL(request.url) };
+  const m = request.method;
+  const seg = path.replace(/^\/api\/admin\//, '').split('/');
+  const [r0, r1, r2] = seg;
+  if (r0 === 'cities') { if (m === 'GET' && !r1) return listCities(ctx); if (m === 'POST' && !r1) return saveCity(ctx); if (m === 'PUT' && r1) return saveCity(ctx, r1); }
+  if (r0 === 'editions') { if (m === 'GET' && !r1) return listEditions(ctx); if (m === 'POST' && !r1) return saveEdition(ctx); if (m === 'PUT' && r1) return saveEdition(ctx, r1); }
+  if (r0 === 'catalog' && m === 'GET') return listCatalog(ctx);
+  if (r0 === 'partners') { if (m === 'POST' && !r1) return savePartner(ctx); if (m === 'PUT' && r1) return savePartner(ctx, r1); }
+  if (r0 === 'locations') { if (m === 'POST' && !r1) return saveLocation(ctx); if (m === 'PUT' && r1) return saveLocation(ctx, r1); }
+  if (r0 === 'offers') {
+    if (m === 'POST' && !r1) return createOffer(ctx);
+    if (m === 'POST' && r1 && r2 === 'versions') return newOfferVersion(ctx, r1);
+    if (m === 'POST' && r1 && r2 === 'status') return setOfferStatus(ctx, r1);
+  }
+  if (r0 === 'import' && m === 'POST') return importCatalog(ctx);
+  if (r0 === 'operators') { if (m === 'GET') return listOperators(ctx); if (m === 'POST') return addOperator(ctx); if (m === 'DELETE' && r1) return revokeOperator(ctx, r1); }
+  if (r0 === 'users' && m === 'GET') return searchUsers(ctx);
+  if (r0 === 'courtesies' && m === 'POST') return grantCourtesy(ctx);
+  if (r0 === 'entitlements' && r1 && r2 === 'status' && m === 'POST') return setEntitlementStatus(ctx, r1);
+  if (r0 === 'purchases') {
+    if (m === 'GET' && !r1) return listPurchases(ctx);
+    if (m === 'POST' && r1 && r2 === 'verify') return verifyPurchaseRoute(ctx, r1);
+    if (m === 'POST' && r1 && r2 === 'refund') return refundPurchaseRoute(ctx, r1);
+  }
+  if (r0 === 'promos') { if (m === 'GET') return listPromos(ctx); if (m === 'POST' && !r1) return createPromo(ctx); if (m === 'POST' && r1 && r2 === 'active') return setPromoActive(ctx, r1); }
+  if (r0 === 'redemptions') { if (m === 'GET') return listRedemptions(ctx); if (m === 'POST' && r1 && r2 === 'reverse') return reverseRoute(ctx, r1); }
+  if (r0 === 'metrics' && m === 'GET') return metrics(ctx);
+  if (r0 === 'audit' && m === 'GET') return listAudit(ctx);
+  if (r0 === 'settings' && r1 === 'terms' && m === 'POST') return setTermsVersion(ctx);
+  return null;
+}

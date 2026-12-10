@@ -1,15 +1,134 @@
-import { receiveAsaasWebhook } from './asaas';
-type Env={DB:D1Database;APP_ENV:string;ASAAS_WEBHOOK_TOKEN?:string;ASAAS_API_KEY?:string};
-function secured(r:Response){const headers=new Headers(r.headers);headers.set('Cache-Control','no-store');headers.set('X-Content-Type-Options','nosniff');headers.set('Referrer-Policy','no-referrer');headers.set('X-Frame-Options','DENY');return new Response(r.body,{status:r.status,headers});}
-export default {
-  async fetch(request:Request,env:Env):Promise<Response>{
-    try{
-      const path=new URL(request.url).pathname;
-      // Foundation is local only; all other environments fail closed.
-      if(env.APP_ENV!=='local')return secured(Response.json({error:'NOT_ENABLED'},{status:503}));
-      if(path==='/api/health'&&request.method==='GET')return secured(Response.json({status:'ok',stage:'foundation'}));
-      if(path==='/api/webhooks/asaas')return secured(await receiveAsaasWebhook(request,env));
-      return secured(Response.json({error:'NOT_FOUND'},{status:404}));
-    }catch{return secured(Response.json({error:'INTERNAL'},{status:500}));}
+import type { Env } from './lib/env';
+import { ApiError, json } from './lib/http';
+import { checkOrigin, loadAuth } from './lib/auth';
+import { drainAsaasInbox, reconcile } from './lib/billing';
+import { drainOutbox, enqueueEmailStmt, layout } from './lib/email';
+import { now } from './lib/util';
+import { formatDate } from '../shared/schedule';
+import * as A from './routes/auth';
+import * as P from './routes/app';
+import * as O from './routes/operator';
+import { adminRoute } from './routes/admin';
+import { asaasWebhook } from './routes/webhook';
+
+const SECURITY_HEADERS: Record<string, string> = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'X-Frame-Options': 'DENY',
+  'Permissions-Policy': 'camera=(self), geolocation=(), microphone=()',
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+};
+
+function secured(r: Response, api: boolean): Response {
+  const headers = new Headers(r.headers);
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) headers.set(k, v);
+  if (api) headers.set('Cache-Control', 'no-store');
+  return new Response(r.body, { status: r.status, statusText: r.statusText, headers });
+}
+
+type Handler = (env: Env, request: Request, m: string[], ctx: ExecutionContext) => Promise<Response>;
+const routes: Array<[string, RegExp, Handler]> = [];
+const on = (method: string, pattern: string, h: Handler) => routes.push([method, new RegExp(`^${pattern}$`), h]);
+const withAuth = (h: (env: Env, request: Request, auth: Awaited<ReturnType<typeof loadAuth>>, m: string[]) => Promise<Response>): Handler =>
+  async (env, request, m) => h(env, request, await loadAuth(env, request), m);
+
+on('GET', '/api/health', async env => json({ status: 'ok', env: env.APP_ENV }));
+on('GET', '/api/public/config', env => P.publicConfig(env));
+on('GET', '/api/public/cities', env => P.publicCities(env));
+on('GET', '/api/public/catalog', (env, r) => P.publicCatalog(env, r));
+
+on('POST', '/api/auth/email/start', (env, r) => A.startEmailLogin(env, r));
+on('POST', '/api/auth/email/verify', (env, r) => A.verifyEmailLogin(env, r));
+on('GET', '/api/auth/google/start', (env, r) => A.googleStart(env, r));
+on('GET', '/api/auth/google/callback', (env, r) => A.googleCallback(env, r));
+on('POST', '/api/auth/logout', withAuth((env, _r, a) => A.logout(env, a)));
+on('POST', '/api/auth/terms', withAuth((env, r, a) => A.acceptTerms(env, r, a)));
+on('POST', '/api/auth/mfa/setup', withAuth((env, _r, a) => A.mfaSetup(env, a)));
+on('POST', '/api/auth/mfa/verify', withAuth((env, r, a) => A.mfaVerify(env, r, a)));
+
+on('GET', '/api/me', withAuth((env, _r, a) => P.me(env, a)));
+on('POST', '/api/purchases/quote', withAuth((env, r, a) => P.quotePurchase(env, r, a)));
+on('POST', '/api/purchases', withAuth((env, r, a) => P.createPurchase(env, r, a)));
+on('GET', '/api/purchases', withAuth((env, _r, a) => P.myPurchases(env, a)));
+on('GET', '/api/purchases/([A-Za-z0-9_-]+)', withAuth((env, _r, a, m) => P.purchaseStatus(env, a, m[1]!)));
+on('POST', '/api/purchases/([A-Za-z0-9_-]+)/cancel', withAuth((env, r, a, m) => P.cancelPurchase(env, r, a, m[1]!)));
+on('POST', '/api/gifts/redeem', withAuth((env, r, a) => P.giftRedeem(env, r, a)));
+on('GET', '/api/offers', withAuth((env, r, a) => P.memberOffers(env, r, a)));
+on('POST', '/api/offers/([A-Za-z0-9_-]+)/challenge', withAuth((env, r, a, m) => P.createChallenge(env, r, a, m[1]!)));
+on('GET', '/api/challenges/([A-Za-z0-9_-]+)', withAuth((env, _r, a, m) => P.challengeStatus(env, a, m[1]!)));
+on('GET', '/api/redemptions', withAuth((env, _r, a) => P.myRedemptions(env, a)));
+
+on('GET', '/api/operator/me', withAuth((env, _r, a) => O.operatorMe(env, a)));
+on('POST', '/api/operator/lookup', withAuth((env, r, a) => O.operatorLookup(env, r, a)));
+on('POST', '/api/operator/confirm', withAuth((env, r, a) => O.operatorConfirm(env, r, a)));
+on('GET', '/api/operator/history', withAuth((env, r, a) => O.operatorHistory(env, r, a)));
+
+on('POST', '/api/webhooks/asaas', (env, r, _m, ctx) => asaasWebhook(env, r, ctx, () => drainAsaasInbox(env, 5)));
+
+// Só local: caixa de e-mails de desenvolvimento (códigos de login nos testes E2E).
+on('GET', '/api/dev/mail', async env => {
+  if (env.APP_ENV !== 'local') return json({ error: 'NOT_FOUND' }, 404);
+  const rows = await env.DB.prepare("SELECT payload_json,created_at FROM outbox WHERE kind='DEV_MAIL' ORDER BY created_at DESC LIMIT 20").all<{ payload_json: string; created_at: number }>();
+  return json({ mails: rows.results.map(r => ({ ...JSON.parse(r.payload_json), at: r.created_at })) });
+});
+
+export async function handleApi(env: Env, request: Request, ctx: ExecutionContext): Promise<Response> {
+  const url = new URL(request.url);
+  try {
+    if (env.APP_ENV !== 'local' && !env.DATA_ENC_KEY) return json({ error: 'NOT_CONFIGURED' }, 503);
+    if (!url.pathname.startsWith('/api/webhooks/')) checkOrigin(env, request);
+    if (url.pathname.startsWith('/api/admin/')) {
+      const r = await adminRoute(env, request, await loadAuth(env, request), url.pathname);
+      return r ?? json({ error: 'NOT_FOUND' }, 404);
+    }
+    let methodMismatch = false;
+    for (const [method, re, h] of routes) {
+      const m = re.exec(url.pathname);
+      if (!m) continue;
+      if (method !== request.method) { methodMismatch = true; continue; }
+      return await h(env, request, m, ctx);
+    }
+    return json({ error: methodMismatch ? 'METHOD' : 'NOT_FOUND' }, methodMismatch ? 405 : 404);
+  } catch (e) {
+    if (e instanceof ApiError) return json({ error: e.code, detail: e.detail ?? undefined }, e.status);
+    console.error('unhandled', url.pathname, (e as Error)?.message);
+    return json({ error: 'INTERNAL' }, 500);
   }
+}
+
+/** Aviso de vencimento (DEC-011): ~15 dias antes do fim, uma vez por direito. */
+export async function queueExpiryNotices(env: Env, days = 15): Promise<number> {
+  const t = now();
+  const rows = await env.DB.prepare(
+    `SELECT e.id,e.valid_until,u.email,u.name,c.name city,c.timezone FROM entitlements e JOIN users u ON u.id=e.user_id JOIN cities c ON c.id=e.city_id
+     WHERE e.status='ACTIVE' AND e.valid_until>? AND e.valid_until<=? LIMIT 200`,
+  ).bind(t, t + days * 86400000).all<{ id: string; valid_until: number; email: string; name: string | null; city: string; timezone: string }>();
+  if (!rows.results.length) return 0;
+  await env.DB.batch(rows.results.map(r => {
+    const m = layout('Seu Clube do Rolê está perto de vencer', [
+      `Olá${r.name ? `, ${r.name.split(' ')[0]}` : ''}!`,
+      `Seu acesso ao Clube do Rolê ${r.city} vale até ${formatDate(r.valid_until - 1, r.timezone)}.`,
+      'Aproveite os benefícios e fique de olho na próxima edição.',
+    ]);
+    return enqueueEmailStmt(env.DB, 'EXPIRY_NOTICE', `expiry:${r.id}`, { to: r.email, subject: 'Seu Clube do Rolê está perto de vencer', ...m });
+  }));
+  return rows.results.length;
+}
+
+export default {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    const url = new URL(request.url);
+    if (url.pathname.startsWith('/api/')) return secured(await handleApi(env, request, ctx), true);
+    if (!env.ASSETS) return secured(json({ error: 'NOT_FOUND' }, 404), true);
+    return secured(await env.ASSETS.fetch(request), false);
+  },
+  async scheduled(_c: ScheduledController, env: Env, ctx: ExecutionContext) {
+    const step = (name: string, f: () => Promise<unknown>) => f().catch(e => console.error('cron', name, (e as Error)?.message));
+    ctx.waitUntil((async () => {
+      await step('inbox', () => drainAsaasInbox(env, 50));
+      await step('reconcile', () => reconcile(env, 30));
+      await step('expiry', () => queueExpiryNotices(env));
+      await step('outbox', () => drainOutbox(env, 50));
+    })());
+  },
 } satisfies ExportedHandler<Env>;

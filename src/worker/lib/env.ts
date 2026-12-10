@@ -1,0 +1,27 @@
+export type AppEnv = 'local' | 'homolog' | 'production';
+export type Env = {
+  DB: D1Database;
+  ASSETS?: Fetcher;
+  APP_ENV: AppEnv;
+  APP_ORIGIN?: string;
+  ASAAS_API_KEY?: string;
+  ASAAS_WEBHOOK_TOKEN?: string;
+  ASAAS_BASE_URL?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  TURNSTILE_SECRET?: string;
+  TURNSTILE_SITE_KEY?: string;
+  EMAIL_PROVIDER?: 'dev' | 'resend';
+  EMAIL_API_KEY?: string;
+  EMAIL_FROM?: string;
+  DATA_ENC_KEY?: string;
+  ADMIN_BOOTSTRAP_EMAILS?: string;
+};
+export function asaasBaseUrl(env: Env): string {
+  if (env.ASAAS_BASE_URL) return env.ASAAS_BASE_URL.replace(/\/$/, '');
+  // Produção só com URL real; qualquer outro ambiente usa sempre o sandbox.
+  return env.APP_ENV === 'production' ? 'https://api.asaas.com/v3' : 'https://api-sandbox.asaas.com/v3';
+}
+export function appOrigin(env: Env, request: Request): string {
+  return env.APP_ORIGIN ?? new URL(request.url).origin;
+}

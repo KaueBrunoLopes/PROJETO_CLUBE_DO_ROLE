@@ -1,13 +1,56 @@
-# Local only; placeholder binding ID is not a remote resource.
+# Configuração LOCAL. Homologação e produção ficam em seções [env.*] abaixo, com IDs reais
+# preenchidos só quando as contas existirem. Nenhum deploy remoto sem autorização (AGENTS.md).
 name = "clube-role-local"
 main = "src/worker/index.ts"
 compatibility_date = "2025-12-01"
 workers_dev = false
 preview_urls = false
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[triggers]
+crons = ["*/5 * * * *"]
+
 [vars]
 APP_ENV = "local"
+EMAIL_PROVIDER = "dev"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "clube-role-local"
 database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+# ---- Homologação (sandbox do Asaas). Preencher database_id após criar o D1 na conta do clube. ----
+[env.homolog]
+name = "clube-role-homolog"
+workers_dev = false
+[env.homolog.vars]
+APP_ENV = "homolog"
+EMAIL_PROVIDER = "resend"
+[env.homolog.triggers]
+crons = ["*/5 * * * *"]
+[[env.homolog.d1_databases]]
+binding = "DB"
+database_name = "clube-role-homolog"
+database_id = "PREENCHER_APOS_CRIAR"
+migrations_dir = "migrations"
+
+# ---- Produção: só com autorização explícita do Kaue. ----
+[env.production]
+name = "clube-role"
+workers_dev = false
+[env.production.vars]
+APP_ENV = "production"
+EMAIL_PROVIDER = "resend"
+[env.production.triggers]
+crons = ["*/5 * * * *"]
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "clube-role-prod"
+database_id = "PREENCHER_APOS_CRIAR"
 migrations_dir = "migrations"

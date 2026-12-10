@@ -1,2 +1,15 @@
+# Copie para .dev.vars (local) — nunca commite valores reais.
+# Em homolog/produção use `wrangler secret put NOME --env homolog`.
+APP_ORIGIN=http://127.0.0.1:8787
 ASAAS_API_KEY=
 ASAAS_WEBHOOK_TOKEN=
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+TURNSTILE_SITE_KEY=
+TURNSTILE_SECRET=
+EMAIL_API_KEY=
+EMAIL_FROM=
+# 32 bytes em base64 (openssl rand -base64 32). Obrigatória fora do ambiente local.
+DATA_ENC_KEY=
+# E-mails (separados por vírgula) que viram admin no primeiro login.
+ADMIN_BOOTSTRAP_EMAILS=
