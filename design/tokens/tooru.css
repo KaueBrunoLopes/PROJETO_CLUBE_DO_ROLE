@@ -1,0 +1,11 @@
+/* Tooru Soluções — identidade padrão provisória do painel central (10/12/2026) */
+:root {
+  --tooru-bordo: #8b0f14;      /* marca, item ativo, botão principal; texto sobre ele: --tooru-bege-50 */
+  --tooru-bordo-100: #f2dcd6;  /* destaque suave; texto: --tooru-bordo */
+  --tooru-bege-50: #fffaf2;    /* cards */
+  --tooru-bege-100: #f5efe4;   /* fundo da página */
+  --tooru-bege-200: #ebe0cf;   /* barra lateral, bordas */
+  --tooru-ink: #2b1a17;        /* texto principal */
+  --tooru-muted: #6e5a52;      /* texto secundário */
+  --tooru-font: Manrope, Inter, system-ui, sans-serif;
+}

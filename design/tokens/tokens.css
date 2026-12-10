@@ -1,0 +1,87 @@
+/* Clube do Rolê — generated from tokens.json */
+:root, [data-theme="light"] {
+  --laranja-500: #fb9505;
+  --on-laranja: #140d0a;
+  --laranja-100: #ffe9cc;
+  --laranja-ink: #9a4a00;
+  --amarelo-400: #f6c81a;
+  --brasa-500: #e5481c;
+  --roxo-600: #5b2a9a;
+  --on-roxo: #ffffff;
+  --roxo-100: #ede4f8;
+  --roxo-ink: #5b2a9a;
+  --azul-500: #2f6fb0;
+  --palco: #140d0a;
+  --on-palco: #fff8ee;
+  --ink: #140d0a;
+  --ink-muted: #6a5d55;
+  --ink-muted-strong: #5e5149;
+  --surface-page: #fff8ee;
+  --surface-card: #ffffff;
+  --surface-sunken: #f5ecdf;
+  --line: #ead9c4;
+  --contorno: #140d0a;
+  --success: #1a7041;
+  --success-soft: #e4f3ea;
+  --danger: #b02e28;
+  --danger-soft: #fbe8e6;
+  --shadow-card: 0 4px 16px rgba(20, 13, 10, 0.07);
+  --shadow-float: 0 8px 24px rgba(20, 13, 10, 0.14);
+  --shadow-sticker: 3px 3px 0 #140d0a;
+}
+[data-theme="dark"] {
+  --laranja-500: #fb9505;
+  --on-laranja: #140d0a;
+  --laranja-100: #3a2410;
+  --laranja-ink: #ffb347;
+  --amarelo-400: #f6c81a;
+  --brasa-500: #e5481c;
+  --roxo-600: #7a45c4;
+  --on-roxo: #ffffff;
+  --roxo-100: #2c1d45;
+  --roxo-ink: #c9a8f5;
+  --azul-500: #2f6fb0;
+  --palco: #241a15;
+  --on-palco: #fff8ee;
+  --ink: #fff8ee;
+  --ink-muted: #c4b6aa;
+  --ink-muted-strong: #cbbdb1;
+  --surface-page: #0f0a08;
+  --surface-card: #1c1512;
+  --surface-sunken: #2a201b;
+  --line: #3a2e27;
+  --contorno: #fff8ee;
+  --success: #7fd6a2;
+  --success-soft: #123322;
+  --danger: #ff9a8f;
+  --danger-soft: #3d1714;
+  --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.5);
+  --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.6);
+  --shadow-sticker: 3px 3px 0 #fb9505;
+}
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-xl: 32px;
+  --radius-pill: 999px;
+  --font-display: Rubik, Inter, system-ui, sans-serif;
+  --font-marker: "Permanent Marker", "Rubik", cursive;
+  --font-sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.display { font-family: var(--font-display); font-size: 26px; line-height: 32px; font-weight: 800; }
+.title { font-family: var(--font-display); font-size: 20px; line-height: 26px; font-weight: 600; }
+.headline { font-family: var(--font-display); font-size: 16px; line-height: 22px; font-weight: 600; }
+.marker { font-family: var(--font-marker); font-size: 18px; line-height: 22px; font-weight: 400; }
+.number { font-family: var(--font-display); font-size: 28px; line-height: 32px; font-weight: 800; }
+.body { font-family: var(--font-sans); font-size: 14px; line-height: 20px; font-weight: 400; }
+.body-strong { font-family: var(--font-sans); font-size: 14px; line-height: 20px; font-weight: 600; }
+.caption { font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 400; }
+.label { font-family: var(--font-sans); font-size: 11px; line-height: 14px; font-weight: 600; }
