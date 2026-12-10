@@ -1,0 +1,22 @@
+import { expect, test } from '@playwright/test';
+import { login, totp } from './helpers';
+
+test('admin passa pelo MFA, cria edição com datas locais e vê métricas', async ({ page }) => {
+  await login(page, 'admin@exemplo.test', '/#/admin');
+  const secret = (await page.locator('p.code.small').innerText()).trim();
+  await page.getByLabel('Código').fill(totp(secret));
+  await page.getByRole('button', { name: 'Confirmar' }).click();
+  await expect(page.getByRole('heading', { name: 'Métricas' })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Cidades e edições' }).click();
+  await page.getByRole('button', { name: 'Nova edição' }).click();
+  await page.getByLabel('Nome', { exact: true }).fill('Edição 2027');
+  await page.getByLabel('Início das vendas').fill('2026-12-15');
+  await page.getByLabel('Fim das vendas').fill('2027-11-30');
+  await page.getByLabel('Válida a partir de').fill('2027-01-05');
+  await page.getByLabel('Válida até').fill('2027-11-30');
+  await page.getByLabel('Preço (R$)').fill('120,00');
+  await page.getByRole('button', { name: 'Salvar' }).click();
+  await expect(page.getByRole('cell', { name: /Edição 2027/ })).toBeVisible();
+  await expect(page.getByRole('cell', { name: '05/01/2027 a 30/11/2027' })).toBeVisible();
+});

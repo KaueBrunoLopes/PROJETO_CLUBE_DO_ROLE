@@ -196,6 +196,7 @@ async function setOfferStatus({ env, request, auth }: Ctx, offerId: string) {
 const Cell = z.union([z.string(), z.number(), z.boolean(), z.null()]).optional();
 const Row = z.record(z.string(), Cell);
 const ImportInput = z.object({ dryRun: z.boolean(), partners: z.array(Row).max(2000), locations: z.array(Row).max(5000), offers: z.array(Row).max(5000) });
+const rowNo = (r: Record<string, unknown>, idx: number) => (typeof r['_linha'] === 'number' ? r['_linha'] : idx + 2);
 const s = (v: unknown) => (v === null || v === undefined ? '' : String(v).trim());
 const yes = (v: unknown) => !/^(n|nao|não|no|false|0)$/i.test(s(v) || 'SIM');
 const norm = (v: string) => v.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
@@ -214,7 +215,7 @@ async function importCatalog({ env, request, auth }: Ctx) {
   const partnerRefs = new Map<string, { id: string; isNew: boolean }>();
   const P: { id: string; isNew: boolean; ref: string; v: unknown[] }[] = [];
   input.partners.forEach((r, idx) => {
-    const row = idx + 2, ref = s(r['id_parceiro']), name = s(r['nome_fantasia']), cat = cats.find(c => norm(c.name) === norm(s(r['categoria'])));
+    const row = rowNo(r, idx), ref = s(r['id_parceiro']), name = s(r['nome_fantasia']), cat = cats.find(c => norm(c.name) === norm(s(r['categoria'])));
     if (!ref) return err('Parceiros', row, 'id_parceiro vazio');
     if (partnerRefs.has(ref)) return err('Parceiros', row, `id_parceiro ${ref} repetido`);
     if (name.length < 2) return err('Parceiros', row, 'nome_fantasia obrigatório');
@@ -226,7 +227,7 @@ async function importCatalog({ env, request, auth }: Ctx) {
   const locRefs = new Map<string, { id: string; partnerRef: string; cityId: string }>();
   const L: { id: string; isNew: boolean; ref: string; v: unknown[] }[] = [];
   input.locations.forEach((r, idx) => {
-    const row = idx + 2, ref = s(r['id_unidade']), pref = s(r['id_parceiro']);
+    const row = rowNo(r, idx), ref = s(r['id_unidade']), pref = s(r['id_parceiro']);
     if (!ref) return err('Unidades', row, 'id_unidade vazio');
     if (locRefs.has(ref)) return err('Unidades', row, `id_unidade ${ref} repetido`);
     const partner = partnerRefs.get(pref) ?? (existingPartners.has(pref) ? { id: existingPartners.get(pref)!, isNew: false } : undefined);
@@ -242,7 +243,7 @@ async function importCatalog({ env, request, auth }: Ctx) {
   const O: { ref: string; existing?: Record<string, unknown> & { id: string }; partnerId: string; cityId: string; locIds: string[]; content: OfferContentT; publish: boolean }[] = [];
   const offerRefs = new Set<string>();
   input.offers.forEach((r, idx) => {
-    const row = idx + 2, ref = s(r['id_oferta']), pref = s(r['id_parceiro']);
+    const row = rowNo(r, idx), ref = s(r['id_oferta']), pref = s(r['id_parceiro']);
     if (!ref) return err('Ofertas', row, 'id_oferta vazio');
     if (offerRefs.has(ref)) return err('Ofertas', row, `id_oferta ${ref} repetido`);
     offerRefs.add(ref);

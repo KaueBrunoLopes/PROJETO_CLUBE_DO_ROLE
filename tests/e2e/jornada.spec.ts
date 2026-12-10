@@ -1,0 +1,52 @@
+import { expect, test } from '@playwright/test';
+import { login } from './helpers';
+
+test('visitante vê a vitrine sem regras completas e sem rolagem lateral', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: /Clube do Rolê/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Quero meu acesso' })).toBeVisible();
+  await expect(page.getByText('Segundo prato grátis')).toBeVisible();
+  await expect(page.getByText('Não cumulativo')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('assinante gera cupom, atendente valida pelo código curto e o cupom não vale de novo', async ({ browser }) => {
+  const ana = await (await browser.newContext()).newPage();
+  await login(ana, 'ana@exemplo.test');
+  await ana.getByLabel('Declaro que tenho 18 anos ou mais.').check();
+  await ana.getByRole('checkbox', { name: /Li e aceito/ }).check();
+  await ana.getByRole('button', { name: 'Continuar' }).click();
+  await ana.getByRole('button', { name: /Cantina Exemplo/ }).click();
+  await ana.getByRole('button', { name: 'Usar agora no balcão' }).click();
+  await expect(ana.getByLabel('QR code do cupom')).toBeVisible();
+  const code = (await ana.getByLabel('Código do cupom').innerText()).replace(/\s/g, '');
+
+  const op = await (await browser.newContext()).newPage();
+  await login(op, 'atendente@exemplo.test', '/#/parceiro');
+  await expect(op.getByRole('heading', { name: 'Validar cupom' })).toBeVisible();
+  await op.locator('input.code-input').fill(code);
+  await op.getByRole('button', { name: 'Conferir código' }).click();
+  await expect(op.getByText('Cliente: Ana')).toBeVisible();
+  await op.getByRole('button', { name: 'Confirmar uso' }).click();
+  await expect(op.getByText('Resgate confirmado')).toBeVisible();
+
+  await expect(ana.getByText('Cupom utilizado')).toBeVisible({ timeout: 10_000 });
+  await ana.getByRole('button', { name: 'Concluir' }).click();
+  await expect(ana.getByRole('button', { name: /Cantina Exemplo/ })).toBeDisabled();
+
+  // Mesmo código de novo: recusado.
+  await op.getByRole('button', { name: 'Validar outro' }).click();
+  await op.locator('input.code-input').fill(code);
+  await op.getByRole('button', { name: 'Conferir código' }).click();
+  await expect(op.getByRole('alert')).toContainText(/não encontrado|já foi utilizado/);
+});
+
+test('quem não pagou não vê cupons nem o painel do parceiro', async ({ page }) => {
+  await login(page, 'curioso@exemplo.test');
+  await page.getByLabel('Declaro que tenho 18 anos ou mais.').check();
+  await page.getByRole('checkbox', { name: /Li e aceito/ }).check();
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page.getByText('Sem acesso ativo')).toBeVisible();
+  await page.goto('/#/parceiro');
+  await expect(page.getByText('não está liberado como atendente')).toBeVisible();
+});

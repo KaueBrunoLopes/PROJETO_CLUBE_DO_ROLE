@@ -1,2 +1,0 @@
-import {test,expect} from '@playwright/test';
-test('mobile example, search and disabled actions',async({page})=>{await page.goto('/');await expect(page.getByRole('heading',{name:'Clube de benefícios'})).toBeVisible();await expect(page.getByRole('button',{name:'Resgate não habilitado'}).first()).toBeDisabled();await page.getByRole('searchbox').fill('inexistente');await expect(page.getByRole('status')).toHaveText('Nenhum exemplo encontrado.');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);});

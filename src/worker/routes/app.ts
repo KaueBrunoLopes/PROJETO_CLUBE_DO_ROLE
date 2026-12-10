@@ -161,6 +161,7 @@ export async function memberOffers(env: Env, request: Request, auth: Auth | null
 
 export async function createChallenge(env: Env, request: Request, auth: Auth | null, offerId: string) {
   const a = requireUser(auth);
+  requireTerms(await termsOk(env, a.user.id));
   await rateLimit(env.DB, `challenge:${a.user.id}`, 30, 3600000);
   return json(await issueChallenge(env, a.user.id, offerId));
 }

@@ -1,5 +1,5 @@
 {
-  "name": "clube-do-role-foundation",
+  "name": "clube-do-role",
   "private": true,
   "version": "0.0.1",
   "type": "module",
@@ -16,12 +16,20 @@
     "test:sql": "python3 -m unittest discover -s tests/sql -p 'test_*.py'",
     "check": "npm run typecheck && npm run lint && npm test && npm run test:sql && npm run build",
     "test:e2e": "playwright test",
-    "api:dev": "wrangler dev --local",
-    "db:local": "wrangler d1 migrations apply clube-role-local --local"
+    "api:dev": "npm run build && wrangler dev --local",
+    "db:local": "wrangler d1 migrations apply clube-role-local --local",
+    "db:seed": "wrangler d1 execute clube-role-local --local --file fixtures/seed-local.sql",
+    "e2e:server": "rm -rf .wrangler/e2e && vite build && wrangler d1 migrations apply clube-role-local --local --persist-to .wrangler/e2e && wrangler d1 execute clube-role-local --local --persist-to .wrangler/e2e --file fixtures/seed-local.sql && wrangler dev --local --port 8788 --persist-to .wrangler/e2e"
   },
   "dependencies": {
+    "@fontsource/inter": "^5.3.1",
+    "@fontsource/permanent-marker": "^5.3.1",
+    "@fontsource/rubik": "^5.3.1",
+    "jsqr": "^1.4.0",
+    "qrcode": "^1.5.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "read-excel-file": "^9.3.25",
     "zod": "^4.0.0"
   },
   "devDependencies": {
@@ -29,6 +37,7 @@
     "@eslint/js": "^9.0.0",
     "@playwright/test": "^1.51.0",
     "@types/node": "^22.0.0",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^5.0.0",
@@ -38,7 +47,7 @@
     "typescript": "^5.8.0",
     "typescript-eslint": "^8.0.0",
     "vite": "^7.0.0",
-    "vitest": "^3.2.0",
+    "vitest": "^5.1.2",
     "wrangler": "^4.0.0"
   }
 }

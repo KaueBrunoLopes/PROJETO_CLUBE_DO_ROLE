@@ -1,4 +1,4 @@
-name: Foundation CI
+name: CI
 on:
   pull_request:
   push:
@@ -14,9 +14,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Install (bootstrap; commit lockfile after first review)
+      - name: Install
         run: |
-          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          npm ci
       - run: npm run check
       - run: npm audit --audit-level=high
       - run: npx playwright install --with-deps chromium

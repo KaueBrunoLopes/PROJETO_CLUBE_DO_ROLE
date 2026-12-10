@@ -1,0 +1,60 @@
+/** Cliente da API: JSON, cookie de sessão e mensagens de erro em português. */
+export class ApiFail extends Error {
+  constructor(public status: number, public code: string, public detail?: unknown) { super(code); }
+}
+
+const MESSAGES: Record<string, string> = {
+  UNAUTHENTICATED: 'Entre na sua conta para continuar.',
+  FORBIDDEN: 'Você não tem permissão para isso.',
+  MFA_REQUIRED: 'Confirme o código do autenticador.',
+  CODE_INVALID: 'Código inválido ou expirado. Peça um novo.',
+  RATE_LIMITED: 'Muitas tentativas. Aguarde um pouco e tente de novo.',
+  EMAIL_UNAVAILABLE: 'Não conseguimos enviar o e-mail agora. Tente em instantes.',
+  TERMS_REQUIRED: 'Aceite os termos para continuar.',
+  EDITION_NOT_ON_SALE: 'As vendas desta edição não estão abertas.',
+  ALREADY_HAS_ACCESS: 'Você já tem acesso a esta edição.',
+  CHECKOUT_UNAVAILABLE: 'O pagamento está indisponível agora. Tente em instantes.',
+  AMOUNT_TOO_LOW: 'Este cupom deixa o valor abaixo do mínimo.',
+  PROMO_INVALID: 'Cupom inválido ou esgotado.',
+  NO_ACTIVE_ACCESS: 'Seu acesso não está ativo para esta cidade.',
+  ALREADY_USED: 'Você já usou este benefício nesta edição.',
+  OUTSIDE_SCHEDULE: 'Este benefício não vale neste dia ou horário.',
+  OFFER_NOT_AVAILABLE: 'Este benefício não está disponível agora.',
+  CODE_NOT_FOUND: 'Código não encontrado. Confira e tente de novo.',
+  CODE_EXPIRED: 'Código expirado. Peça ao cliente para gerar outro.',
+  CODE_ALREADY_USED: 'Este código já foi utilizado.',
+  CODE_EXPIRED_OR_USED: 'Código expirado ou já utilizado.',
+  OTHER_LOCATION: 'Este benefício não vale nesta unidade.',
+  LOCATION_NOT_ALLOWED: 'Este benefício não vale nesta unidade.',
+  OPERATOR_NOT_ALLOWED: 'Seu usuário não está liberado nesta unidade.',
+  USAGE_LIMIT: 'O cliente já atingiu o limite de usos deste benefício.',
+  ENTITLEMENT_INACTIVE: 'O acesso do cliente não está ativo.',
+  GIFT_INVALID: 'Código de presente inválido ou já usado.',
+  EDITION_ENDED: 'Esta edição já terminou.',
+  NOT_REFUNDABLE: 'Esta compra não pode ser cancelada.',
+  TURNSTILE_FAILED: 'Não conseguimos confirmar que você não é um robô. Recarregue a página.',
+  VALIDATION: 'Confira os campos preenchidos.',
+  DATES_INVALID: 'Datas inválidas: confira início e fim.',
+  BAD_ORIGIN: 'Recarregue a página e tente de novo.',
+  NOT_CONFIGURED: 'Serviço em configuração.',
+  INTERNAL: 'Algo deu errado. Tente de novo.',
+};
+export const message = (e: unknown) => {
+  if (e instanceof ApiFail) return MESSAGES[e.code] ?? `Não foi possível concluir (${e.code}).`;
+  return 'Sem conexão. Confira a internet e tente de novo.';
+};
+
+export async function api<T = Record<string, unknown>>(method: string, path: string, data?: unknown): Promise<T> {
+  const r = await fetch(path, {
+    method, credentials: 'same-origin',
+    headers: data === undefined ? {} : { 'content-type': 'application/json' },
+    body: data === undefined ? undefined : JSON.stringify(data),
+  });
+  const out = (await r.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!r.ok) throw new ApiFail(r.status, String(out.error ?? 'INTERNAL'), out.detail);
+  return out as T;
+}
+export const get = <T = Record<string, unknown>>(p: string) => api<T>('GET', p);
+export const post = <T = Record<string, unknown>>(p: string, d: unknown = {}) => api<T>('POST', p, d);
+export const put = <T = Record<string, unknown>>(p: string, d: unknown) => api<T>('PUT', p, d);
+export const del = <T = Record<string, unknown>>(p: string) => api<T>('DELETE', p);

@@ -1,0 +1,63 @@
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { message } from './api';
+
+/** Rota por hash (#/conta, #/parceiro...). Funciona em PWA e sem configuração de servidor. */
+export function useRoute(): string[] {
+  const read = () => (window.location.hash.replace(/^#\/?/, '') || '').split('?')[0]!.split('/').filter(Boolean);
+  const [r, setR] = useState(read);
+  useEffect(() => { const f = () => { setR(read()); window.scrollTo(0, 0); }; window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); }, []);
+  return r;
+}
+export const go = (path: string) => { window.location.hash = path; };
+
+/** Carrega dados com estado de carregando/erro e função de recarga. */
+export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
+  const [state, set] = useState<{ data?: T; error?: unknown; loading: boolean }>({ loading: true });
+  const reload = useCallback(() => {
+    set(s => ({ ...s, loading: true }));
+    fn().then(data => set({ data, loading: false }), error => set({ error, loading: false }));
+  }, deps);
+  useEffect(reload, [reload]);
+  return { ...state, reload };
+}
+
+/** Executa uma ação de formulário mostrando erro amigável. */
+export function useAction() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const run = async <T,>(f: () => Promise<T>): Promise<T | undefined> => {
+    setBusy(true); setError(null);
+    try { return await f(); } catch (e) { setError(message(e)); return undefined; } finally { setBusy(false); }
+  };
+  return { busy, error, setError, run };
+}
+
+export const brl = (cents: number) => (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+export const date = (ms: number) => new Date(ms).toLocaleDateString('pt-BR', { timeZone: 'America/Campo_Grande' });
+export const dateTime = (ms: number) => new Date(ms).toLocaleString('pt-BR', { timeZone: 'America/Campo_Grande', dateStyle: 'short', timeStyle: 'short' });
+
+export function Logo({ small }: { small?: boolean }) {
+  return <a href="#/" className={`logo${small ? ' small' : ''}`} aria-label="Clube do Rolê, início"><img src="/marca/clube-do-role-192.png" alt="" width={small ? 36 : 48} height={small ? 36 : 48} /><span>Clube do Rolê</span></a>;
+}
+export function Shell({ children, nav, tone }: { children: ReactNode; nav?: ReactNode; tone?: 'palco' }) {
+  return (
+    <div className={`app${tone ? ` tone-${tone}` : ''}`}>
+      <header className="topbar"><Logo small />{nav}</header>
+      <main className="page">{children}</main>
+    </div>
+  );
+}
+export function Loading({ label = 'Carregando…' }: { label?: string }) { return <p className="muted" role="status">{label}</p>; }
+export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+  if (!error) return null;
+  return <div className="alert bad" role="alert">{typeof error === 'string' ? error : message(error)} {onRetry && <button className="link" onClick={onRetry}>Tentar de novo</button>}</div>;
+}
+export function Field({ label, help, children }: { label: string; help?: string; children: ReactNode }) {
+  return <label className="field"><span>{label}</span>{children}{help && <small className="muted">{help}</small>}</label>;
+}
+export function Badge({ tone = 'neutral', children }: { tone?: 'ok' | 'bad' | 'deal' | 'member' | 'neutral'; children: ReactNode }) {
+  return <span className={`badge ${tone}`}>{children}</span>;
+}
+export function Tabs<T extends string>({ value, items, onChange }: { value: T; items: Array<[T, string]>; onChange: (v: T) => void }) {
+  return <nav className="tabs" role="tablist">{items.map(([k, l]) => <button key={k} role="tab" aria-selected={value === k} className={value === k ? 'on' : ''} onClick={() => onChange(k)}>{l}</button>)}</nav>;
+}
