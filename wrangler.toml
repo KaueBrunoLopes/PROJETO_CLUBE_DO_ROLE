@@ -38,7 +38,7 @@ crons = ["*/5 * * * *"]
 [[env.homolog.d1_databases]]
 binding = "DB"
 database_name = "clube-role-homolog"
-database_id = "PREENCHER_APOS_CRIAR"
+database_id = "d0b70206-85a3-42f3-8a4e-6e9382d7e7eb"
 migrations_dir = "migrations"
 
 # ---- Produção: só com autorização explícita do Kaue. ----
