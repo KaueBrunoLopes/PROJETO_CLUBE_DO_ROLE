@@ -12,7 +12,7 @@ Convenção de status usada aqui:
 
 Decisões já tomadas que este documento respeita: Asaas como provedor de pagamentos; conta Cloudflare, conta GitHub e domínio próprios e independentes de outros projetos; stack preferencial React + TypeScript + Vite + PWA e Cloudflare Workers + D1 + R2 + Turnstile; ambientes dev, homologação e produção isolados; publicação só com autorização explícita; nome comercial **Clube do Rolê**.
 
-Decisões de negócio da Rodada 1 que moldam a arquitetura (10/12/2026): o Clube do Rolê **já existe em versão impressa**, com parceiros e vendas, e o projeto é a sua versão digital, não um piloto; catálogo **multissegmento**; primeira cidade **Três Lagoas-MS**, com **uma assinatura por cidade** e direitos independentes quando houver mais cidades; cupons e área do assinante **só para quem pagou**; o parceiro banca o desconto, **sem repasse nem split**; **sem integração com o Orquestra**.
+Decisões de negócio das Rodadas 1 e 2 que moldam a arquitetura (10/12/2026): o Clube do Rolê **já existe em versão impressa**, com parceiros e vendas, e o projeto é a sua versão digital, não um piloto; catálogo **multissegmento**; primeira cidade **Três Lagoas-MS**, com **uma assinatura por cidade** e direitos independentes quando houver mais cidades; cupons e área do assinante **só para quem pagou**; o parceiro banca o desconto, **sem repasse nem split**; **sem integração com o Orquestra**; titular MEI já existente; acesso **por edição com datas fixas**, compra **avulsa** sem renovação automática; quatro tipos de oferta no lançamento; cupom de **uso único por edição**; **o impresso deixa de ser vendido quando o digital lançar**.
 
 ## 1. Frentes do sistema
 
@@ -51,18 +51,20 @@ Navegador / PWA ──HTTPS──> Cloudflare (domínio próprio)
 | Comercial | planos versionados, compras, snapshots de preço, cupom promocional de assinatura (se aprovado) | aceitar preço vindo do front-end |
 | Pagamentos | adapter Asaas, caixa de entrada de webhooks, consulta oficial, mapa de estados, reconciliador | liberar acesso só com o payload do webhook |
 | Direitos | entitlements com início, fim, escopo e estado; concessões administrativas auditadas | depender de cron para expirar |
-| Ofertas | versões imutáveis, regras estruturadas, fluxo DRAFT → PENDING_REVIEW → PUBLISHED → PAUSED/ENDED | resetar limite por nova versão |
+| Ofertas | versões imutáveis; tipos 2 por 1, percentual, valor fixo e combo (DEC-006b); fluxo DRAFT → PENDING_REVIEW → PUBLISHED → PAUSED/ENDED; oferta nova vale na hora para todos; substituição por oferta equivalente quando o parceiro sai (DEC-013) | resetar limite por nova versão |
 | Resgates | desafios (tokens), confirmação, transação atômica, recibos, reversões compensatórias | apagar resgate para devolver cupom |
 | Auditoria e outbox | eventos imutáveis, correlação, notificações com retry | registrar segredos ou dados de cartão |
 
 Toda rota aplica autorização no servidor por papel **e** escopo (usuário, empresa, unidade, cidade, clube). **INVARIANTE.**
 
-### 2.1.1 Cidade como escopo (DEC-003, DEC-004)
+### 2.1.1 Cidade e edição como escopo (DEC-003, DEC-004, DEC-009)
 
-- Cada direito de acesso pertence a **uma cidade**. Quem comprar duas cidades tem dois direitos independentes, cada um com sua vigência; não existe pacote multicidade obrigatório.
-- Oferta e unidade pertencem a uma cidade; o resgate exige direito ativo **na cidade da unidade**.
-- Calendário e janelas de oferta usam o fuso da cidade (Três Lagoas: `America/Campo_Grande`); o banco grava UTC.
-- Nova cidade é cadastro, não código novo: plano, catálogo e parceiros por cidade.
+- O acesso é vendido **por edição**, com datas fixas de início e fim **por cidade**, como no impresso. Não há prazo móvel de 12 meses nem mensalidade.
+- Cada direito pertence a **uma cidade e uma edição**. Quem comprar duas cidades tem dois direitos independentes; não existe pacote multicidade obrigatório.
+- Oferta e unidade pertencem a uma cidade; o resgate exige direito ativo **na cidade da unidade e na edição vigente**.
+- Calendário e janelas de oferta usam o fuso da cidade (Três Lagoas: `America/Campo_Grande`); o banco grava UTC. O fim da edição é conferido a cada ação, sem depender de cron.
+- Datas de cada edição e regra de compra no meio da edição: abertas (DEC-009b, DEC-009c).
+- Nova cidade ou nova edição é cadastro, não código novo: edição, plano, catálogo e parceiros por cidade.
 
 ### 2.2 D1 e atomicidade
 
@@ -79,7 +81,8 @@ D1 não oferece transação interativa (BEGIN … COMMIT com lógica no meio). E
 
 **APROVADO:** Asaas, conta comercial própria do clube (titularidade em DEC-001), credenciais separadas por ambiente, sandbox antes de qualquer cobrança real.
 
-- **HIPÓTESE (Rodada 4):** checkout hospedado do Asaas, para não tocar em dados de cartão. Meios (Pix, cartão, boleto), compra avulsa ou recorrência e política de estorno seguem abertos.
+- **APROVADO (DEC-011):** compra **avulsa** por edição, sem renovação automática. Usa cobrança avulsa do Asaas; a API de assinaturas do Asaas não entra. Aviso de vencimento sai pelo outbox antes do fim da edição.
+- **HIPÓTESE (Rodada 4):** checkout hospedado do Asaas, para não tocar em dados de cartão. Meios (Pix, cartão, boleto) e política de estorno seguem abertos.
 - Webhook em `POST /api/webhooks/asaas`, autenticado pelo token configurado no Asaas (cabeçalho `asaas-access-token`), corpo limitado, gravado na caixa de entrada com `event_id` único antes de responder 200.
 - Processamento separado da recepção: lê a caixa de entrada, **consulta a cobrança na API oficial**, confere valor em centavos, moeda, referência externa, cliente vinculado, conta recebedora e ambiente, e só então aplica a transição de estado. **INVARIANTE.**
 - `PAYMENT_CONFIRMED` e `PAYMENT_RECEIVED` da mesma cobrança não podem gerar duas vigências. `PAYMENT_AUTHORIZED` não é confirmação. Evento antigo não reativa compra estornada.
@@ -102,7 +105,7 @@ D1 não oferece transação interativa (BEGIN … COMMIT com lógica no meio). E
 3. API cria a cobrança/checkout no Asaas do ambiente correto e devolve o link. Compra passa a PENDING.
 4. Cliente paga no Asaas. A tela de retorno mostra "pagamento em confirmação", nunca "acesso liberado".
 5. Asaas envia o webhook → caixa de entrada (dedupe) → consulta oficial → transição idempotente.
-6. Compra CONFIRMED → **direito de acesso** ACTIVE (ou SCHEDULED, se a vigência começar depois) com início, fim e cidade. Auditoria e notificação via outbox.
+6. Compra CONFIRMED → **direito de acesso** ACTIVE (ou SCHEDULED, se a compra for antes do início da edição) com cidade, edição, início e fim da edição. Auditoria e notificação via outbox.
 7. Reconciliador recupera eventos perdidos (T05).
 
 ### 3.2 Estados separados (INVARIANTE: não misturar)
@@ -116,7 +119,7 @@ D1 não oferece transação interativa (BEGIN … COMMIT com lógica no meio). E
 | Direito individual de uso | LOCKED, AVAILABLE, RESERVED (opcional), REDEEMED, EXPIRED, REVOKED | REDEEMED nunca volta; correção é evento novo |
 | Token de resgate | ISSUED, USED, EXPIRED, INVALIDATED | gerar ou expirar token não gasta o cupom |
 
-Transições por estorno, disputa, cancelamento, carência e renovação dependem das Rodadas 2 e 4. Até lá, a regra conservadora é: **na dúvida, o direito não é ativado e o caso vira ocorrência**.
+Renovação é uma nova compra avulsa para a próxima edição (DEC-011). Transições por estorno, disputa e cancelamento dependem da Rodada 4. Até lá, a regra conservadora é: **na dúvida, o direito não é ativado e o caso vira ocorrência**.
 
 ### 3.3 Resgate
 
@@ -125,7 +128,7 @@ Transições por estorno, disputa, cancelamento, carência e renovação depende
 1. Cliente abre a oferta, lê as regras e pede o código. API verifica elegibilidade preliminar (acesso ativo, escopo, horário, limite) e emite um **desafio**: token aleatório e opaco, guardado como hash, vinculado a conta, oferta e unidade, com expiração curta.
 2. Operador lê o QR. API confere papel e unidade do operador e mostra só o necessário (oferta, regras, primeiro nome). Nada de dados financeiros.
 3. Operador confere as condições presenciais e confirma, enviando uma **chave de idempotência**.
-4. API revalida tudo e executa **um batch atômico**: desafio USED, resgate inserido com snapshot da versão da oferta, contadores atualizados, evento de auditoria. Constraint única na chave de consumo aprovada (exemplo: conta + família da oferta + ciclo do direito).
+4. API revalida tudo e executa **um batch atômico**: desafio USED, resgate inserido com snapshot da versão da oferta, contadores atualizados, evento de auditoria. Constraint única na chave de consumo aprovada: **assinante + família da oferta + edição** (DEC-006c, DEC-012). O cupom vale uma vez por edição; a nova edição libera só as ofertas vigentes, sem acúmulo.
 5. Recibo para cliente e operador. Repetir a mesma chave devolve o mesmo recibo; mesma chave com payload diferente falha. Dois aparelhos ao mesmo tempo: só um vence (T11, T12).
 6. Offline: só consulta. Resgate novo exige resposta do servidor (T19).
 
@@ -140,7 +143,7 @@ Valores sempre em centavos (inteiro). Datas em UTC; calendário e janelas da ofe
 | Identidade | users, verified_contacts, sessions, terms_versions, terms_acceptances, roles, memberships | `users.id` interno imutável; contato verificado único por tipo; sessão revogável |
 | Comercial | cities, categories, plans, plan_versions, purchases, promo_codes (se aprovado) | `purchases.external_reference` único; snapshot de preço na compra; plano pertence a uma cidade |
 | Pagamentos | asaas_customers, payment_attempts, payment_events (caixa de entrada), reconciliation_runs | `payment_events.event_id` único; `payment_attempts.asaas_payment_id` único |
-| Direitos | entitlements, access_events, grants (cortesias), activation_codes (se aprovado, DEC-014) | direito com `starts_at`, `ends_at`, `city_id`, origem (compra, concessão ou código do impresso) |
+| Direitos | editions, entitlements, access_events, grants (cortesias) | edição com cidade e datas fixas; direito com `city_id`, `edition_id`, origem (compra ou concessão); um direito ativo por usuário, cidade e edição |
 | Parceiros | partners, locations, partner_memberships, import_batches | escopo por empresa e unidade em toda consulta; carga inicial rastreável por lote |
 | Ofertas | offers (família estável), offer_versions, eligibility_rules | versão publicada imutável; família define o limite, não a versão |
 | Resgates | usage_counters, redemption_challenges, redemptions, redemption_events, reversals | `UNIQUE` na chave de consumo; `UNIQUE` em `idempotency_key`; hash do token único |
@@ -182,18 +185,18 @@ Segredos fora do código, um conjunto por ambiente; MFA nas contas privilegiadas
 O clube já funciona em papel. A versão digital precisa receber o que existe, sem perder rastreabilidade:
 
 - **Carga inicial do catálogo:** parceiros, unidades e ofertas atuais entram por importação controlada no painel central (lote com origem, autor e data), passam por revisão e só então são publicados como versão 1 de cada oferta. As regras do impresso viram referência primária das regras executáveis.
-- **Coexistência impresso e digital (DEC-014, em aberto):** se quem comprou o impresso terá acesso digital, como prova isso e se um cupom usado no papel conta no digital. **HIPÓTESE técnica:** código de ativação único por exemplar, de uso único, que gera um direito com origem "impresso" e vigência própria. Nenhum cupom do impresso é considerado consumido no digital sem regra aprovada.
+- **Fim do impresso (DEC-014, APROVADO):** o impresso deixa de ser vendido quando o digital lançar. O lançamento fica atrelado ao início de uma edição, o que dá prazo fixo ao MVP. Como fica quem tem a edição impressa ainda vigente está em aberto (DEC-014b); nenhum cupom do papel é considerado consumido no digital sem regra aprovada.
 
 ## 8. Decisões abertas que mexem na arquitetura
 
 | Tema | Rodada | Efeito técnico |
 |---|---|---|
-| Vigência, avulso ou recorrente, renovação | 2 e 4 | uso ou não de assinaturas do Asaas; estados SCHEDULED e renovação |
-| Coexistência impresso e digital | DEC-014 | tabela de códigos de ativação e origem do direito |
+| Datas das edições e compra no meio da edição (DEC-009b, 009c) | 2 | estado SCHEDULED, preço proporcional ou não |
+| Quem tem a edição impressa vigente no lançamento (DEC-014b) | 2 | se houver acesso digital para eles, origem "impresso" no direito e forma de comprovação |
 | O que a vitrine pública mostra; login, verificação, CPF | 3 | rotas públicas do catálogo; fornecedor de e-mail/SMS; dados mínimos |
 | Meios de pagamento, estorno, disputa | 4 | mapa de eventos Asaas e transições |
-| Rede, CNPJ ou unidade; papéis do parceiro; taxa do parceiro (DEC-007b) | 5 | escopos de autorização e vínculos da equipe |
-| Tipos de oferta (DEC-006, a verificar) e chave de limite | 6 | motor de regras e chave da constraint de consumo; multissegmento pede tipos genéricos |
+| Rede, CNPJ ou unidade; papéis do parceiro | 5 | escopos de autorização e vínculos da equipe (parceiro não paga taxa: sem cobrança de parceiros no sistema) |
+| Regras detalhadas dos quatro tipos aprovados (2 por 1, percentual, valor fixo, combo) | 6 | parâmetros do motor de regras, teto, arredondamento, itens elegíveis |
 | Jornada de resgate, reservas, reversão | 7 | desafio, confirmação e tabela de reservas |
 | Uma PWA ou três front-ends | 8 | build e subdomínios |
 | Volume, RPO/RTO, retenção | 9 | backup, plano B do D1, observabilidade |

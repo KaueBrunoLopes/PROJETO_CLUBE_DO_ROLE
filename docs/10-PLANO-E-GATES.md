@@ -4,7 +4,7 @@ Estado: **PROPOSTA** · Atualizado em 10/12/2026 · Fases são proposta de rotei
 
 Este plano mostra tudo o que será desenvolvido para entregar o Clube do Rolê, em que ordem, o que cada fase entrega, do que depende e qual evidência fecha cada gate. A numeração P0 a P9 é estável: não criar subfases arbitrárias; mudança de escopo é registrada com impacto e justificativa. A versão visual está na página "Fluxo do sistema e plano de entrega".
 
-Onde estamos: **P0 concluída, P1 em andamento.** Rodada 1 respondida em 10/12/2026. Mudança de premissa: o Clube do Rolê já existe em versão impressa, com parceiros e vendas. O projeto é a **versão digital** dessa operação, não um piloto de validação. Por isso P5 inclui a carga do catálogo atual e P8 passa a ser migração e lançamento.
+Onde estamos: **P0 concluída, P1 em andamento.** Rodadas 1 e 2 respondidas em 10/12/2026. O Clube do Rolê já existe em versão impressa, com parceiros e vendas; o projeto é a **versão digital** dessa operação, não um piloto. **O impresso deixa de ser vendido quando o digital lançar** e o acesso é por edição com datas fixas, então o lançamento fica atrelado ao início de uma edição: **essa data é o prazo duro do MVP** e deve ser fixada assim que as datas da edição forem definidas (DEC-009b).
 
 ## 1. Visão geral
 
@@ -13,12 +13,12 @@ Onde estamos: **P0 concluída, P1 em andamento.** Rodada 1 respondida em 10/12/2
 | P0 | Benchmark e inventário | benchmark público, inventário de decisões estruturais, repositório e kit de fundação em revisão | diretrizes do projeto | documento conceitual e decisões estruturais registradas | — |
 | P1 | Entrevistas e regras | Rodadas 1 a 10, registro DEC, regras RN-### | P0; respostas do proprietário | decisões bloqueadoras do núcleo respondidas; nenhuma contradição entre documentos | — (cada DEC já aponta o teste que a prova) |
 | P2 | Especificação e arquitetura | jornadas e permissões, arquitetura e dados, threat model, protótipos, plano de testes, estimativa de custos com premissas | P1 | **aprovação explícita do proprietário** do MVP, fora de escopo, arquitetura e critérios | matriz RN → DEC → teste completa |
-| P3 | Fundação, contas e planos | contas Cloudflare/GitHub do clube configuradas, CI no SHA, ambientes, cadastro, login, termos versionados, papéis, cidades e planos versionados por cidade | P2; domínio e contas autorizados; titular (PF ou MEI) definido | CI verde no SHA; deploy em homologação; testes de identidade e autorização | T01, T17 (base), T18, T21 (base) |
-| P4 | Pagamentos e direitos (Asaas sandbox) | compra, checkout, webhook, caixa de entrada, consulta oficial, mapa de estados, reconciliador, direitos com vigência | P3; credenciais sandbox; Rodadas 2 e 4 | jornada compra sandbox → confirmação verificada → acesso ativo, com eventos duplicados, fora de ordem e perdidos | T02, T03, T04, T05, T06, T07 |
-| P5 | Parceiros, ofertas e carga do catálogo atual | empresas, unidades, equipe, ofertas versionadas, motor de regras, publicação; **importação revisada dos parceiros e ofertas do clube impresso** | P3; Rodadas 5 e 6; lista atual de parceiros e regras do impresso | catálogo atual importado com origem rastreável; regras executáveis iguais às públicas; cálculos com exemplos numéricos | T08, T09, T15, T20 |
+| P3 | Fundação, contas e planos | contas Cloudflare/GitHub do clube configuradas, CI no SHA, ambientes, cadastro, login, termos versionados, papéis, cidades, edições com datas fixas e planos versionados | P2; domínio e contas autorizados (titular: MEI já existente) | CI verde no SHA; deploy em homologação; testes de identidade e autorização | T01, T17 (base), T18, T21 (base) |
+| P4 | Pagamentos e direitos (Asaas sandbox) | compra, checkout, webhook, caixa de entrada, consulta oficial, mapa de estados, reconciliador, direitos por cidade e edição, aviso de vencimento (compra avulsa, sem recorrência) | P3; credenciais sandbox; Rodadas 2 e 4 | jornada compra sandbox → confirmação verificada → acesso ativo, com eventos duplicados, fora de ordem e perdidos | T02, T03, T04, T05, T06, T07 |
+| P5 | Parceiros, ofertas e carga do catálogo atual | empresas, unidades, equipe, ofertas versionadas, motor de regras com 2 por 1, percentual, valor fixo e combo, publicação, substituição de oferta quando o parceiro sai; **importação revisada dos parceiros e ofertas do clube impresso** | P3; Rodadas 5 e 6; lista atual de parceiros e regras do impresso | catálogo atual importado com origem rastreável; regras executáveis iguais às públicas; cálculos com exemplos numéricos | T08, T09, T15, T20 |
 | P6 | Resgate, unicidade, recibos e histórico | desafio/QR, validação do operador, batch atômico, idempotência, recibos, histórico, reversão compensatória | P4 e P5; Rodada 7 | **concorrência real em D1 de homologação**: só um resgate persiste; retry devolve o mesmo recibo | T10, T11, T12, T13, T14, T16, T19 |
-| P7 | Painéis, relatórios e suporte | painel do parceiro, painel central da Tooru Soluções, conciliação, ocorrências, métricas, exportações | P4, P5, P6; Rodadas 8 e 9 | relatórios batem com a fonte transacional; permissões por escopo testadas | T17, T21, T25 |
-| P8 | Homologação, migração e lançamento | E2E completo, dispositivos reais, acessibilidade, backup e restauração ensaiados; coexistência com o impresso (DEC-014); treinamento dos parceiros; critérios de lançamento (DEC-008b) | P3 a P7; Rodada 10; DEC-014 | critério obrigatório E2E com evidência (comandos, SHA, ambiente, limitações); parceiros atuais aptos a validar no painel | T22, T23, T24 e regressão de T01 a T25 |
+| P7 | Painéis, relatórios e suporte | painel do parceiro, painel central da Tooru Soluções, conciliação, ocorrências, métricas de sucesso (vendas digitais × impresso, uso real dos cupons, adoção da validação pelos parceiros), exportações | P4, P5, P6; Rodadas 8 e 9 | relatórios batem com a fonte transacional; permissões por escopo testadas | T17, T21, T25 |
+| P8 | Homologação, migração e lançamento | E2E completo, dispositivos reais, acessibilidade, backup e restauração ensaiados; transição do impresso (DEC-014b); treinamento dos parceiros; lançamento no início da edição | P3 a P7; Rodada 10; datas da edição (DEC-009b) | critério obrigatório E2E com evidência (comandos, SHA, ambiente, limitações); parceiros atuais aptos a validar no painel | T22, T23, T24 e regressão de T01 a T25 |
 | P9 | Publicação controlada | produção, Asaas real, monitoramento, plano de suporte | P8 | CI no SHA exato, backups testados, rollback ensaiado, smoke tests, **autorização explícita do proprietário** | smoke de produção |
 
 ## 2. Dependências
@@ -38,12 +38,12 @@ P0 ─> P1 ─> P2 ══(aprovação do proprietário)══> P3 ─┬─> P4 
 | Fase | Rodadas necessárias | Bloqueio real se faltar |
 |---|---|---|
 | P2 | Rodadas 1 a 9 no que toca o núcleo | escopo do acesso, vigência, tipo de oferta, chave de limite, jornada de resgate |
-| P3 | DEC-001 (titularidade), nome de domínio, autorização para criar contas | não há onde publicar homologação |
-| P4 | Rodadas 2 e 4; DEC-001b (PF ou MEI) | sem regra de vigência e de estorno o direito não pode ser ativado; sem titular a conta Asaas não abre |
-| P5 | Rodadas 5 e 6, DEC-006 | sem tipos de oferta e limites o motor de regras não fecha; a carga precisa da lista atual de parceiros |
+| P3 | nome de domínio, autorização para criar contas (titular já definido: MEI existente) | não há onde publicar homologação |
+| P4 | Rodada 4; DEC-009c (compra no meio da edição) | sem meios de pagamento e regra de estorno o direito não pode ser ativado |
+| P5 | Rodadas 5 e 6 | tipos e limite já aprovados; faltam parâmetros de cada tipo e a lista atual de parceiros para a carga |
 | P6 | Rodada 7 | sem jornada de resgate e política de reversão |
 | P7 | Rodadas 8 e 9 | sem papéis, indicadores e retenção |
-| P8 | Rodada 10, DEC-014, DEC-008b | sem regra de coexistência com o impresso e sem critérios de lançamento |
+| P8 | Rodada 10, DEC-009b, DEC-014b | sem datas da edição de lançamento e sem regra para quem tem o impresso vigente |
 | P9 | autorização explícita | nunca publicar sem ela |
 
 ## 4. Como cada tarefa anda (workflow)
@@ -64,4 +64,4 @@ Provar em ambiente isolado: cadastro → compra sandbox → confirmação verifi
 
 Carteira ou saldo, reservas e agenda, app nativo, integração com PDV, programa de pontos. Cada item só entra com DEC aprovada e impacto registrado.
 
-Decidido (não é hipótese): sem repasse nem split ao parceiro (DEC-007) e sem integração com o Orquestra (DEC-001c).
+Decidido (não é hipótese): sem repasse nem split ao parceiro e sem taxa do parceiro no sistema (DEC-007, DEC-007b); sem integração com o Orquestra (DEC-001c); sem renovação automática (DEC-011); brinde fora dos tipos de oferta do lançamento (DEC-006b).
