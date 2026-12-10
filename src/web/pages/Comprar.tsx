@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { get, post } from '../api';
-import { Badge, brl, ErrorBox, Field, Loading, useAction, useLoad } from '../ui';
+import { brl, date, useAction, useLoad } from '../ui';
+import { CrApp, CrError, CrLoading, Head, Tag } from '../cliente';
+import { Icon } from '../icons';
 import { useTurnstile } from './Login';
 import type { City } from './Venda';
 
@@ -21,14 +23,21 @@ export function TermsGate({ me, onDone }: { me: Me; onDone: () => void }) {
     if (await a.run(() => post('/api/auth/terms', { version: me.termsVersion, adult, name: name.trim() || undefined }))) onDone();
   };
   return (
-    <form className="card narrow stack" onSubmit={submit}>
-      <h1 className="h2">Antes de começar</h1>
-      <Field label="Como podemos te chamar?"><input value={name} maxLength={120} autoComplete="name" onChange={e => setName(e.target.value)} /></Field>
-      <label className="check"><input type="checkbox" checked={adult} onChange={e => setAdult(e.target.checked)} /> Declaro que tenho 18 anos ou mais.</label>
-      <label className="check"><input type="checkbox" checked={agree} onChange={e => setAgree(e.target.checked)} /> Li e aceito os <a href="#/termos" target="_blank">Termos de Uso e a Política de Privacidade</a>.</label>
-      <button className="btn primary block" disabled={!adult || !agree || a.busy}>Continuar</button>
-      <ErrorBox error={a.error} />
-    </form>
+    <CrApp>
+      <Head title="Termos do clube" back="#/" />
+      <form className="cr-scroll" onSubmit={submit}>
+        <div className="cr-card cr-pad cr-stack">
+          <h2 className="cr-title">Antes de <span className="cr-marker" style={{ color: 'var(--laranja-ink)' }}>começar</span></h2>
+          <p className="cr-caption cr-muted" style={{ margin: 0 }}>Como funciona o uso dos benefícios, seus direitos de cancelamento e como cuidamos dos seus dados.</p>
+          <a className="cr-link" href="#/termos" target="_blank" style={{ padding: 0 }}>Ler termos completos</a>
+        </div>
+        <label className="cr-field"><span>Como podemos te chamar?</span><input value={name} maxLength={120} autoComplete="name" onChange={e => setName(e.target.value)} /></label>
+        <label className="cr-check"><input type="checkbox" checked={adult} onChange={e => setAdult(e.target.checked)} /><span>Declaro que tenho 18 anos ou mais.</span></label>
+        <label className="cr-check"><input type="checkbox" checked={agree} onChange={e => setAgree(e.target.checked)} /><span>Li e aceito os <a href="#/termos" target="_blank">Termos de Uso e a Política de Privacidade</a>.</span></label>
+        <button className="cr-btn cr-btn-primary cr-btn-block" disabled={!adult || !agree || a.busy}>Continuar</button>
+        <CrError error={a.error} />
+      </form>
+    </CrApp>
   );
 }
 
@@ -44,8 +53,8 @@ export function Comprar({ me, editionId, gift, reloadMe }: { me: Me; editionId: 
   useEffect(() => { if (edition?.onSale) void q.run(async () => setQuote(await post('/api/purchases/quote', { editionId }))); }, [edition?.onSale, editionId]);  
 
   if (!me.termsAccepted) return <TermsGate me={me} onDone={reloadMe} />;
-  if (cities.loading) return <Loading />;
-  if (!edition) return <ErrorBox error="Edição não encontrada." />;
+  if (cities.loading) return <CrApp><Head title="Escolha seu plano" back="#/" /><CrLoading /></CrApp>;
+  if (!edition) return <CrApp><Head title="Escolha seu plano" back="#/" /><div className="cr-scroll"><CrError error="Edição não encontrada." /></div></CrApp>;
   const has = me.entitlements.some(e => e.status !== 'REVOKED' && e.edition === edition.name && e.city === edition.city);
   const applyPromo = (e: React.FormEvent) => { e.preventDefault(); void q.run(async () => setQuote(await post('/api/purchases/quote', { editionId, promoCode: promo }))); };
   const pay = async () => {
@@ -54,30 +63,39 @@ export function Comprar({ me, editionId, gift, reloadMe }: { me: Me; editionId: 
     if (r) window.location.href = r.checkoutUrl;
   };
   return (
-    <section className="card narrow stack">
-      <h1 className="h2">{gift ? 'Dar de presente' : 'Assinar'} · {edition.name}</h1>
-      <p className="muted">{edition.city}. {gift ? 'Você recebe um código de ativação por e-mail para entregar a quem quiser.' : 'O acesso é liberado assim que o pagamento for confirmado.'}</p>
-      {!gift && has && <p className="alert">Você já tem acesso a esta edição. <a href="#/conta">Ver meus cupons</a></p>}
-      {quote && (
-        <div className="summary">
-          <div className="row"><span>Valor</span><span>{brl(quote.originalCents)}</span></div>
-          {quote.discountCents > 0 && <div className="row ok"><span>Cupom</span><span>− {brl(quote.discountCents)}</span></div>}
-          <div className="row total"><span>Total</span><span>{brl(quote.amountCents)}</span></div>
-          {quote.maxInstallments > 1 && <small className="muted">Pix ou cartão em até {quote.maxInstallments}x.</small>}
+    <CrApp>
+      <Head title={gift ? 'Dar de presente' : 'Escolha seu plano'} back="#/" />
+      <div className="cr-scroll">
+        <section className="cr-card cr-pad cr-stack" style={{ boxShadow: 'inset 0 0 0 2px var(--contorno), var(--shadow-sticker)' }}>
+          <div><Tag tone="member">{gift ? 'Presente' : 'Plano único'}</Tag></div>
+          <h2 className="cr-title">{edition.name}</h2>
+          <p className="cr-caption cr-muted" style={{ margin: 0 }}>{edition.city}. Vale de {date(edition.validFrom)} até {date(edition.validUntil - 1)}.</p>
+          {quote ? <>
+            {quote.discountCents > 0 && <p className="cr-caption" style={{ margin: 0 }}><s className="cr-muted">{brl(quote.originalCents)}</s> <Tag tone="ok">Cupom − {brl(quote.discountCents)}</Tag></p>}
+            <p className="cr-big">{brl(quote.amountCents)}</p>
+          </> : <p className="cr-big">{brl(edition.priceCents)}</p>}
+          <p className="cr-caption cr-muted" style={{ margin: 0 }}>{gift ? 'Você recebe um código de ativação por e-mail para entregar a quem quiser.' : 'O acesso é liberado assim que o pagamento for confirmado.'}</p>
+        </section>
+        {!gift && has && <p className="cr-alert">Você já tem acesso a esta edição. <a className="cr-link" href="#/conta">Ver meus cupons</a></p>}
+        <div className="cr-list">
+          <div className="cr-row"><Icon name="ticket" /><div className="grow">Ofertas de uso único por parceiro</div></div>
+          <div className="cr-row"><Icon name="card" /><div className="grow">Pix ou cartão{quote && quote.maxInstallments > 1 ? ` em até ${quote.maxInstallments}x` : ''}</div></div>
+          <div className="cr-row"><Icon name="shield" /><div className="grow">Arrependeu? Cancele em até 7 dias</div></div>
         </div>
-      )}
-      <form className="inline" onSubmit={applyPromo}>
-        <input aria-label="Cupom de desconto" placeholder="Cupom de desconto" value={promo} maxLength={32} onChange={e => setPromo(e.target.value.toUpperCase())} />
-        <button className="btn quiet" disabled={!promo || q.busy}>Aplicar</button>
-      </form>
-      <ErrorBox error={q.error} />
-      {ts.el}
-      {!ts.ready && !ts.failed && <small className="muted">Aguarde a verificação anti-robô acima para liberar o pagamento.</small>}
-      {ts.failed && <p className="alert">Não carregou a verificação anti-robô. Recarregue a página.</p>}
-      <button className="btn primary block" disabled={buy.busy || !quote || (!gift && has) || !ts.ready} onClick={pay}>{buy.busy ? 'Abrindo pagamento…' : 'Ir para o pagamento'}</button>
-      <small className="muted">Pagamento processado pelo Asaas. CPF e dados de pagamento são pedidos lá, não aqui.</small>
-      <ErrorBox error={buy.error} />
-    </section>
+        <form className="cr-search" onSubmit={applyPromo} style={{ boxShadow: 'inset 0 0 0 1px var(--line)' }}>
+          <Icon name="percent" size={18} />
+          <input aria-label="Cupom de desconto" placeholder="Tem cupom de desconto?" value={promo} maxLength={32} onChange={e => setPromo(e.target.value.toUpperCase())} />
+          <button className="cr-btn cr-btn-support" style={{ minHeight: 34, padding: '0 14px', fontSize: 13 }} disabled={!promo || q.busy}>Aplicar</button>
+        </form>
+        <CrError error={q.error} />
+        {ts.el}
+        {!ts.ready && !ts.failed && <small className="cr-caption cr-muted" style={{ textAlign: 'center' }}>Aguarde a verificação anti-robô acima para liberar o pagamento.</small>}
+        {ts.failed && <p className="cr-alert">Não carregou a verificação anti-robô. Recarregue a página.</p>}
+        <button className="cr-btn cr-btn-primary cr-btn-block" disabled={buy.busy || !quote || (!gift && has) || !ts.ready} onClick={pay}>{buy.busy ? 'Abrindo pagamento…' : 'Ir para o pagamento'}</button>
+        <CrError error={buy.error} />
+        <p className="cr-note">Pagamento processado pelo Asaas. CPF e dados de pagamento são pedidos lá, não aqui.</p>
+      </div>
+    </CrApp>
   );
 }
 
@@ -94,26 +112,32 @@ export function CompraStatus({ id }: { id: string }) {
     void tick();
     return () => { stop = true; };
   }, [id]);
+  const ok = p?.status === 'CONFIRMED';
   return (
-    <section className="card narrow stack center">
-      {!p && !err && <Loading label="Conferindo pagamento…" />}
-      {p?.status === 'CONFIRMED' && <>
-        <Badge tone="ok">Pagamento confirmado</Badge>
-        <h1 className="h2">{p.kind === 'GIFT' ? 'Presente pronto!' : 'Bem-vindo ao Clube!'}</h1>
-        <p>{p.kind === 'GIFT' ? 'O código de ativação está em Minhas compras e no seu e-mail.' : 'Seus cupons já estão liberados.'}</p>
-        <a className="btn primary block" href={p.kind === 'GIFT' ? '#/conta/compras' : '#/conta'}>{p.kind === 'GIFT' ? 'Ver código do presente' : 'Ver meus cupons'}</a>
-      </>}
-      {(p?.status === 'PENDING' || p?.status === 'CREATED') && <>
-        <h1 className="h2">Aguardando confirmação</h1>
-        <p className="muted">Pix costuma confirmar em segundos; cartão pode levar alguns minutos. Pode fechar esta tela: avisamos por e-mail.</p>
-      </>}
-      {p && ['EXPIRED', 'CANCELLED', 'FAILED'].includes(p.status) && <>
-        <h1 className="h2">Pagamento não concluído</h1>
-        <p className="muted">Nenhuma cobrança foi feita. Você pode tentar de novo.</p>
-        <a className="btn primary block" href="#/">Voltar</a>
-      </>}
-      {p?.status === 'REVIEW' && <p className="alert">Recebemos seu pagamento e ele está em análise. Entraremos em contato por e-mail.</p>}
-      <ErrorBox error={err} />
-    </section>
+    <CrApp>
+      <Head title="Pagamento" close="#/conta" />
+      <div className="cr-scroll cr-center" style={{ paddingTop: 40 }}>
+        {!p && !err && <CrLoading label="Conferindo pagamento…" />}
+        {ok && <>
+          <div className="cr-okmark"><Icon name="check" size={48} /></div>
+          <Tag tone="ok">Pagamento confirmado</Tag>
+          <h2 className="cr-display">{p.kind === 'GIFT' ? 'Presente pronto!' : <>Bem-vindo ao <span className="cr-marker" style={{ color: 'var(--laranja-ink)' }}>clube</span>!</>}</h2>
+          <p className="cr-muted" style={{ margin: 0 }}>{p.kind === 'GIFT' ? 'O código de ativação está em Compras e no seu e-mail.' : 'Seu acesso está garantido. Os cupons aparecem em Início.'}</p>
+          <a className="cr-btn cr-btn-primary cr-btn-block" href={p.kind === 'GIFT' ? '#/conta/compras' : '#/conta'}>{p.kind === 'GIFT' ? 'Ver código do presente' : 'Ver meus cupons'}</a>
+        </>}
+        {(p?.status === 'PENDING' || p?.status === 'CREATED') && <>
+          <div className="cr-okmark" style={{ background: 'var(--laranja-100)', color: 'var(--laranja-ink)' }}><Icon name="clock" size={44} /></div>
+          <h2 className="cr-title">Aguardando confirmação</h2>
+          <p className="cr-muted" style={{ margin: 0 }}>Pix costuma confirmar em segundos; cartão pode levar alguns minutos. Pode fechar esta tela: avisamos por e-mail.</p>
+        </>}
+        {p && ['EXPIRED', 'CANCELLED', 'FAILED'].includes(p.status) && <>
+          <h2 className="cr-title">Pagamento não concluído</h2>
+          <p className="cr-muted" style={{ margin: 0 }}>Nenhuma cobrança foi feita. Você pode tentar de novo.</p>
+          <a className="cr-btn cr-btn-primary cr-btn-block" href="#/">Voltar</a>
+        </>}
+        {p?.status === 'REVIEW' && <p className="cr-alert">Recebemos seu pagamento e ele está em análise. Entraremos em contato por e-mail.</p>}
+        <CrError error={err} />
+      </div>
+    </CrApp>
   );
 }

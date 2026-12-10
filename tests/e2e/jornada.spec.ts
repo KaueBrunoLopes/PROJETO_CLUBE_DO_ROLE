@@ -18,6 +18,8 @@ test('assinante gera cupom, atendente valida pelo código curto e o cupom não v
   await ana.getByRole('button', { name: 'Continuar' }).click();
   await ana.getByRole('button', { name: /Cantina Exemplo/ }).click();
   await ana.getByRole('button', { name: 'Usar agora no balcão' }).click();
+  // Jornada 2.3: confirma que está no local antes de gerar o código.
+  await ana.getByRole('button', { name: 'Estou aqui, gerar código' }).click();
   await expect(ana.getByLabel('QR code do cupom')).toBeVisible();
   const code = (await ana.getByLabel('Código do cupom').innerText()).replace(/\s/g, '');
 

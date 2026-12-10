@@ -5,7 +5,7 @@ import { login } from './helpers';
 // porque ela mostra "Carregando…" antes, e o botão "Ir para o pagamento" ficava travado.
 test('botão de pagamento libera quando o anti-robô responde', async ({ page }) => {
   await login(page, `turnstile${Date.now()}@exemplo.test`, '/#/conta');
-  await expect(page.getByRole('button', { name: 'Sair' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Continuar' }).or(page.getByRole('navigation', { name: 'Navegação' }))).toBeVisible();
   await page.route('**/api/public/config', async route => {
     const res = await route.fetch();
     await route.fulfill({ response: res, json: { ...(await res.json()), turnstileSiteKey: '1x00000000000000000000AA' } });
