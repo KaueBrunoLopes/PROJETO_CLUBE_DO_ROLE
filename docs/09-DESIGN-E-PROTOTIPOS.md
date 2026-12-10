@@ -21,12 +21,13 @@ Nome comercial: **Clube do Rolê** (definido pelo proprietário em 09/12/2026).
 | `design/tokens/tokens.css` | Os mesmos tokens como variáveis CSS (`--laranja-500`, `--space-4`…); tema escuro por `data-theme="dark"` |
 | `design/tokens/componentes.css` | Classes de referência (`cr-*`) usadas nos protótipos: botão, busca, campo, selo, card de oferta, lista, navegação, QR |
 | `design/prototipos/jornada.html` | Fluxo visual completo da jornada, com telas em escala (abrir no navegador) |
+| `design/marca/` | Logo: `clube-do-role.svg` (vetor), PNG transparente 2048 px e ícones 512 e 192 px |
 
 Os protótipos são HTML estático de referência, não código de produção. Na implementação, os tokens viram a fonte única de estilo do `src/web`, substituindo os tokens neutros da fundação (`docs/05-DESIGN.md` do kit de fundação, quando aquele PR for consolidado).
 
 ## Origem da linguagem visual
 
-- **Paleta**: extraída do logo principal (grafite "De Rolê", com pôr do sol, palmeiras e skyline) e do logo complementar Tom's Chef, depois ajustada para contraste.
+- **Paleta**: extraída do logo (grafite com pôr do sol, palmeiras e skyline) e da referência de estilo Tom's Chef (só referência, não é marca do clube), depois ajustada para contraste.
 - **Layout**: padrões genéricos de apps de cupons (cabeçalho curvo, busca em pílula, ladrilhos de categoria, cards arredondados, navegação flutuante). Nenhum arquivo, tela, imagem ou ícone de terceiros foi copiado.
 - **Custo zero**: fontes Google (Rubik e Inter sob OFL; Permanent Marker sob Apache 2.0) e ícones no estilo Lucide (`lucide-react`, ISC).
 
@@ -81,10 +82,13 @@ Cada tela traz etiqueta de **Diretriz** (decisão aprovada ou regra de documento
 
 O conteúdo das telas (parceiros, nomes, valores, horários, números) é fictício.
 
+## Logo
+
+O logo vem de um bitmap de 150 px enviado pelo proprietário. O fundo cinza quadriculado, que estava embutido na imagem, foi removido. Depois a imagem foi ampliada e vetorizada automaticamente (`design/marca/clube-do-role.svg`). O resultado é fiel em tamanhos de tela; de muito perto as cores aparecem em faixas. Use sobre `palco` ou `surface-page`, com tamanho mínimo de 64 px, sem recolorir nem esticar.
+
 ## Pendências de design
 
-1. Logo em vetor ou PNG transparente com o nome Clube do Rolê (o arquivo atual é um bitmap pequeno e não fica no repositório público).
-2. Papel do logo complementar Tom's Chef.
-3. Marca do painel do parceiro: Clube do Rolê ou Tooru.
-4. Identidade visual da Tooru Soluções para o painel central.
-5. Estados de carregamento, vazio e erro de cada tela; ícones PWA e splash.
+1. Redesenho vetorial manual do logo, se for preciso imprimir em formato grande. A arte diz "De Rolê TL" e o nome comercial é Clube do Rolê.
+2. Marca do painel do parceiro: Clube do Rolê ou Tooru.
+3. Identidade visual da Tooru Soluções para o painel central.
+4. Estados de carregamento, vazio e erro de cada tela; splash da PWA.
