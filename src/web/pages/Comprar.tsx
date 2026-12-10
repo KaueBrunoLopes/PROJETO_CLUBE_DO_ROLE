@@ -72,6 +72,8 @@ export function Comprar({ me, editionId, gift, reloadMe }: { me: Me; editionId: 
       </form>
       <ErrorBox error={q.error} />
       {ts.el}
+      {!ts.ready && !ts.failed && <small className="muted">Aguarde a verificação anti-robô acima para liberar o pagamento.</small>}
+      {ts.failed && <p className="alert">Não carregou a verificação anti-robô. Recarregue a página.</p>}
       <button className="btn primary block" disabled={buy.busy || !quote || (!gift && has) || !ts.ready} onClick={pay}>{buy.busy ? 'Abrindo pagamento…' : 'Ir para o pagamento'}</button>
       <small className="muted">Pagamento processado pelo Asaas. CPF e dados de pagamento são pedidos lá, não aqui.</small>
       <ErrorBox error={buy.error} />
