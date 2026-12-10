@@ -1,7 +1,9 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
-import '../../design/tokens/tokens.css';
+import '../../design/v2-por-do-sol/tokens.css';
+import '../../design/tokens/tooru.css';
+import './temas.css';
 import './styles.css';
 import './cliente.css';
 

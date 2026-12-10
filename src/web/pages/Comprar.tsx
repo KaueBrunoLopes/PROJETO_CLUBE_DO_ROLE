@@ -24,12 +24,12 @@ export function TermsGate({ me, onDone }: { me: Me; onDone: () => void }) {
   };
   return (
     <CrApp>
-      <Head title="Termos do clube" back="#/" />
-      <form className="cr-scroll" onSubmit={submit}>
-        <div className="cr-card cr-pad cr-stack">
-          <h2 className="cr-title">Antes de <span className="cr-marker" style={{ color: 'var(--laranja-ink)' }}>começar</span></h2>
+      <Head title="Termos do clube" back="#/" lifted />
+      <form className="cr-scroll lift" onSubmit={submit}>
+        <div className="cr-card sombra cr-pad cr-stack">
+          <h2 className="cr-h2">Antes de começar</h2>
           <p className="cr-caption cr-muted" style={{ margin: 0 }}>Como funciona o uso dos benefícios, seus direitos de cancelamento e como cuidamos dos seus dados.</p>
-          <a className="cr-link" href="#/termos" target="_blank" style={{ padding: 0 }}>Ler termos completos</a>
+          <a className="cr-link" href="#/termos" target="_blank" style={{ padding: 0, alignSelf: 'flex-start' }}>Ler termos completos</a>
         </div>
         <label className="cr-field"><span>Como podemos te chamar?</span><input value={name} maxLength={120} autoComplete="name" onChange={e => setName(e.target.value)} /></label>
         <label className="cr-check"><input type="checkbox" checked={adult} onChange={e => setAdult(e.target.checked)} /><span>Declaro que tenho 18 anos ou mais.</span></label>
@@ -64,16 +64,16 @@ export function Comprar({ me, editionId, gift, reloadMe }: { me: Me; editionId: 
   };
   return (
     <CrApp>
-      <Head title={gift ? 'Dar de presente' : 'Escolha seu plano'} back="#/" />
-      <div className="cr-scroll">
-        <section className="cr-card cr-pad cr-stack" style={{ boxShadow: 'inset 0 0 0 2px var(--contorno), var(--shadow-sticker)' }}>
-          <div><Tag tone="member">{gift ? 'Presente' : 'Plano único'}</Tag></div>
+      <Head title={gift ? 'Dar de presente' : 'Escolha seu plano'} back="#/" lifted />
+      <div className="cr-scroll lift">
+        <section className="cr-price">
+          <div><Tag tone="sol">{gift ? 'Presente' : 'Plano único'}</Tag></div>
           <h2 className="cr-title">{edition.name}</h2>
           <p className="cr-caption cr-muted" style={{ margin: 0 }}>{edition.city}. Vale de {date(edition.validFrom)} até {date(edition.validUntil - 1)}.</p>
           {quote ? <>
             {quote.discountCents > 0 && <p className="cr-caption" style={{ margin: 0 }}><s className="cr-muted">{brl(quote.originalCents)}</s> <Tag tone="ok">Cupom − {brl(quote.discountCents)}</Tag></p>}
-            <p className="cr-big">{brl(quote.amountCents)}</p>
-          </> : <p className="cr-big">{brl(edition.priceCents)}</p>}
+            <span className="v">{brl(quote.amountCents)}</span>
+          </> : <span className="v">{brl(edition.priceCents)}</span>}
           <p className="cr-caption cr-muted" style={{ margin: 0 }}>{gift ? 'Você recebe um código de ativação por e-mail para entregar a quem quiser.' : 'O acesso é liberado assim que o pagamento for confirmado.'}</p>
         </section>
         {!gift && has && <p className="cr-alert">Você já tem acesso a esta edição. <a className="cr-link" href="#/conta">Ver meus cupons</a></p>}
@@ -82,10 +82,10 @@ export function Comprar({ me, editionId, gift, reloadMe }: { me: Me; editionId: 
           <div className="cr-row"><Icon name="card" /><div className="grow">Pix ou cartão{quote && quote.maxInstallments > 1 ? ` em até ${quote.maxInstallments}x` : ''}</div></div>
           <div className="cr-row"><Icon name="shield" /><div className="grow">Arrependeu? Cancele em até 7 dias</div></div>
         </div>
-        <form className="cr-search" onSubmit={applyPromo} style={{ boxShadow: 'inset 0 0 0 1px var(--line)' }}>
+        <form className="cr-search" onSubmit={applyPromo} style={{ boxShadow: 'none' }}>
           <Icon name="percent" size={18} />
           <input aria-label="Cupom de desconto" placeholder="Tem cupom de desconto?" value={promo} maxLength={32} onChange={e => setPromo(e.target.value.toUpperCase())} />
-          <button className="cr-btn cr-btn-support" style={{ minHeight: 34, padding: '0 14px', fontSize: 13 }} disabled={!promo || q.busy}>Aplicar</button>
+          <button className="cidade" style={{ minHeight: 40 }} disabled={!promo || q.busy}>Aplicar</button>
         </form>
         <CrError error={q.error} />
         {ts.el}
@@ -121,12 +121,12 @@ export function CompraStatus({ id }: { id: string }) {
         {ok && <>
           <div className="cr-okmark"><Icon name="check" size={48} /></div>
           <Tag tone="ok">Pagamento confirmado</Tag>
-          <h2 className="cr-display">{p.kind === 'GIFT' ? 'Presente pronto!' : <>Bem-vindo ao <span className="cr-marker" style={{ color: 'var(--laranja-ink)' }}>clube</span>!</>}</h2>
+          <h2 className="cr-h1">{p.kind === 'GIFT' ? 'Presente pronto!' : 'Bem-vindo ao clube!'}</h2>
           <p className="cr-muted" style={{ margin: 0 }}>{p.kind === 'GIFT' ? 'O código de ativação está em Compras e no seu e-mail.' : 'Seu acesso está garantido. Os cupons aparecem em Início.'}</p>
           <a className="cr-btn cr-btn-primary cr-btn-block" href={p.kind === 'GIFT' ? '#/conta/compras' : '#/conta'}>{p.kind === 'GIFT' ? 'Ver código do presente' : 'Ver meus cupons'}</a>
         </>}
         {(p?.status === 'PENDING' || p?.status === 'CREATED') && <>
-          <div className="cr-okmark" style={{ background: 'var(--laranja-100)', color: 'var(--laranja-ink)' }}><Icon name="clock" size={44} /></div>
+          <div className="cr-okmark bg-sol"><Icon name="clock" size={44} /></div>
           <h2 className="cr-title">Aguardando confirmação</h2>
           <p className="cr-muted" style={{ margin: 0 }}>Pix costuma confirmar em segundos; cartão pode levar alguns minutos. Pode fechar esta tela: avisamos por e-mail.</p>
         </>}

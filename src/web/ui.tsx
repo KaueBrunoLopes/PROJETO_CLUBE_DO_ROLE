@@ -37,11 +37,12 @@ export const date = (ms: number) => new Date(ms).toLocaleDateString('pt-BR', { t
 export const dateTime = (ms: number) => new Date(ms).toLocaleString('pt-BR', { timeZone: 'America/Campo_Grande', dateStyle: 'short', timeStyle: 'short' });
 
 export function Logo({ small }: { small?: boolean }) {
-  return <a href="#/" className={`logo${small ? ' small' : ''}`} aria-label="Clube do Rolê, início"><img src="/marca/clube-do-role-192.png" alt="" width={small ? 36 : 48} height={small ? 36 : 48} /><span>Clube do Rolê</span></a>;
+  // Painel central: identidade Tooru Soluções (ícone + nome), separada da marca do clube.
+  return <a href="#/admin" className={`logo${small ? ' small' : ''}`} aria-label="Tooru, painel central"><img src="/marca/tooru-icone-bordo.svg" alt="" width={small ? 32 : 44} height={small ? 32 : 44} /><span>TOORU</span></a>;
 }
 export function Shell({ children, nav, tone }: { children: ReactNode; nav?: ReactNode; tone?: 'palco' }) {
   return (
-    <div className={`app${tone ? ` tone-${tone}` : ''}`}>
+    <div className={`app tooru${tone ? ` tone-${tone}` : ''}`}>
       <header className="topbar"><Logo small />{nav}</header>
       <main className="page">{children}</main>
     </div>

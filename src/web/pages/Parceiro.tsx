@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import jsQR from 'jsqr';
 import { get, post } from '../api';
-import { Badge, dateTime, ErrorBox, Loading, Tabs, useAction, useLoad } from '../ui';
+import { dateTime, useAction, useLoad } from '../ui';
+import { Brand, CrApp, CrError, CrLoading, Head, Tag } from '../cliente';
+import { Icon } from '../icons';
 
 type Lookup = {
   challengeId: string; customerFirstName: string; usesLeft: number; withinSchedule: boolean; expiresAt: number;
@@ -43,21 +45,33 @@ function Scanner({ onCode }: { onCode: (v: string) => void }) {
       .catch(() => setErr('Não foi possível abrir a câmera. Permita o acesso ou digite o código.'));
     return () => { stop = true; cancelAnimationFrame(raf); stream?.getTracks().forEach(t => t.stop()); };
   }, [onCode]);
-  return err ? <p className="alert">{err}</p> : <video ref={video} className="scanner" muted playsInline aria-label="Câmera para ler o QR" />;
+  return err ? <p className="cr-alert">{err}</p> : <video ref={video} className="cr-scanner" muted playsInline aria-label="Câmera para ler o QR" />;
 }
 
+/** Painel do atendente/parceiro (V2, marca Clube do Rolê): validar pelo QR ou pelo código curto e ver o histórico. */
 export function Parceiro() {
   const me = useLoad(() => get<{ email: string; locations: Array<{ id: string; name: string; partner: string }> }>('/api/operator/me'));
   const [tab, setTab] = useState<'validar' | 'historico'>('validar');
-  if (me.loading) return <Loading />;
-  if (me.error) return <ErrorBox error={me.error} onRetry={me.reload} />;
   return (
-    <>
-      <h1 className="h2">Validar cupom</h1>
-      <p className="muted">{me.data!.locations.map(l => `${l.partner} · ${l.name}`).join(' / ')}</p>
-      <Tabs value={tab} onChange={setTab} items={[['validar', 'Validar'], ['historico', 'Histórico']]} />
-      {tab === 'validar' ? <Validar /> : <Historico locations={me.data!.locations} />}
-    </>
+    <CrApp>
+      <Head>
+        <Brand right={<a className="cr-pill-link" href="#/conta">Minha conta</a>} />
+        <div className="cr-stack" style={{ gap: 4 }}>
+          <span className="cr-caption" style={{ fontWeight: 700 }}>Painel do parceiro</span>
+          <h1 className="cr-h1">Validar cupom</h1>
+          {me.data && <span className="cr-caption cr-muted">{me.data.locations.map(l => `${l.partner} · ${l.name}`).join(' / ')}</span>}
+        </div>
+      </Head>
+      <div className="cr-scroll">
+        {me.loading ? <CrLoading /> : me.error ? <CrError error={me.error} onRetry={me.reload} /> : <>
+          <div className="cr-chips" role="group" aria-label="Seção">
+            <button type="button" className="cr-chip" aria-pressed={tab === 'validar'} onClick={() => setTab('validar')}><Icon name="scan" size={16} />Validar</button>
+            <button type="button" className="cr-chip" aria-pressed={tab === 'historico'} onClick={() => setTab('historico')}><Icon name="clock" size={16} />Histórico</button>
+          </div>
+          {tab === 'validar' ? <Validar /> : <Historico locations={me.data!.locations} />}
+        </>}
+      </div>
+    </CrApp>
   );
 }
 
@@ -81,45 +95,51 @@ function Validar() {
   const reset = () => { setReceipt(null); setFound(null); setShort(''); a.setError(null); };
 
   if (receipt) return (
-    <section className="card stack center receipt">
-      <Badge tone="ok">Resgate confirmado</Badge>
-      <h2 className="h2">{receipt.offerTitle}</h2>
-      <p>Cliente: <b>{receipt.customerFirstName}</b></p>
-      <p className="code">{receipt.receiptCode}</p>
-      <small className="muted">{dateTime(receipt.at)} · uso {receipt.useNumber} de {receipt.usageLimit}</small>
-      <button className="btn primary block" onClick={reset}>Validar outro</button>
+    <section className="cr-card sombra cr-pad cr-stack cr-center">
+      <div className="cr-okmark"><Icon name="check" size={48} /></div>
+      <Tag tone="ok">Resgate confirmado</Tag>
+      <h2 className="cr-title">{receipt.offerTitle}</h2>
+      <p style={{ margin: 0 }}>Cliente: <b>{receipt.customerFirstName}</b></p>
+      <p className="cr-code">{receipt.receiptCode}</p>
+      <small className="cr-caption cr-muted">{dateTime(receipt.at)} · uso {receipt.useNumber} de {receipt.usageLimit}</small>
+      <button className="cr-btn cr-btn-primary cr-btn-block" onClick={reset}>Validar outro</button>
     </section>
   );
   if (found) return (
-    <section className="card stack">
-      <p className="muted">Confira com o cliente antes de confirmar</p>
-      <h2 className="h2">{found.offer.title}</h2>
-      <p>Cliente: <b>{found.customerFirstName}</b> · {found.offer.benefit}</p>
-      <dl className="rules">
-        {found.offer.minPeople && <><dt>Mínimo de pessoas</dt><dd>{found.offer.minPeople}</dd></>}
-        {found.offer.eligibleItems && <><dt>Vale para</dt><dd>{found.offer.eligibleItems}</dd></>}
-        {found.offer.excludedItems && <><dt>Não vale para</dt><dd>{found.offer.excludedItems}</dd></>}
-        {found.offer.rules && <><dt>Regras</dt><dd className="pre">{found.offer.rules}</dd></>}
-      </dl>
-      {!found.withinSchedule && <p className="alert bad">Fora do dia ou horário deste benefício.</p>}
-      {found.locations.length > 1 && (
-        <label className="field"><span>Unidade</span><select value={loc} onChange={e => setLoc(e.target.value)}>{found.locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>
+    <section className="cr-card sombra cr-pad cr-stack">
+      <p className="cr-caption cr-muted" style={{ margin: 0 }}>Confira com o cliente antes de confirmar</p>
+      <h2 className="cr-title">{found.offer.title}</h2>
+      <p style={{ margin: 0 }}>Cliente: <b>{found.customerFirstName}</b> · {found.offer.benefit}</p>
+      {(found.offer.minPeople || found.offer.eligibleItems || found.offer.excludedItems || found.offer.rules) && (
+        <div className="cr-regras">
+          <b>Regras</b>
+          <ul>
+            {found.offer.minPeople && <li><b>Mínimo de pessoas:</b> {found.offer.minPeople}</li>}
+            {found.offer.eligibleItems && <li><b>Vale para:</b> {found.offer.eligibleItems}</li>}
+            {found.offer.excludedItems && <li><b>Não vale para:</b> {found.offer.excludedItems}</li>}
+            {found.offer.rules && <li style={{ whiteSpace: 'pre-wrap' }}>{found.offer.rules}</li>}
+          </ul>
+        </div>
       )}
-      <button className="btn primary block big" disabled={a.busy || !found.withinSchedule} onClick={confirm}>{a.busy ? 'Confirmando…' : 'Confirmar uso'}</button>
-      <button className="link" onClick={reset}>Cancelar</button>
-      <ErrorBox error={a.error} />
+      {!found.withinSchedule && <p className="cr-alert bad" style={{ margin: 0 }}>Fora do dia ou horário deste benefício.</p>}
+      {found.locations.length > 1 && (
+        <label className="cr-field"><span>Unidade</span><select value={loc} onChange={e => setLoc(e.target.value)}>{found.locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>
+      )}
+      <button className="cr-btn cr-btn-primary cr-btn-block" disabled={a.busy || !found.withinSchedule} onClick={confirm}>{a.busy ? 'Confirmando…' : 'Confirmar uso'}</button>
+      <button className="cr-link" onClick={reset}>Cancelar</button>
+      <CrError error={a.error} />
     </section>
   );
   return (
-    <section className="stack">
-      {mode === 'scan' ? <Scanner onCode={v => void lookup({ qr: v })} /> : <button className="btn primary block big" onClick={() => { a.setError(null); setMode('scan'); }}>Ler QR do cliente</button>}
-      {mode === 'scan' && <button className="link" onClick={() => setMode('idle')}>Fechar câmera</button>}
-      <form className="card stack" onSubmit={e => { e.preventDefault(); void lookup({ shortCode: short }); }}>
-        <label className="field"><span>Ou digite o código de 6 caracteres</span>
+    <section className="cr-stack">
+      {mode === 'scan' ? <Scanner onCode={v => void lookup({ qr: v })} /> : <button className="cr-btn cr-btn-primary cr-btn-block" onClick={() => { a.setError(null); setMode('scan'); }}><Icon name="qr" size={20} />Ler QR do cliente</button>}
+      {mode === 'scan' && <button className="cr-link" onClick={() => setMode('idle')}>Fechar câmera</button>}
+      <form className="cr-card sombra cr-pad cr-stack" onSubmit={e => { e.preventDefault(); void lookup({ shortCode: short }); }}>
+        <label className="cr-field"><span>Ou digite o código de 6 caracteres</span>
           <input className="code-input" value={short} maxLength={6} autoCapitalize="characters" autoComplete="off" onChange={e => setShort(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} /></label>
-        <button className="btn quiet block" disabled={short.length !== 6 || a.busy}>Conferir código</button>
+        <button className="cr-btn cr-btn-quiet cr-btn-block" disabled={short.length !== 6 || a.busy}>Conferir código</button>
       </form>
-      <ErrorBox error={a.error} />
+      <CrError error={a.error} />
     </section>
   );
 }
@@ -128,13 +148,14 @@ function Historico({ locations }: { locations: Array<{ id: string; name: string 
   const [loc, setLoc] = useState(locations[0]?.id ?? '');
   const l = useLoad(() => get<{ redemptions: Array<{ receiptCode: string; at: number; reversed: boolean; title: string; customer: string }> }>(`/api/operator/history?location=${loc}`), [loc]);
   return (
-    <section className="stack">
-      {locations.length > 1 && <select value={loc} onChange={e => setLoc(e.target.value)} aria-label="Unidade">{locations.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}
-      {l.loading ? <Loading /> : <ErrorBox error={l.error} />}
-      <div className="list">
-        {l.data?.redemptions.map(r => <div key={r.receiptCode} className="item"><div className="grow"><b>{r.title}</b><small className="muted">{dateTime(r.at)} · {r.customer} · {r.receiptCode}</small></div>{r.reversed && <Badge tone="bad">Estornado</Badge>}</div>)}
-        {l.data && !l.data.redemptions.length && <p className="muted">Nenhum resgate nos últimos 60 dias.</p>}
-      </div>
+    <section className="cr-stack">
+      {locations.length > 1 && <label className="cr-field"><span>Unidade</span><select value={loc} onChange={e => setLoc(e.target.value)}>{locations.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
+      {l.loading ? <CrLoading /> : <CrError error={l.error} />}
+      {l.data && (l.data.redemptions.length ? (
+        <div className="cr-list">
+          {l.data.redemptions.map(r => <div key={r.receiptCode} className="cr-row"><div className="grow"><span>{r.title}</span><span className="sub">{dateTime(r.at)} · {r.customer} · {r.receiptCode}</span></div>{r.reversed && <Tag tone="bad">Estornado</Tag>}</div>)}
+        </div>
+      ) : <p className="cr-muted" style={{ textAlign: 'center' }}>Nenhum resgate nos últimos 60 dias.</p>)}
     </section>
   );
 }

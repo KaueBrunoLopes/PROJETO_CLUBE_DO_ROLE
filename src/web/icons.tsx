@@ -29,6 +29,9 @@ const P: Record<string, string> = {
   file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/>',
   scan: '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/>',
   chart: '<path d="M3 3v18h18"/><path d="M7 15v2"/><path d="M12 10v7"/><path d="M17 6v11"/>',
+  crown: '<path d="M3 18h18l-2-10-5 4-2-7-2 7-5-4z"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7"/><path d="M12 17h.01"/>',
+  arrowleft: '<path d="M19 12H5"/><path d="m11 6-6 6 6 6"/>',
   users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
 };
 export type IconName = keyof typeof P;
@@ -40,28 +43,27 @@ export function Icon({ name, size = 20, className }: { name: IconName | string; 
   );
 }
 
-/** Silhueta de skyline e palmeira do cabeçalho curvo (a 13%, como no pacote visual). */
-export function Skyline() {
-  return (
-    <svg className="cr-skyline" viewBox="0 0 230 84" fill="currentColor" aria-hidden="true">
-      <path d="M60 84V44h14v-8h10v48zM88 84V30h16v54zM108 84V50h12V38h14v46zM138 84V22h18v62zM160 84V46h16v38zM180 84V34h14v50zM198 84V52h32v32z" />
-      <path d="M30 84c2-18 4-30 2-44l-4 1c2 14 0 26-2 43z" />
-      <path d="M30 40c-8-6-18-6-26 0 8-2 16-1 24 3-6 2-12 7-14 13 6-6 12-9 18-10 2 6 2 12 0 18 4-6 6-12 5-18 6 2 10 6 13 11-1-7-6-12-12-15 6-2 13-1 19 2-6-6-15-7-22-5 2-5 7-9 12-11-7 0-13 4-17 12z" />
-    </svg>
-  );
-}
+const PREDIOS: Array<[number, number, number]> = [[0, 70, 24], [24, 48, 18], [42, 64, 16], [58, 26, 28], [86, 56, 12], [98, 14, 32], [130, 50, 14], [144, 38, 24], [168, 66, 16], [184, 30, 30], [214, 58, 14], [228, 44, 22], [250, 70, 18], [268, 24, 26], [294, 52, 16], [310, 62, 22], [332, 40, 26], [358, 66, 32], [390, 54, 24], [414, 30, 28], [442, 62, 38]];
+const JANELAS: Array<[number, number]> = [[104, 24], [117, 24], [104, 42], [117, 60], [64, 36], [76, 50], [192, 40], [203, 58], [274, 34], [284, 52], [338, 52], [348, 70], [420, 40], [430, 58]];
 
-/** Sol listrado da página de venda. */
-export function Sun({ className }: { className?: string }) {
+/** Cena do logo V2 (sol listrado, skyline e palmeira), decorativa, atrás do cabeçalho. Só tokens (cliente.css). */
+export function Scene({ kind = 'cidade' }: { kind?: 'cidade' | 'sol' | 'perfil' }) {
+  if (kind === 'sol') return <div className="cr-scene" aria-hidden="true"><div className="cr-sun faixas" style={{ right: -50, top: -40, width: 230, height: 230, opacity: 0.85 }} /></div>;
+  if (kind === 'perfil') return <div className="cr-scene" aria-hidden="true"><div className="cr-sun" style={{ right: -60, top: -60, width: 200, height: 200 }} /></div>;
   return (
-    <svg className={className} viewBox="0 0 420 420" aria-hidden="true">
-      <defs><clipPath id="sun-c"><circle cx="210" cy="210" r="170" /></clipPath></defs>
-      <g clipPath="url(#sun-c)">
-        <rect width="420" height="420" fill="var(--laranja-500)" />
-        <rect y="250" width="420" height="14" fill="var(--palco)" /><rect y="284" width="420" height="10" fill="var(--palco)" /><rect y="312" width="420" height="7" fill="var(--palco)" />
-      </g>
-      <circle cx="378" cy="90" r="10" fill="var(--amarelo-400)" /><circle cx="40" cy="120" r="6" fill="var(--roxo-600)" />
-    </svg>
+    <div className="cr-scene" aria-hidden="true">
+      <div className="cr-sun" style={{ right: -40, top: 58, width: 220, height: 220 }} />
+      <svg className="cr-skyline" viewBox="0 0 480 120" preserveAspectRatio="xMinYMax slice">
+        {PREDIOS.map(([x, y, w]) => <rect key={x} className="predio" x={x} y={y} width={w} height={120 - y} />)}
+        {JANELAS.map(([x, y]) => <rect key={`${x}-${y}`} className="janela" x={x} y={y} width={6} height={8} />)}
+      </svg>
+      <svg className="cr-palm" viewBox="0 0 130 180">
+        <g fill="none" strokeWidth="9" strokeLinecap="round">
+          <path d="M62 184C60 140 58 104 68 62" />
+          <path d="M68 62Q40 40 10 54" /><path d="M68 62Q50 28 24 22" /><path d="M68 62Q78 26 104 24" /><path d="M68 62Q96 44 122 60" /><path d="M68 62Q72 40 64 14" />
+        </g>
+      </svg>
+    </div>
   );
 }
 

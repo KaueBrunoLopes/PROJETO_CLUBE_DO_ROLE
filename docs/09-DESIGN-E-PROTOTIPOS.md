@@ -159,7 +159,7 @@ Tipografia: Manrope (OFL), pesos 500, 700 e 800. O ícone fica ao lado do nome "
 
 ## Pendências de design
 
-1. Migrar `src/web` dos tokens v1 (`design/tokens/`) para os tokens V2 (`design/v2-por-do-sol/`), trocando as fontes Rubik/Inter por Outfit, Anton, Permanent Marker e Sedgwick Ave Display.
+1. ~~Migrar `src/web` dos tokens v1 (`design/tokens/`) para os tokens V2 (`design/v2-por-do-sol/`), trocando as fontes Rubik/Inter por Outfit, Anton, Permanent Marker e Sedgwick Ave Display.~~ **Feito em 10/12/2026** (ver `docs/00-ESTADO-ATUAL.md`).
 2. Redesenho vetorial manual do logo, se for preciso imprimir em formato grande. A arte diz "De Rolê TL" e o nome comercial é Clube do Rolê.
 3. Identidade definitiva da Tooru Soluções (vale o padrão provisório até lá).
 4. Estados de carregamento, vazio e erro de cada tela; splash da PWA.

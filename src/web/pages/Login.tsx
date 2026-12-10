@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { get, post } from '../api';
 import { go, useAction } from '../ui';
-import { CrApp, CrError, Foot } from '../cliente';
-import { Skyline } from '../icons';
+import { Brand, CrApp, CrError, Foot, Head } from '../cliente';
 
 type Config = { termsVersion: string; turnstileSiteKey: string | null; google: boolean };
 declare global { interface Window { turnstile?: { render: (el: HTMLElement, o: Record<string, unknown>) => string; reset: (id?: string) => void; remove?: (id?: string) => void } } }
@@ -67,13 +66,13 @@ export function Login({ next = '#/conta' }: { next?: string }) {
   };
   return (
     <CrApp>
-      <header className="cr-head support tall">
-        <Skyline />
-        <a href="#/" aria-label="Clube do Rolê, início"><img className="cr-logo-img" src="/marca/clube-do-role-192.png" alt="" width={64} height={64} /></a>
-        <h1 className="cr-display" style={{ marginTop: 40 }}>Seu rolê com <span className="cr-marker" style={{ color: 'var(--laranja-500)' }}>desconto</span></h1>
-        <p style={{ margin: 0, opacity: .9 }}>Entre para ver as ofertas dos parceiros perto de você. Sem senha: enviamos um código para o seu e-mail.</p>
-      </header>
-      <div className="cr-scroll">
+      <Head scene="cidade">
+        <Brand />
+        <h1 className="cr-greet">Seu rolê com desconto</h1>
+        <p style={{ margin: 0, maxWidth: 260, fontWeight: 600 }}>Entre para ver as ofertas dos parceiros perto de você. Sem senha: enviamos um código para o seu e-mail.</p>
+      </Head>
+      <div className="cr-scroll lift">
+        <div className="cr-card sombra cr-pad cr-stack">
         {cfg?.google && <a className="cr-btn cr-btn-quiet cr-btn-block" href={`/api/auth/google/start?next=${encodeURIComponent('/' + next)}`}>Continuar com Google</a>}
         {!sent ? (
           <form onSubmit={send} className="cr-stack">
@@ -90,6 +89,7 @@ export function Login({ next = '#/conta' }: { next?: string }) {
           </form>
         )}
         <CrError error={a.error} />
+        </div>
         <p className="cr-caption cr-muted" style={{ textAlign: 'center', margin: 0 }}>Ainda não é assinante? <a className="cr-link" href="#/">Conheça o clube</a></p>
         <Foot />
       </div>

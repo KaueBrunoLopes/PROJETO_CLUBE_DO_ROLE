@@ -4,9 +4,9 @@ import { CrApp, Head } from '../cliente';
 export function Termos() {
   return (
     <CrApp>
-      <Head title="Termos e privacidade" back="#/" />
-      <article className="cr-scroll">
-      <div className="cr-card cr-pad prose" style={{ fontSize: 14 }}>
+      <Head title="Termos e privacidade" back="#/" lifted />
+      <article className="cr-scroll lift">
+      <div className="cr-card sombra cr-pad prose" style={{ fontSize: 15, lineHeight: 1.5 }}>
       <h2 className="cr-title" style={{ marginBottom: 12 }}>Termos de Uso e Política de Privacidade</h2>
       <p className="cr-alert">Versão em revisão jurídica. O texto definitivo será publicado antes do lançamento.</p>
       <h3 className="cr-title" style={{ fontSize: 16, marginTop: 16 }}>Resumo</h3>
