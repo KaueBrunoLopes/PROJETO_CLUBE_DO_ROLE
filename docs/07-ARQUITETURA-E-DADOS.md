@@ -102,6 +102,19 @@ D1 não oferece transação interativa (BEGIN … COMMIT com lógica no meio). E
 - **CPF (DEC-017):** o cadastro não pede CPF; quem coleta é o checkout do Asaas. O sistema guarda apenas o vínculo com o cliente do Asaas. Detecção de contas duplicadas pelo CPF do pagador só depois do pagamento, a validar no sandbox.
 - **Observabilidade:** logs estruturados e redigidos (sem token, cartão, CPF completo ou payload bruto), métricas de webhook, reconciliação e resgates negados por motivo.
 
+### 2.5 Proximidade, "como chegar" e mapa (DEC-035 a DEC-039, 10/12/2026)
+
+- **Dados:** `locations` ganhou `lat`, `lng`, `geo_source` (LINK, MANUAL, SUGESTAO), `geo_checked_at` e `maps_url` (migration aditiva `0003_geo.sql`). Coordenada é dado público do estabelecimento. Unidade sem ponto continua funcionando, só fica sem distância.
+- **Origem do ponto:** a planilha traz a coluna `link_google_maps` (link do lugar ou "latitude, longitude"). Link curto (`maps.app.goo.gl`) é resolvido no servidor, seguindo só redirecionamentos para hosts do Google. Onde não houver link, o admin pede uma sugestão pelo endereço ao Nominatim (OpenStreetMap), no máximo 1 por segundo, com User-Agent próprio e atribuição. Nada importado ou sugerido nasce conferido: o admin confirma cada ponto. Sem API paga de geocodificação.
+- **Localização do cliente:** pedida só quando a pessoa toca em "Perto de mim", nunca ao abrir o app. Distância, raio e ordenação são calculados no aparelho (`src/shared/geo.ts`); a posição não vai para o servidor nem é gravada. `Permissions-Policy: geolocation=(self)`. A política de privacidade precisa citar esse uso local.
+- **Ordem:** a ordem do admin continua como padrão; por distância só com "Perto de mim". Raios do filtro ficam em `settings.geo_radius_km` (padrão 2 e 5 km, mais "cidade toda"), editáveis no painel. Combina com "válido agora", que usa os dias e horários estruturados das ofertas.
+- **Sem localização:** permissão negada, sem GPS ou fora da cidade cai para o filtro por bairro. Nenhuma tela depende da localização.
+- **Como chegar:** links universais do Google Maps, Waze e Apple Maps com o ponto (ou o endereço, se faltar o ponto). Sem API e sem custo.
+- **Vitrine pública:** o catálogo público devolve as unidades com endereço, bairro e ponto, para o visitante ver o que há perto (DEC-036). Regras completas e cupons continuam só para assinantes.
+- **Mapa visual (após o lançamento):** MapLibre GL com mapa vetorial da região em PMTiles servido do R2 do próprio clube, sem custo por uso e sem rastreamento de terceiros. O cache de borda exige o domínio próprio (DEC-034); até lá, a homologação usa OpenFreeMap (gratuito, sem garantia). Atribuição "© OpenStreetMap" obrigatória.
+- **API admin:** `POST /api/admin/geo/resolve` (link → ponto, sem gravar), `POST /api/admin/locations/:id/geo-suggest` (sugestão pelo endereço, sem gravar), `POST /api/admin/locations/:id/geo-confirm`, `POST /api/admin/geo/fill-pending` (lote após a importação: links curtos e sugestões, até 8 por chamada), `POST /api/admin/settings/geo` (raios). `PUT /api/admin/locations/:id` aceita o bloco opcional `geo`; sem ele, o ponto gravado é mantido.
+- **Fora de escopo:** notificação por proximidade, rota desenhada dentro do app, histórico de onde o cliente esteve, mapa de calor com localização de clientes.
+
 ## 3. Fluxos críticos
 
 ### 3.1 Contratação e pagamento

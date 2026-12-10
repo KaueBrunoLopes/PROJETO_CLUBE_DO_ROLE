@@ -11,10 +11,13 @@ import { editionOnSale, quote, redeemGift, requestRefund, startPurchase, type Ed
 import { activeEntitlement, issueChallenge, receiptByChallenge } from '../lib/redeem';
 import { describeBenefit, type OfferType } from '../../shared/offers';
 import { describeDays, formatMinutes, isWithinSchedule } from '../../shared/schedule';
+import { DEFAULT_RADIUS_KM, parseRadiusOptions } from '../../shared/geo';
 
 export async function publicConfig(env: Env) {
   const terms = await env.DB.prepare("SELECT value FROM settings WHERE key='terms_version'").first<{ value: string }>();
-  return json({ env: env.APP_ENV, termsVersion: terms?.value, turnstileSiteKey: env.TURNSTILE_SITE_KEY ?? null, google: !!env.GOOGLE_CLIENT_ID });
+  const radius = await env.DB.prepare("SELECT value FROM settings WHERE key='geo_radius_km'").first<{ value: string }>();
+  const radiusKm = parseRadiusOptions(radius?.value);
+  return json({ env: env.APP_ENV, termsVersion: terms?.value, turnstileSiteKey: env.TURNSTILE_SITE_KEY ?? null, google: !!env.GOOGLE_CLIENT_ID, geo: { radiusKm: radiusKm.length ? radiusKm : DEFAULT_RADIUS_KM } });
 }
 
 export async function publicCities(env: Env) {
@@ -42,11 +45,18 @@ export async function publicCatalog(env: Env, request: Request) {
      JOIN offers o ON o.partner_id=p.id AND o.city_id=? AND o.status='PUBLISHED' JOIN offer_versions v ON v.id=o.current_version_id
      WHERE p.active=1 ORDER BY c.sort,p.name`).bind(city!.id)
     .all<{ pid: string; name: string; description: string | null; instagram: string | null; category: string; oid: string; title: string; type: OfferType }>();
-  const partners = new Map<string, { id: string; name: string; description: string | null; instagram: string | null; category: string; offers: { title: string; kind: string }[] }>();
+  // DEC-036: visitante também vê onde ficam as unidades (dado público do estabelecimento) para calcular distância no aparelho.
+  const locs = await env.DB.prepare(
+    `SELECT DISTINCT l.id,l.partner_id,l.name,l.address,l.district,l.lat,l.lng FROM locations l JOIN offer_locations ol ON ol.location_id=l.id
+     JOIN offers o ON o.id=ol.offer_id AND o.status='PUBLISHED' WHERE l.city_id=? AND l.active=1 ORDER BY l.name`).bind(city!.id)
+    .all<{ id: string; partner_id: string; name: string; address: string; district: string | null; lat: number | null; lng: number | null }>();
+  type PubLoc = { id: string; name: string; address: string; district: string | null; lat: number | null; lng: number | null };
+  const partners = new Map<string, { id: string; name: string; description: string | null; instagram: string | null; category: string; offers: { title: string; kind: string }[]; locations: PubLoc[] }>();
   for (const r of rows.results) {
-    if (!partners.has(r.pid)) partners.set(r.pid, { id: r.pid, name: r.name, description: r.description, instagram: r.instagram, category: r.category, offers: [] });
+    if (!partners.has(r.pid)) partners.set(r.pid, { id: r.pid, name: r.name, description: r.description, instagram: r.instagram, category: r.category, offers: [], locations: [] });
     partners.get(r.pid)!.offers.push({ title: r.title, kind: r.type });
   }
+  for (const { partner_id, ...l } of locs.results) partners.get(partner_id)?.locations.push(l);
   return json({ city, partners: [...partners.values()] });
 }
 
@@ -143,8 +153,8 @@ export async function memberOffers(env: Env, request: Request, auth: Auth | null
      WHERE o.city_id=? AND o.status='PUBLISHED' AND p.active=1 ORDER BY cat.sort,p.name,v.title`)
     .bind(a.user.id, ent!.edition_id, city!.id).all<Record<string, unknown> & { id: string; type: OfferType; value: number | null; cap_cents: number | null; days_mask: number; start_min: number | null; end_min: number | null; used: number; usage_limit: number }>();
   const locs = await env.DB.prepare(
-    `SELECT ol.offer_id,l.name,l.address,l.district,l.hours,l.phone FROM offer_locations ol JOIN locations l ON l.id=ol.location_id JOIN offers o ON o.id=ol.offer_id
-     WHERE o.city_id=? AND l.active=1`).bind(city!.id).all<{ offer_id: string; name: string; address: string; district: string | null; hours: string | null; phone: string | null }>();
+    `SELECT ol.offer_id,l.id,l.name,l.address,l.district,l.hours,l.phone,l.lat,l.lng FROM offer_locations ol JOIN locations l ON l.id=ol.location_id JOIN offers o ON o.id=ol.offer_id
+     WHERE o.city_id=? AND l.active=1`).bind(city!.id).all<{ offer_id: string; id: string; name: string; address: string; district: string | null; hours: string | null; phone: string | null; lat: number | null; lng: number | null }>();
   const t = now();
   return json({
     city: city!.name, editionId: ent!.edition_id, validUntil: ent!.valid_until,

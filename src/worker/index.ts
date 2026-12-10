@@ -15,7 +15,8 @@ const SECURITY_HEADERS: Record<string, string> = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'X-Frame-Options': 'DENY',
-  'Permissions-Policy': 'camera=(self), geolocation=(), microphone=()',
+  // geolocation=(self): "Perto de mim" (DEC-035); a posição fica só no aparelho (DEC-037).
+  'Permissions-Policy': 'camera=(self), geolocation=(self), microphone=()',
   'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
 };
 

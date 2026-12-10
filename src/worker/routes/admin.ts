@@ -9,6 +9,8 @@ import { reverseRedemption } from '../lib/redeem';
 import { localDateToEpoch, epochToLocalDate, parseDays, parseTime } from '../../shared/schedule';
 import { parseBRL } from '../../shared/money';
 import { OFFER_TYPES } from '../../shared/offers';
+import { isShortMapsLink, isValidLatLng, parseCoordinates, parseRadiusOptions } from '../../shared/geo';
+import { resolveMapsLink, suggestFromAddress } from '../lib/geo';
 
 type Ctx = { env: Env; request: Request; auth: Auth; url: URL };
 const DateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -114,15 +116,110 @@ const LocationInput = z.object({
   partnerId: z.string(), cityId: z.string(), name: z.string().trim().min(1).max(120), address: z.string().trim().min(3).max(200),
   district: z.string().trim().max(80).nullable().optional(), phone: z.string().trim().max(40).nullable().optional(), hours: z.string().trim().max(120).nullable().optional(),
   active: z.boolean().default(true), extRef: z.string().trim().max(40).nullable().optional(),
+  // Localização (DEC-039). Campos ausentes = manter o que já está gravado.
+  geo: z.object({
+    lat: z.number().min(-90).max(90).nullable(), lng: z.number().min(-180).max(180).nullable(),
+    source: z.enum(['LINK', 'MANUAL', 'SUGESTAO']).nullable().optional(), mapsUrl: z.string().trim().max(2000).nullable().optional(), checked: z.boolean().default(false),
+  }).optional(),
 });
 async function saveLocation({ env, request, auth }: Ctx, id?: string) {
   const i = await body(request, LocationInput);
   const lid = id ?? newId('loc');
   const vals = [i.partnerId, i.cityId, i.name, i.address, i.district ?? null, i.phone ?? null, i.hours ?? null, i.active ? 1 : 0, i.extRef || null];
-  if (id) await env.DB.prepare('UPDATE locations SET partner_id=?,city_id=?,name=?,address=?,district=?,phone=?,hours=?,active=?,ext_ref=?,updated_at=? WHERE id=?').bind(...vals, now(), id).run();
-  else await env.DB.prepare('INSERT INTO locations(partner_id,city_id,name,address,district,phone,hours,active,ext_ref,id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').bind(...vals, lid, now(), now()).run();
-  await audit(env.DB, auth.user.id, id ? 'LOCATION_UPDATED' : 'LOCATION_CREATED', 'location', lid);
+  const stmts = [id
+    ? env.DB.prepare('UPDATE locations SET partner_id=?,city_id=?,name=?,address=?,district=?,phone=?,hours=?,active=?,ext_ref=?,updated_at=? WHERE id=?').bind(...vals, now(), id)
+    : env.DB.prepare('INSERT INTO locations(partner_id,city_id,name,address,district,phone,hours,active,ext_ref,id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').bind(...vals, lid, now(), now())];
+  if (i.geo) stmts.push(await geoUpdateStmt(env, lid, i.geo));
+  stmts.push(auditStmt(env.DB, auth.user.id, id ? 'LOCATION_UPDATED' : 'LOCATION_CREATED', 'location', lid, i.geo ? { geo: i.geo } : undefined));
+  await env.DB.batch(stmts);
   return json({ id: lid });
+}
+
+// ---------- Localização das unidades (DEC-035..039) ----------
+type GeoIn = { lat: number | null; lng: number | null; source?: 'LINK' | 'MANUAL' | 'SUGESTAO' | null; mapsUrl?: string | null; checked: boolean };
+async function geoUpdateStmt(env: Env, locationId: string, g: GeoIn) {
+  let p = g.lat !== null && g.lng !== null ? { lat: g.lat, lng: g.lng } : null;
+  let source = g.source ?? null;
+  if (!p && g.mapsUrl) { p = await resolveMapsLink(g.mapsUrl); if (p) source = 'LINK'; }
+  if (p && !isValidLatLng(p)) fail(422, 'GEO_INVALID');
+  if (p && !source) source = 'MANUAL';
+  return env.DB.prepare('UPDATE locations SET lat=?,lng=?,geo_source=?,maps_url=?,geo_checked_at=?,updated_at=? WHERE id=?')
+    .bind(p?.lat ?? null, p?.lng ?? null, p ? source : null, g.mapsUrl || null, p && g.checked ? now() : null, now(), locationId);
+}
+
+/** Converte link do Google Maps (longo ou curto) ou "lat, lng" em coordenadas, sem gravar. */
+async function geoResolve({ request }: Ctx) {
+  const i = await body(request, z.object({ mapsUrl: z.string().trim().min(3).max(2000) }));
+  const p = await resolveMapsLink(i.mapsUrl);
+  if (!p) fail(422, 'GEO_LINK_NOT_RECOGNIZED');
+  return json({ ...p!, source: 'LINK' });
+}
+
+async function locationForGeo(env: Env, id: string) {
+  const l = await env.DB.prepare('SELECT l.id,l.address,l.district,c.name city,c.uf FROM locations l JOIN cities c ON c.id=l.city_id WHERE l.id=?').bind(id)
+    .first<{ id: string; address: string; district: string | null; city: string; uf: string }>();
+  if (!l) fail(404, 'NOT_FOUND');
+  return l!;
+}
+
+/** Sugestão pelo endereço (OpenStreetMap), sem gravar: o admin confere e salva. */
+async function geoSuggest({ env, auth }: Ctx, id: string) {
+  const l = await locationForGeo(env, id);
+  const p = await suggestFromAddress(env.DB, l);
+  await audit(env.DB, auth.user.id, 'LOCATION_GEO_SUGGESTED', 'location', id, { found: !!p });
+  if (!p) fail(422, 'GEO_ADDRESS_NOT_FOUND');
+  return json({ ...p!, source: 'SUGESTAO' });
+}
+
+/** Admin confere o ponto gravado (sai da lista de pendentes). */
+async function geoConfirm({ env, auth }: Ctx, id: string) {
+  const r = await env.DB.prepare('UPDATE locations SET geo_checked_at=?,updated_at=? WHERE id=? AND lat IS NOT NULL AND lng IS NOT NULL').bind(now(), now(), id).run();
+  if (!r.meta.changes) fail(409, 'GEO_MISSING');
+  await audit(env.DB, auth.user.id, 'LOCATION_GEO_CHECKED', 'location', id);
+  return json({ ok: true });
+}
+
+/**
+ * Preenche pendências em lote, para depois da importação: resolve links curtos do Google Maps e,
+ * onde não houver link, sugere pelo endereço (1 por segundo, máximo 8 por chamada). Nada fica conferido:
+ * tudo aparece como pendente para o admin confirmar.
+ */
+async function geoFillPending({ env, auth }: Ctx) {
+  const links = (await env.DB.prepare("SELECT id,maps_url FROM locations WHERE lat IS NULL AND maps_url IS NOT NULL AND active=1 LIMIT 20").all<{ id: string; maps_url: string }>()).results;
+  const done: Array<{ id: string; source: string; found: boolean }> = [];
+  const stmts: D1PreparedStatement[] = [];
+  for (const l of links) {
+    const p = await resolveMapsLink(l.maps_url).catch(() => null);
+    done.push({ id: l.id, source: 'LINK', found: !!p });
+    if (p) stmts.push(env.DB.prepare("UPDATE locations SET lat=?,lng=?,geo_source='LINK',geo_checked_at=NULL,updated_at=? WHERE id=?").bind(p.lat, p.lng, now(), l.id));
+  }
+  const noLink = (await env.DB.prepare(
+    `SELECT l.id,l.address,l.district,c.name city,c.uf FROM locations l JOIN cities c ON c.id=l.city_id
+     WHERE l.lat IS NULL AND l.maps_url IS NULL AND l.active=1 AND NOT EXISTS (SELECT 1 FROM audit_events a WHERE a.entity='location' AND a.entity_id=l.id AND a.action='LOCATION_GEO_SUGGEST_FAILED')
+     LIMIT 8`).all<{ id: string; address: string; district: string | null; city: string; uf: string }>()).results;
+  for (const [n, l] of noLink.entries()) {
+    if (n > 0) await new Promise(r => setTimeout(r, 1100));
+    let p: { lat: number; lng: number } | null;
+    try { p = await suggestFromAddress(env.DB, l); } catch { continue; } // limite/instabilidade: tenta de novo na próxima chamada
+    done.push({ id: l.id, source: 'SUGESTAO', found: !!p });
+    stmts.push(p
+      ? env.DB.prepare("UPDATE locations SET lat=?,lng=?,geo_source='SUGESTAO',geo_checked_at=NULL,updated_at=? WHERE id=?").bind(p.lat, p.lng, now(), l.id)
+      : auditStmt(env.DB, auth.user.id, 'LOCATION_GEO_SUGGEST_FAILED', 'location', l.id));
+  }
+  stmts.push(auditStmt(env.DB, auth.user.id, 'LOCATION_GEO_FILL', 'location', null, { total: done.length, found: done.filter(d => d.found).length }));
+  await env.DB.batch(stmts);
+  const pending = await env.DB.prepare('SELECT COUNT(*) n FROM locations WHERE active=1 AND (lat IS NULL OR geo_checked_at IS NULL)').first<{ n: number }>();
+  return json({ processed: done, pendingToCheck: pending?.n ?? 0 });
+}
+
+async function setGeoSettings({ env, request, auth }: Ctx) {
+  const i = await body(request, z.object({ radiusKm: z.array(z.number().positive().max(100)).min(1).max(4) }));
+  const value = parseRadiusOptions(i.radiusKm.join(',')).join(',');
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO settings(key,value,updated_at) VALUES('geo_radius_km',?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at").bind(value, now()),
+    auditStmt(env.DB, auth.user.id, 'GEO_SETTINGS', 'settings', 'geo_radius_km', { value }),
+  ]);
+  return json({ radiusKm: value.split(',').map(Number) });
 }
 
 const OfferContent = z.object({
@@ -208,7 +305,9 @@ async function importCatalog({ env, request, auth }: Ctx) {
   const cats = (await env.DB.prepare('SELECT id,name FROM categories').all<{ id: string; name: string }>()).results;
   const cities = (await env.DB.prepare('SELECT id,name,uf FROM cities').all<{ id: string; name: string; uf: string }>()).results;
   const existingPartners = new Map((await env.DB.prepare('SELECT id,ext_ref FROM partners WHERE ext_ref IS NOT NULL').all<{ id: string; ext_ref: string }>()).results.map(r => [r.ext_ref, r.id]));
-  const existingLocs = new Map((await env.DB.prepare('SELECT id,ext_ref FROM locations WHERE ext_ref IS NOT NULL').all<{ id: string; ext_ref: string }>()).results.map(r => [r.ext_ref, r.id]));
+  const locRows = (await env.DB.prepare('SELECT id,ext_ref,maps_url FROM locations WHERE ext_ref IS NOT NULL').all<{ id: string; ext_ref: string; maps_url: string | null }>()).results;
+  const existingLocs = new Map(locRows.map(r => [r.ext_ref, r.id]));
+  const existingLinks = new Map(locRows.map(r => [r.ext_ref, r.maps_url]));
   const existingOffers = new Map((await env.DB.prepare(`SELECT o.id,o.ext_ref,o.city_id,v.version,v.title,v.type,v.value,v.cap_cents,v.eligible_items,v.excluded_items,v.days_mask,v.start_min,v.end_min,v.min_people,v.usage_limit,v.ref_value_cents,v.rules_text
     FROM offers o JOIN offer_versions v ON v.id=o.current_version_id WHERE o.ext_ref IS NOT NULL`).all<Record<string, unknown> & { id: string; ext_ref: string }>()).results.map(r => [r.ext_ref, r]));
 
@@ -225,7 +324,7 @@ async function importCatalog({ env, request, auth }: Ctx) {
     P.push({ id, isNew: !existingPartners.has(ref), ref, v: [name, cat!.id, s(r['descricao_curta']).slice(0, 300) || null, s(r['instagram']) || null, s(r['site']) || null, s(r['responsavel_nome']) || null, s(r['responsavel_telefone']) || null, s(r['responsavel_email']) || null, yes(r['ativo']) ? 1 : 0] });
   });
   const locRefs = new Map<string, { id: string; partnerRef: string; cityId: string }>();
-  const L: { id: string; isNew: boolean; ref: string; v: unknown[] }[] = [];
+  const L: { id: string; isNew: boolean; ref: string; v: unknown[]; geo?: { url: string; lat: number | null; lng: number | null } }[] = [];
   input.locations.forEach((r, idx) => {
     const row = rowNo(r, idx), ref = s(r['id_unidade']), pref = s(r['id_parceiro']);
     if (!ref) return err('Unidades', row, 'id_unidade vazio');
@@ -236,9 +335,17 @@ async function importCatalog({ env, request, auth }: Ctx) {
     if (!city) return err('Unidades', row, `cidade "${s(r['cidade'])}-${s(r['uf'])}" não cadastrada`);
     if (s(r['endereco']).length < 3) return err('Unidades', row, 'endereco obrigatório');
     if (!s(r['nome_unidade'])) return err('Unidades', row, 'nome_unidade obrigatório');
+    // DEC-039: link do Google Maps (ou "lat, lng"). Vazio = mantém o ponto já gravado. Link curto é resolvido depois ("Preencher pendentes").
+    const link = s(r['link_google_maps']);
+    let geo: { url: string; lat: number | null; lng: number | null } | undefined;
+    if (link && link !== existingLinks.get(ref)) {
+      const p = parseCoordinates(link);
+      if (!p && !isShortMapsLink(link)) return err('Unidades', row, 'link_google_maps não reconhecido (cole o link do lugar no Google Maps ou "latitude, longitude")');
+      geo = { url: link, lat: p?.lat ?? null, lng: p?.lng ?? null };
+    }
     const id = existingLocs.get(ref) ?? newId('loc');
     locRefs.set(ref, { id, partnerRef: pref, cityId: city!.id });
-    L.push({ id, isNew: !existingLocs.has(ref), ref, v: [partner.id, city!.id, s(r['nome_unidade']), s(r['endereco']), s(r['bairro']) || null, s(r['telefone']) || null, s(r['horario_funcionamento']) || null, yes(r['ativa']) ? 1 : 0] });
+    L.push({ id, isNew: !existingLocs.has(ref), ref, geo, v: [partner.id, city!.id, s(r['nome_unidade']), s(r['endereco']), s(r['bairro']) || null, s(r['telefone']) || null, s(r['horario_funcionamento']) || null, yes(r['ativa']) ? 1 : 0] });
   });
   const O: { ref: string; existing?: Record<string, unknown> & { id: string }; partnerId: string; cityId: string; locIds: string[]; content: OfferContentT; publish: boolean }[] = [];
   const offerRefs = new Set<string>();
@@ -298,6 +405,8 @@ async function importCatalog({ env, request, auth }: Ctx) {
   for (const l of L) stmts.push(l.isNew
     ? env.DB.prepare('INSERT INTO locations(partner_id,city_id,name,address,district,phone,hours,active,id,ext_ref,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').bind(...l.v, l.id, l.ref, t, t)
     : env.DB.prepare('UPDATE locations SET partner_id=?,city_id=?,name=?,address=?,district=?,phone=?,hours=?,active=?,updated_at=? WHERE id=?').bind(...l.v, t, l.id));
+  for (const l of L) if (l.geo) stmts.push(env.DB.prepare("UPDATE locations SET maps_url=?,lat=?,lng=?,geo_source=?,geo_checked_at=NULL WHERE id=?")
+    .bind(l.geo.url, l.geo.lat, l.geo.lng, l.geo.lat === null ? null : 'LINK', l.id));
   for (const o of O) {
     const c = o.content;
     const same = o.existing && ['title', 'type', 'value', 'cap_cents', 'eligible_items', 'excluded_items', 'days_mask', 'start_min', 'end_min', 'min_people', 'usage_limit', 'ref_value_cents', 'rules_text']
@@ -498,7 +607,12 @@ export async function adminRoute(env: Env, request: Request, auth: Auth | null, 
   if (r0 === 'editions') { if (m === 'GET' && !r1) return listEditions(ctx); if (m === 'POST' && !r1) return saveEdition(ctx); if (m === 'PUT' && r1) return saveEdition(ctx, r1); }
   if (r0 === 'catalog' && m === 'GET') return listCatalog(ctx);
   if (r0 === 'partners') { if (m === 'POST' && !r1) return savePartner(ctx); if (m === 'PUT' && r1) return savePartner(ctx, r1); }
-  if (r0 === 'locations') { if (m === 'POST' && !r1) return saveLocation(ctx); if (m === 'PUT' && r1) return saveLocation(ctx, r1); }
+  if (r0 === 'locations') {
+    if (m === 'POST' && !r1) return saveLocation(ctx); if (m === 'PUT' && r1 && !r2) return saveLocation(ctx, r1);
+    if (m === 'POST' && r1 && r2 === 'geo-suggest') return geoSuggest(ctx, r1);
+    if (m === 'POST' && r1 && r2 === 'geo-confirm') return geoConfirm(ctx, r1);
+  }
+  if (r0 === 'geo' && m === 'POST') { if (r1 === 'resolve') return geoResolve(ctx); if (r1 === 'fill-pending') return geoFillPending(ctx); }
   if (r0 === 'offers') {
     if (m === 'POST' && !r1) return createOffer(ctx);
     if (m === 'POST' && r1 && r2 === 'versions') return newOfferVersion(ctx, r1);
@@ -519,5 +633,6 @@ export async function adminRoute(env: Env, request: Request, auth: Auth | null, 
   if (r0 === 'metrics' && m === 'GET') return metrics(ctx);
   if (r0 === 'audit' && m === 'GET') return listAudit(ctx);
   if (r0 === 'settings' && r1 === 'terms' && m === 'POST') return setTermsVersion(ctx);
+  if (r0 === 'settings' && r1 === 'geo' && m === 'POST') return setGeoSettings(ctx);
   return null;
 }
