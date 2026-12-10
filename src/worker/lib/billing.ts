@@ -65,7 +65,7 @@ export async function startPurchase(env: Env, origin: string, user: { id: string
     checkout = await createCheckout(env, {
       externalReference: ref, amountCents: q.amount, maxInstallments: edition!.max_installments,
       itemName: 'Clube do Rolê', itemDescription: `${edition!.name}${kind === 'GIFT' ? ' (presente)' : ''}`,
-      returnUrl: `${origin}/#/compra/${id}`, minutesToExpire: minutes, customerEmail: user.email, customerName: user.name,
+      returnUrl: `${origin}/#/compra/${id}`, minutesToExpire: minutes,
     });
   } catch (e) {
     await env.DB.prepare("UPDATE purchases SET status='FAILED',updated_at=?,review_reason=? WHERE id=?").bind(now(), `CHECKOUT_ERROR ${(e as Error).message}${e instanceof AsaasError ? ` ${e.body}` : ''}`.slice(0, 500), id).run();

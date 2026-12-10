@@ -36,6 +36,8 @@ describe('compra e pagamento', () => {
     expect(body.installment.maxInstallmentCount).toBe(3);
     expect(body.billingTypes).toEqual(expect.arrayContaining(['PIX', 'CREDIT_CARD']));
     expect(Buffer.from(body.items[0]!.imageBase64, 'base64').subarray(1, 4).toString()).toBe('PNG');
+    // Dados parciais do cliente fazem o Asaas exigir CPF/endereço completos (visto no sandbox em 10/12): não enviar.
+    expect(body).not.toHaveProperty('customerData');
     // Segunda tentativa reaproveita o checkout pendente.
     expect((await startPurchase(w.env, 'https://app', bob, 'edi_1', 'SELF')).reused).toBe(true);
   });

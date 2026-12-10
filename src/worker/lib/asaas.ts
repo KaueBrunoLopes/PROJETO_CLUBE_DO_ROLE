@@ -37,8 +37,6 @@ export type CheckoutInput = {
   itemDescription: string;
   returnUrl: string;
   minutesToExpire: number;
-  customerEmail?: string;
-  customerName?: string | null;
 };
 // Ícone mínimo exigido pelo campo items[].imageBase64 (PNG 1x1 laranja).
 // Logo 64x64 (design/marca) exigido pelo Checkout do Asaas em cada item.
@@ -55,7 +53,7 @@ export async function createCheckout(env: Env, input: CheckoutInput): Promise<{ 
     items: [{ name: input.itemName.slice(0, 30), description: input.itemDescription.slice(0, 150), quantity: 1, value: input.amountCents / 100, imageBase64: ITEM_IMAGE }],
   };
   if (input.maxInstallments > 1) body.installment = { maxInstallmentCount: input.maxInstallments };
-  if (input.customerEmail) body.customerData = { email: input.customerEmail, ...(input.customerName ? { name: input.customerName } : {}) };
+  // Sem customerData: se enviado, o Asaas exige o cadastro completo (CPF, telefone, endereço). Ele mesmo coleta no checkout (DEC: não repetir dados).
   const res = z.object({ id: z.string(), link: z.string().url().optional() }).passthrough()
     .parse(await call(env, '/checkouts', { method: 'POST', body: JSON.stringify(body) }));
   return { id: res.id, link: res.link ?? `https://asaas.com/checkoutSession/show?id=${encodeURIComponent(res.id)}` };
