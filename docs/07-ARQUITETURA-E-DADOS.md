@@ -1,6 +1,6 @@
 # 07 — Arquitetura e dados
 
-Estado: **PROPOSTA (P2 em preparação)** · Atualizado em 10/12/2026 (Rodada 1 respondida) · Não é migration aprovada nem autorização para codificar.
+Estado: **PROPOSTA (P2 em preparação)** · Atualizado em 10/12/2026 (Rodadas 1 a 3 respondidas) · Não é migration aprovada nem autorização para codificar.
 
 Este documento descreve como o Clube do Rolê funciona por dentro: as frentes de uso, os componentes, os fluxos críticos (compra, pagamento, acesso e resgate), o modelo lógico de dados e o isolamento de ambientes. A versão visual, com diagramas, está na página "Fluxo do sistema e plano de entrega", publicada para o proprietário.
 
@@ -12,13 +12,13 @@ Convenção de status usada aqui:
 
 Decisões já tomadas que este documento respeita: Asaas como provedor de pagamentos; conta Cloudflare, conta GitHub e domínio próprios e independentes de outros projetos; stack preferencial React + TypeScript + Vite + PWA e Cloudflare Workers + D1 + R2 + Turnstile; ambientes dev, homologação e produção isolados; publicação só com autorização explícita; nome comercial **Clube do Rolê**.
 
-Decisões de negócio das Rodadas 1 e 2 que moldam a arquitetura (10/12/2026): o Clube do Rolê **já existe em versão impressa**, com parceiros e vendas, e o projeto é a sua versão digital, não um piloto; catálogo **multissegmento**; primeira cidade **Três Lagoas-MS**, com **uma assinatura por cidade** e direitos independentes quando houver mais cidades; cupons e área do assinante **só para quem pagou**; o parceiro banca o desconto, **sem repasse nem split**; **sem integração com o Orquestra**; titular MEI já existente; acesso **por edição com datas fixas**, compra **avulsa** sem renovação automática; quatro tipos de oferta no lançamento; cupom de **uso único por edição**; **o impresso deixa de ser vendido quando o digital lançar**.
+Decisões de negócio das Rodadas 1 a 3 que moldam a arquitetura (10/12/2026): o Clube do Rolê **já existe em versão impressa**, com parceiros e vendas, e o projeto é a sua versão digital, não um piloto; catálogo **multissegmento**; primeira cidade **Três Lagoas-MS**, com **uma assinatura por cidade** e direitos independentes quando houver mais cidades; cupons e área do assinante **só para quem pagou**; o parceiro banca o desconto, **sem repasse nem split**; **sem integração com o Orquestra**; titular MEI já existente; acesso **por edição com datas fixas**, compra **avulsa** sem renovação automática; quatro tipos de oferta no lançamento; cupom de **uso único por edição**; **o digital lança junto com uma nova edição e o impresso deixa de ser vendido**, sem sobreposição; **datas, edições e preços configuráveis no painel central**, nunca fixos no código; conta individual (acompanhante permitido, só o titular resgata); login sem custo por uso; CPF coletado só pelo checkout do Asaas; maiores de 18 anos; compra de presente por código.
 
 ## 1. Frentes do sistema
 
 | Frente | Quem usa | Identidade visual | O que faz | Status |
 |---|---|---|---|---|
-| Página de vendas | Visitante | Clube do Rolê | Explica o clube, mostra parceiros e prévia de ofertas por cidade, FAQ, termos e início da contratação | APROVADO como frente; o que a vitrine pública mostra fica na Rodada 3 |
+| Página de vendas | Visitante | Clube do Rolê | Explica o clube, mostra os parceiros e um resumo das ofertas por cidade, FAQ, termos e início da contratação | APROVADO; regras completas e cupons só para assinante (DEC-020) |
 | Área do cliente (PWA) | Assinante | Clube do Rolê | Cadastro, login, contratação e status, meu acesso por cidade, catálogo, detalhe da oferta, resgate, histórico, perfil, suporte | APROVADO; cupons e catálogo completo só com acesso pago ativo (DEC-005) |
 | Painel do parceiro | Gestor e operador de caixa da unidade | Clube do Rolê (variante operacional) | Validar resgate, histórico da unidade, equipe, propostas de oferta, relatórios da própria empresa | HIPÓTESE de escopo, Rodada 5 |
 | Painel central | Administrador, financeiro e suporte | **Tooru Soluções** (identidade própria, separada) | Cidades, planos, parceiros, importação do catálogo, publicação de ofertas, conciliação, ocorrências e reversões, métricas, auditoria, permissões | APROVADO como frente; papéis na Rodada 5 e 9 |
@@ -63,7 +63,8 @@ Toda rota aplica autorização no servidor por papel **e** escopo (usuário, emp
 - Cada direito pertence a **uma cidade e uma edição**. Quem comprar duas cidades tem dois direitos independentes; não existe pacote multicidade obrigatório.
 - Oferta e unidade pertencem a uma cidade; o resgate exige direito ativo **na cidade da unidade e na edição vigente**.
 - Calendário e janelas de oferta usam o fuso da cidade (Três Lagoas: `America/Campo_Grande`); o banco grava UTC. O fim da edição é conferido a cada ação, sem depender de cron.
-- Datas de cada edição e regra de compra no meio da edição: abertas (DEC-009b, DEC-009c).
+- **Edição é entidade administrável** no painel central: cidade, nome, início, fim, preço versionado e estado (rascunho, à venda, vigente, encerrada). Nenhuma data ou preço fica no código (DEC-009b, DEC-010).
+- Quem compra com a edição em andamento paga o preço cheio e usa até o fim; não há cálculo proporcional (DEC-009c). Mudança de preço é feita no painel, criando nova versão de preço que vale só para compras futuras.
 - Nova cidade ou nova edição é cadastro, não código novo: edição, plano, catálogo e parceiros por cidade.
 
 ### 2.2 D1 e atomicidade
@@ -93,14 +94,15 @@ D1 não oferece transação interativa (BEGIN … COMMIT com lógica no meio). E
 
 - **Turnstile:** cadastro, login, recuperação de acesso, início de checkout e entrada de código curto no painel do parceiro.
 - **R2:** apenas imagens autorizadas pelo parceiro, exportações de relatório e cópias de backup. Nenhum dado de pagamento.
-- **E-mail/SMS transacional:** HIPÓTESE (Rodada 3). O canal de verificação e o fornecedor ainda não estão decididos.
+- **Login sem custo por uso (DEC-016):** entrar com Google (OAuth) ou com código enviado por e-mail; sem senha e sem SMS ou WhatsApp. O mesmo canal de e-mail envia recibos e o aviso de vencimento. **A decidir em P2:** o provedor de envio. Candidato: o serviço de e-mail da própria Cloudflare, que, segundo levantamento de 10/12/2026, exige o plano pago do Workers para enviar a qualquer destinatário e inclui uma franquia mensal; reconferir na documentação oficial antes de escolher.
+- **CPF (DEC-017):** o cadastro não pede CPF; quem coleta é o checkout do Asaas. O sistema guarda apenas o vínculo com o cliente do Asaas. Detecção de contas duplicadas pelo CPF do pagador só depois do pagamento, a validar no sandbox.
 - **Observabilidade:** logs estruturados e redigidos (sem token, cartão, CPF completo ou payload bruto), métricas de webhook, reconciliação e resgates negados por motivo.
 
 ## 3. Fluxos críticos
 
 ### 3.1 Contratação e pagamento
 
-1. Cliente autenticado escolhe a cidade e o plano. **HIPÓTESE (Rodada 3):** conta criada e verificada antes do checkout, para não depender do e-mail do pagador para decidir titularidade.
+1. Cliente entra (Google ou código por e-mail), aceita os termos com a declaração de 18 anos e escolhe a cidade e a edição à venda. A conta existe antes do checkout, então a titularidade nunca depende do e-mail do pagador. **Presente (DEC-019):** a mesma compra pode ser marcada como presente e, em vez de ativar o direito do comprador, gera um código de ativação de uso único que o presenteado resgata na própria conta.
 2. API cria a **compra** (CREATED) com usuário, cidade, plano e versão, valor em centavos, moeda e referência única; valida preço e cupom promocional no servidor.
 3. API cria a cobrança/checkout no Asaas do ambiente correto e devolve o link. Compra passa a PENDING.
 4. Cliente paga no Asaas. A tela de retorno mostra "pagamento em confirmação", nunca "acesso liberado".
@@ -126,7 +128,7 @@ Renovação é uma nova compra avulsa para a próxima edição (DEC-011). Transi
 **HIPÓTESE (Rodada 7):** QR dinâmico de curta validade apresentado pelo cliente, lido (ou digitado como código curto) pelo operador autenticado da unidade, com confirmação final do parceiro.
 
 1. Cliente abre a oferta, lê as regras e pede o código. API verifica elegibilidade preliminar (acesso ativo, escopo, horário, limite) e emite um **desafio**: token aleatório e opaco, guardado como hash, vinculado a conta, oferta e unidade, com expiração curta.
-2. Operador lê o QR. API confere papel e unidade do operador e mostra só o necessário (oferta, regras, primeiro nome). Nada de dados financeiros.
+2. Operador lê o QR. API confere papel e unidade do operador e mostra só o necessário (oferta, regras, primeiro nome). Nada de dados financeiros. A conta é individual: o titular pode levar acompanhante quando a oferta prevê, mas só ele resgata (DEC-015).
 3. Operador confere as condições presenciais e confirma, enviando uma **chave de idempotência**.
 4. API revalida tudo e executa **um batch atômico**: desafio USED, resgate inserido com snapshot da versão da oferta, contadores atualizados, evento de auditoria. Constraint única na chave de consumo aprovada: **assinante + família da oferta + edição** (DEC-006c, DEC-012). O cupom vale uma vez por edição; a nova edição libera só as ofertas vigentes, sem acúmulo.
 5. Recibo para cliente e operador. Repetir a mesma chave devolve o mesmo recibo; mesma chave com payload diferente falha. Dois aparelhos ao mesmo tempo: só um vence (T11, T12).
@@ -140,10 +142,10 @@ Valores sempre em centavos (inteiro). Datas em UTC; calendário e janelas da ofe
 
 | Domínio | Tabelas | Chaves e constraints essenciais |
 |---|---|---|
-| Identidade | users, verified_contacts, sessions, terms_versions, terms_acceptances, roles, memberships | `users.id` interno imutável; contato verificado único por tipo; sessão revogável |
+| Identidade | users, identities (Google, e-mail), login_codes, sessions, terms_versions, terms_acceptances, roles, memberships | `users.id` interno imutável; e-mail verificado único; código de login com hash, expiração curta e tentativas limitadas; aceite registra a declaração de 18 anos |
 | Comercial | cities, categories, plans, plan_versions, purchases, promo_codes (se aprovado) | `purchases.external_reference` único; snapshot de preço na compra; plano pertence a uma cidade |
 | Pagamentos | asaas_customers, payment_attempts, payment_events (caixa de entrada), reconciliation_runs | `payment_events.event_id` único; `payment_attempts.asaas_payment_id` único |
-| Direitos | editions, entitlements, access_events, grants (cortesias) | edição com cidade e datas fixas; direito com `city_id`, `edition_id`, origem (compra ou concessão); um direito ativo por usuário, cidade e edição |
+| Direitos | editions, edition_prices, entitlements, access_events, grants (cortesias), gift_codes | edição com cidade e datas fixas; direito com `city_id`, `edition_id`, origem (compra, presente ou concessão); código de presente com hash e uso único; um direito ativo por usuário, cidade e edição |
 | Parceiros | partners, locations, partner_memberships, import_batches | escopo por empresa e unidade em toda consulta; carga inicial rastreável por lote |
 | Ofertas | offers (família estável), offer_versions, eligibility_rules | versão publicada imutável; família define o limite, não a versão |
 | Resgates | usage_counters, redemption_challenges, redemptions, redemption_events, reversals | `UNIQUE` na chave de consumo; `UNIQUE` em `idempotency_key`; hash do token único |
@@ -157,7 +159,7 @@ Migrations são aditivas e versionadas; nenhuma é escrita antes do gate de P2.
 | Grupo | Rotas (conceituais) | Quem chama |
 |---|---|---|
 | Autenticação | cadastro, verificação, login, recuperação, sessões | visitante, assinante |
-| Catálogo | GET cidades, categorias, parceiros, ofertas, detalhe | público (prévia, Rodada 3) e assinante |
+| Catálogo | GET cidades, categorias, parceiros, resumo de ofertas (público); detalhe completo da oferta (assinante) | visitante e assinante |
 | Contratação | POST compras, POST checkout, GET status da compra | assinante |
 | Webhook | POST /api/webhooks/asaas | Asaas |
 | Meu acesso | GET direito atual, histórico, recibos | assinante |
@@ -185,15 +187,13 @@ Segredos fora do código, um conjunto por ambiente; MFA nas contas privilegiadas
 O clube já funciona em papel. A versão digital precisa receber o que existe, sem perder rastreabilidade:
 
 - **Carga inicial do catálogo:** parceiros, unidades e ofertas atuais entram por importação controlada no painel central (lote com origem, autor e data), passam por revisão e só então são publicados como versão 1 de cada oferta. As regras do impresso viram referência primária das regras executáveis.
-- **Fim do impresso (DEC-014, APROVADO):** o impresso deixa de ser vendido quando o digital lançar. O lançamento fica atrelado ao início de uma edição, o que dá prazo fixo ao MVP. Como fica quem tem a edição impressa ainda vigente está em aberto (DEC-014b); nenhum cupom do papel é considerado consumido no digital sem regra aprovada.
+- **Fim do impresso (DEC-014, DEC-014b, APROVADO):** o digital lança junto com uma nova edição e o impresso deixa de ser vendido. Não há sobreposição, então não há migração de clientes do livreto nem código de ativação do impresso. A data de início dessa edição é o prazo do MVP.
 
 ## 8. Decisões abertas que mexem na arquitetura
 
 | Tema | Rodada | Efeito técnico |
 |---|---|---|
-| Datas das edições e compra no meio da edição (DEC-009b, 009c) | 2 | estado SCHEDULED, preço proporcional ou não |
-| Quem tem a edição impressa vigente no lançamento (DEC-014b) | 2 | se houver acesso digital para eles, origem "impresso" no direito e forma de comprovação |
-| O que a vitrine pública mostra; login, verificação, CPF | 3 | rotas públicas do catálogo; fornecedor de e-mail/SMS; dados mínimos |
+| Provedor de e-mail transacional | P2 | envio de código de login, recibos e aviso de vencimento |
 | Meios de pagamento, estorno, disputa | 4 | mapa de eventos Asaas e transições |
 | Rede, CNPJ ou unidade; papéis do parceiro | 5 | escopos de autorização e vínculos da equipe (parceiro não paga taxa: sem cobrança de parceiros no sistema) |
 | Regras detalhadas dos quatro tipos aprovados (2 por 1, percentual, valor fixo, combo) | 6 | parâmetros do motor de regras, teto, arredondamento, itens elegíveis |
