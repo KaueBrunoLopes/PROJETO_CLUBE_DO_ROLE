@@ -113,6 +113,55 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 .prose ul { padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
 
+/* Painel de indicadores (Tooru). Cores só por apelidos/tokens Tooru. */
+.indicadores .filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.indicadores .filters .field { min-width: 130px; flex: 1 1 140px; max-width: 220px; }
+.refetching { opacity: .55; transition: opacity .2s; }
+.small { font-size: 13px; }
+.delta { font-size: 13px; color: var(--ink-muted); font-weight: 600; }
+.delta.up { color: var(--success); }
+.delta.down { color: var(--danger); }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
+.panel { min-width: 0; }
+.scroll { overflow-x: auto; }
+.chart { margin: 0; background: var(--surface-card); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); padding: 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.chart-head { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.chart-title { font-weight: 700; }
+.legend { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-muted); }
+.key { display: inline-block; width: 16px; height: 0; border-top: 2px solid var(--acao); vertical-align: middle; margin-right: 4px; }
+.key.prev { border-top: 2px dashed var(--ink-muted); margin-left: 8px; }
+.chart-plot { position: relative; }
+.chart svg { width: 100%; height: auto; display: block; overflow: visible; touch-action: pan-y; }
+.chart .grid { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.chart .line { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+.chart .line.cur { stroke: var(--acao); }
+.chart .line.prev { stroke: var(--ink-muted); stroke-dasharray: 4 4; }
+.chart .cross { stroke: var(--ink-muted); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.chart .dot { fill: var(--acao); stroke: var(--surface-card); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.chart .tick { font-size: 17px; fill: var(--ink-muted); }
+.ymax { position: absolute; top: -4px; left: 8px; font-size: 11px; color: var(--ink-muted); background: var(--surface-card); padding: 0 4px; }
+.tip { position: absolute; top: 8px; transform: translateX(-50%); background: var(--surface-card); border: 1px solid var(--line); border-radius: var(--radius-sm); box-shadow: var(--shadow-card); padding: 6px 10px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; pointer-events: none; white-space: nowrap; z-index: 2; }
+.tip small { color: var(--ink-muted); }
+.barlist, .funnel { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.barlist li { display: grid; grid-template-columns: minmax(120px, 1.2fr) 2fr auto; gap: 10px; align-items: center; font-size: 14px; }
+.funnel li { display: grid; grid-template-columns: minmax(150px, 1.2fr) 2fr auto; grid-template-rows: auto auto; column-gap: 10px; align-items: center; font-size: 14px; }
+.fn-rate { grid-column: 2 / -1; }
+.bl-label { overflow: hidden; text-overflow: ellipsis; }
+.bl-track { height: 12px; background: var(--surface-sunken); border-radius: 4px; overflow: hidden; }
+.bl-bar { display: block; height: 100%; background: var(--acao); border-radius: 0 4px 4px 0; }
+.mini-stats { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13px; color: var(--ink-muted); }
+.mini-stats b { color: var(--ink); }
+.heat-wrap { overflow-x: auto; }
+.heat { display: grid; grid-template-columns: 36px repeat(24, minmax(14px, 1fr)); gap: 2px; min-width: 480px; font-size: 11px; color: var(--ink-muted); }
+.heat-c { aspect-ratio: 1; border-radius: 3px; background: var(--surface-sunken); }
+.heat-c:hover, .heat-c:focus { outline: 2px solid var(--ink); outline-offset: 0; }
+.heat-d { align-self: center; }
+.heat-tip { margin-top: 8px; min-height: 1.5em; }
+.list.plain { list-style: none; margin: 0; padding: 0; }
+.health { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.health small { display: block; }
+.parc-stats .kpis { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+
 @media (max-width: 760px) {
   .admin { grid-template-columns: 1fr; }
   .side { position: static; flex-direction: row; overflow-x: auto; }

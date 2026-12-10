@@ -3,6 +3,7 @@ import jsQR from 'jsqr';
 import { get, post } from '../api';
 import { dateTime, useAction, useLoad } from '../ui';
 import { Brand, CrApp, CrError, CrLoading, Head, Tag } from '../cliente';
+import { ParceiroNumeros } from './ParceiroNumeros';
 import { Icon } from '../icons';
 
 type Lookup = {
@@ -51,7 +52,7 @@ function Scanner({ onCode }: { onCode: (v: string) => void }) {
 /** Painel do atendente/parceiro (V2, marca Clube do Rolê): validar pelo QR ou pelo código curto e ver o histórico. */
 export function Parceiro() {
   const me = useLoad(() => get<{ email: string; locations: Array<{ id: string; name: string; partner: string }> }>('/api/operator/me'));
-  const [tab, setTab] = useState<'validar' | 'historico'>('validar');
+  const [tab, setTab] = useState<'validar' | 'historico' | 'numeros'>('validar');
   return (
     <CrApp>
       <Head>
@@ -67,8 +68,9 @@ export function Parceiro() {
           <div className="cr-chips" role="group" aria-label="Seção">
             <button type="button" className="cr-chip" aria-pressed={tab === 'validar'} onClick={() => setTab('validar')}><Icon name="scan" size={16} />Validar</button>
             <button type="button" className="cr-chip" aria-pressed={tab === 'historico'} onClick={() => setTab('historico')}><Icon name="clock" size={16} />Histórico</button>
+            <button type="button" className="cr-chip" aria-pressed={tab === 'numeros'} onClick={() => setTab('numeros')}><Icon name="chart" size={16} />Números</button>
           </div>
-          {tab === 'validar' ? <Validar /> : <Historico locations={me.data!.locations} />}
+          {tab === 'validar' ? <Validar /> : tab === 'numeros' ? <ParceiroNumeros /> : <Historico locations={me.data!.locations} />}
         </>}
       </div>
     </CrApp>

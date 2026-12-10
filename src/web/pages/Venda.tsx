@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { get } from '../api';
 import { brl, date, useLoad } from '../ui';
 import { Brand, Categorias, CrApp, CrError, CrLoading, Foot, Head, Passos, Tag, Thumb } from '../cliente';
@@ -15,6 +15,8 @@ const KIND: Record<string, string> = { '2POR1': '2 por 1', PERCENTUAL: 'Desconto
 
 /** Página de venda (V2): cabeçalho escuro com a cena do logo, preço, como funciona, parceiros e dúvidas. */
 export function Venda({ loggedIn }: { loggedIn?: boolean }) {
+  // DEC-040: soma 1 no contador anônimo do dia (sem cookie, IP ou identificador). Falha é ignorada.
+  useEffect(() => { void fetch('/api/public/visit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"page":"venda"}', keepalive: true }).catch(() => undefined); }, []);
   const cities = useLoad(() => get<{ cities: City[] }>('/api/public/cities'));
   const city = cities.data?.cities[0];
   const edition = city?.editions.find(e => e.onSale) ?? city?.editions[0];

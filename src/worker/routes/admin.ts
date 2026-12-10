@@ -11,6 +11,7 @@ import { parseBRL } from '../../shared/money';
 import { OFFER_TYPES } from '../../shared/offers';
 import { isShortMapsLink, isValidLatLng, parseCoordinates, parseRadiusOptions } from '../../shared/geo';
 import { resolveMapsLink, suggestFromAddress } from '../lib/geo';
+import { computeMetrics } from '../lib/metrics';
 
 type Ctx = { env: Env; request: Request; auth: Auth; url: URL };
 const DateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -564,22 +565,20 @@ async function reverseRoute({ env, request, auth }: Ctx, id: string) {
   return json({ ok: true });
 }
 
-// ---------- Métricas (DEC-008b: vendas, uso real, adoção pelos parceiros) ----------
+// ---------- Indicadores (DEC-008b, DEC-040, DEC-042; cálculo em lib/metrics.ts) ----------
+const MetricsInput = z.object({
+  city: z.string().max(64).optional(), edition: z.string().max(64).optional(),
+  from: DateStr.optional(), to: DateStr.optional(), group: z.enum(['day', 'week', 'month']).default('day'),
+});
 async function metrics({ env, url }: Ctx) {
-  const editionId = url.searchParams.get('edition');
-  const ed = editionId ? 'AND p.edition_id=?' : '';
-  const args = editionId ? [editionId] : [];
-  const sales = await env.DB.prepare(`SELECT COUNT(*) n,coalesce(sum(amount_cents),0) total,sum(kind='GIFT') gifts FROM purchases p WHERE status='CONFIRMED' ${ed}`).bind(...args).first();
-  const refunds = await env.DB.prepare(`SELECT COUNT(*) n FROM purchases p WHERE status='REFUNDED' ${ed}`).bind(...args).first();
-  const active = await env.DB.prepare(`SELECT COUNT(*) n FROM entitlements p WHERE status='ACTIVE' AND valid_until>? ${ed}`).bind(now(), ...args).first();
-  const uses = await env.DB.prepare(`SELECT COUNT(*) n,COUNT(DISTINCT user_id) users FROM redemptions p WHERE reversed_at IS NULL ${ed}`).bind(...args).first();
-  const partnersTotal = await env.DB.prepare("SELECT COUNT(*) n FROM partners WHERE active=1").first();
-  const partnersUsing = await env.DB.prepare(`SELECT COUNT(DISTINCT l.partner_id) n FROM redemptions p JOIN locations l ON l.id=p.location_id WHERE p.reversed_at IS NULL ${ed}`).bind(...args).first();
-  const byPartner = await env.DB.prepare(
-    `SELECT pt.name partner,COUNT(p.id) uses FROM partners pt LEFT JOIN locations l ON l.partner_id=pt.id LEFT JOIN redemptions p ON p.location_id=l.id AND p.reversed_at IS NULL ${ed}
-     WHERE pt.active=1 GROUP BY pt.id ORDER BY uses DESC LIMIT 100`).bind(...args).all();
-  const byDay = await env.DB.prepare(`SELECT date(created_at/1000,'unixepoch','-4 hours') day,COUNT(*) uses FROM redemptions p WHERE reversed_at IS NULL ${ed} GROUP BY day ORDER BY day DESC LIMIT 60`).bind(...args).all();
-  return json({ sales, refunds, activeSubscribers: active, uses, partnersTotal, partnersUsing, byPartner: byPartner.results, byDay: byDay.results });
+  const p = MetricsInput.safeParse(Object.fromEntries(url.searchParams));
+  if (!p.success) fail(422, 'METRICS_QUERY_INVALID');
+  const q = p.data!;
+  const to = q.to ?? epochToLocalDate(now(), 'America/Campo_Grande');
+  const from = q.from ?? (() => { const x = new Date(`${to}T00:00:00Z`); x.setUTCDate(x.getUTCDate() - 29); return x.toISOString().slice(0, 10); })();
+  if (from > to) fail(422, 'DATES_INVALID');
+  if ((Date.parse(to) - Date.parse(from)) / 86400000 > 800) fail(422, 'PERIOD_TOO_LONG');
+  return json(await computeMetrics(env.DB, { city: q.city || null, edition: q.edition || null, from, to, group: q.group }));
 }
 
 async function listAudit({ env, url }: Ctx) {

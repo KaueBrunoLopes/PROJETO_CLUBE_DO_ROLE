@@ -4,10 +4,11 @@ import { readSheet } from 'read-excel-file/browser';
 import { del, get, post, put } from '../api';
 import { Badge, brl, date, dateTime, ErrorBox, Field, go, Loading, useAction, useLoad } from '../ui';
 import type { Me } from './Comprar';
+import { Indicadores } from './Indicadores';
 
 type Row = Record<string, unknown>;
 const SECTIONS: Array<[string, string]> = [
-  ['metricas', 'Métricas'], ['edicoes', 'Cidades e edições'], ['catalogo', 'Parceiros e ofertas'], ['importar', 'Importar planilha'],
+  ['metricas', 'Indicadores'], ['edicoes', 'Cidades e edições'], ['catalogo', 'Parceiros e ofertas'], ['importar', 'Importar planilha'],
   ['operadores', 'Atendentes'], ['assinantes', 'Assinantes'], ['compras', 'Compras'], ['cupons', 'Cupons de desconto'],
   ['resgates', 'Resgates'], ['auditoria', 'Auditoria'], ['config', 'Configurações'],
 ];
@@ -24,7 +25,7 @@ export function Admin({ me, section, reloadMe }: { me: Me; section?: string; rel
     <div className="admin">
       <nav className="side" aria-label="Seções do painel">{SECTIONS.map(([k, l]) => <a key={k} href={`#/admin/${k}`} className={s === k ? 'on' : ''}>{l}</a>)}</nav>
       <div className="content">
-        {s === 'metricas' && <Metricas />}
+        {s === 'metricas' && <Indicadores />}
         {s === 'edicoes' && <Edicoes />}
         {s === 'catalogo' && <Catalogo />}
         {s === 'importar' && <Importar />}
@@ -59,35 +60,6 @@ function Mfa({ enabled, onDone }: { enabled: boolean; onDone: () => void }) {
       <button className="btn primary block" disabled={code.length !== 6 || a.busy}>Confirmar</button>
       <ErrorBox error={a.error} />
     </form>
-  );
-}
-
-function Metricas() {
-  const eds = useLoad(() => get<{ editions: Array<{ id: string; name: string; city: string }> }>('/api/admin/editions'));
-  const [ed, setEd] = useState('');
-  const m = useLoad(() => get<Record<string, Row & Array<Row>>>(`/api/admin/metrics${ed ? `?edition=${ed}` : ''}`), [ed]);
-  const d = m.data as Record<string, Row> | undefined;
-  return (
-    <section className="stack">
-      <div className="row wrap"><h1 className="h2">Métricas</h1>
-        <select value={ed} onChange={e => setEd(e.target.value)} aria-label="Edição"><option value="">Todas as edições</option>{eds.data?.editions.map(e => <option key={e.id} value={e.id}>{e.city} · {e.name}</option>)}</select></div>
-      {m.loading ? <Loading /> : <ErrorBox error={m.error} />}
-      {d && <>
-        <div className="kpis">
-          <div className="kpi"><span>Vendas confirmadas</span><b>{String(d.sales!.n)}</b><small>{brl(Number(d.sales!.total))} · {String(d.sales!.gifts ?? 0)} presentes</small></div>
-          <div className="kpi"><span>Assinantes ativos</span><b>{String(d.activeSubscribers!.n)}</b></div>
-          <div className="kpi"><span>Cupons usados</span><b>{String(d.uses!.n)}</b><small>{String(d.uses!.users)} assinantes diferentes</small></div>
-          <div className="kpi"><span>Parceiros com uso</span><b>{String(d.partnersUsing!.n)} / {String(d.partnersTotal!.n)}</b></div>
-          <div className="kpi"><span>Reembolsos</span><b>{String(d.refunds!.n)}</b></div>
-        </div>
-        <h2 className="h3">Uso por parceiro</h2>
-        <table><thead><tr><th>Parceiro</th><th className="num">Usos</th></tr></thead>
-          <tbody>{(m.data!.byPartner as unknown as Row[]).map((r, i) => <tr key={i}><td>{String(r.partner)}</td><td className="num">{String(r.uses)}</td></tr>)}</tbody></table>
-        <h2 className="h3">Usos por dia</h2>
-        <table><thead><tr><th>Dia</th><th className="num">Usos</th></tr></thead>
-          <tbody>{(m.data!.byDay as unknown as Row[]).map((r, i) => <tr key={i}><td>{String(r.day).split('-').reverse().join('/')}</td><td className="num">{String(r.uses)}</td></tr>)}</tbody></table>
-      </>}
-    </section>
   );
 }
 
