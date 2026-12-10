@@ -8,6 +8,8 @@ export type Env = {
   ASAAS_WEBHOOK_TOKEN?: string;
   ASAAS_BASE_URL?: string;
   GOOGLE_CLIENT_ID?: string;
+  /** Estilo do mapa (MapLibre). Padrão: OpenFreeMap; em produção, PMTiles no R2 do clube (docs/07, 2.5). */
+  MAP_STYLE_URL?: string;
   GOOGLE_CLIENT_SECRET?: string;
   TURNSTILE_SECRET?: string;
   TURNSTILE_SITE_KEY?: string;
