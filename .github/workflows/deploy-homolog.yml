@@ -53,15 +53,14 @@ jobs:
             require("fs").writeFileSync(process.env.RUNNER_TEMP + "/secrets.json", JSON.stringify(out));
             console.log("Segredos enviados:", Object.keys(out).join(", ") || "nenhum");
           '
-          # Chave de criptografia: gerada uma única vez dentro da automação se o Worker ainda não tiver (ninguém a vê).
-          # Consulta direta na API: se a consulta falhar, para tudo em vez de trocar a chave (trocar torna ilegíveis os dados já cifrados).
+          # Consulta direta na API. A chave DATA_ENC_KEY já existe no Worker desde 10/12/2026 e NUNCA é gerada nem trocada aqui:
+          # trocar tornaria ilegíveis os dados já cifrados. Se ela sumir, a publicação para.
           code=$(curl -sS -o "$RUNNER_TEMP/existing.json" -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
             "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/clube-role-homolog/secrets")
           [ "$code" = "200" ] || { echo "Não consegui listar os segredos do Worker (HTTP $code); nada foi alterado."; rm -f "$RUNNER_TEMP/secrets.json"; exit 1; }
-          jq -c "{success, errors, tipo: (.result|type), n: (.result|length?), chaves: ((.result[0]? // {})|keys?)}" "$RUNNER_TEMP/existing.json" || head -c 300 "$RUNNER_TEMP/existing.json"
           echo "Segredos já existentes: $(jq -r '[.result[]?.name] | join(", ")' "$RUNNER_TEMP/existing.json")"
           if ! jq -e '[.result[]?.name] | index("DATA_ENC_KEY")' "$RUNNER_TEMP/existing.json" >/dev/null && [ -z "$DATA_ENC_KEY" ]; then
-            node -e 'const f=process.env.RUNNER_TEMP+"/secrets.json";const o=JSON.parse(require("fs").readFileSync(f));o.DATA_ENC_KEY=require("crypto").randomBytes(32).toString("base64");require("fs").writeFileSync(f,JSON.stringify(o));console.log("DATA_ENC_KEY gerada")'
+            echo "DATA_ENC_KEY não encontrada no Worker; publicação interrompida para não criar outra chave."; rm -f "$RUNNER_TEMP/secrets.json"; exit 1
           fi
           npx wrangler secret bulk "$RUNNER_TEMP/secrets.json" --env homolog
           rm -f "$RUNNER_TEMP/secrets.json" "$RUNNER_TEMP/existing.json"
