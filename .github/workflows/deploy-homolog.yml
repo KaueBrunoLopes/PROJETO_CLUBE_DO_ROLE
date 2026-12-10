@@ -77,6 +77,19 @@ jobs:
           echo "Chave Resend: HTTP $code"
           jq -c '[.data[]? | {name, status}]' /tmp/dom.json 2>/dev/null || true
           jq -r '.message? // empty' /tmp/dom.json 2>/dev/null || true
+      - name: Conferir o Asaas sandbox (só leitura)
+        env:
+          ASAAS_API_KEY: ${{ secrets.HOMOLOG_ASAAS_API_KEY }}
+          ASAAS_WEBHOOK_TOKEN: ${{ secrets.HOMOLOG_ASAAS_WEBHOOK_TOKEN }}
+        run: |
+          [ -n "$ASAAS_API_KEY" ] || { echo "Sem HOMOLOG_ASAAS_API_KEY"; exit 0; }
+          echo "Tamanho do token do webhook: ${#ASAAS_WEBHOOK_TOKEN} (mínimo 32)"
+          A=https://api-sandbox.asaas.com/v3
+          code=$(curl -sS -o /tmp/acc.json -w '%{http_code}' -H "access_token: $ASAAS_API_KEY" -H 'User-Agent: clube-homolog-ci' "$A/customers?limit=1")
+          echo "Chave Asaas sandbox: HTTP $code"; [ "$code" = 200 ] || jq -c '.errors? // .' /tmp/acc.json || true
+          code=$(curl -sS -o /tmp/wh.json -w '%{http_code}' -H "access_token: $ASAAS_API_KEY" -H 'User-Agent: clube-homolog-ci' "$A/webhooks")
+          echo "Webhooks: HTTP $code"
+          jq -c '[.data[]? | {url, enabled, interrupted, apiVersion, sendType, hasAuthToken, eventos: (.events|length), cobranca: ([.events[]?|select(startswith("PAYMENT_"))]|length), checkout: ([.events[]?|select(startswith("CHECKOUT_"))]|length)}]' /tmp/wh.json 2>/dev/null || head -c 300 /tmp/wh.json
       - name: Conferir se o site respondeu
         run: |
           for i in 1 2 3 4 5 6; do
