@@ -14,18 +14,23 @@ type Receipt = { receiptCode: string; at: number; offerTitle: string; partner: s
 export function Conta({ me, tab, reloadMe }: { me: Me; tab?: string; reloadMe: () => void }) {
   if (!me.termsAccepted) return <TermsGate me={me} onDone={reloadMe} />;
   const active = me.entitlements.find(e => e.status === 'ACTIVE' && e.valid_from <= me.now && me.now < e.valid_until);
-  const t = (tab ?? (active ? 'cupons' : 'compras')) as 'cupons' | 'uso' | 'compras' | 'presente';
+  // Comprou uma edição que ainda não começou: o acesso já é dele, só passa a valer na data da edição (definida no painel).
+  const upcoming = active ? undefined : me.entitlements.filter(e => e.status === 'ACTIVE' && e.valid_from > me.now).sort((a, b) => a.valid_from - b.valid_from)[0];
+  const t = (tab ?? (active || upcoming ? 'cupons' : 'compras')) as 'cupons' | 'uso' | 'compras' | 'presente';
   return (
     <>
       <div className="row wrap">
         <div><p className="muted">Olá{me.user.name ? `, ${me.user.name.split(' ')[0]}` : ''}!</p>
           {active ? <p><Badge tone="ok">Acesso ativo</Badge> {active.edition} · {active.city} · até {date(active.valid_until - 1)}</p>
+            : upcoming ? <p><Badge tone="ok">Acesso garantido</Badge> {upcoming.edition} · {upcoming.city} · começa em {date(upcoming.valid_from)}</p>
             : me.entitlements.some(e => e.status === 'SUSPENDED') ? <p><Badge tone="bad">Acesso suspenso</Badge> Fale com o suporte do clube.</p>
               : <p><Badge>Sem acesso ativo</Badge> <a href="#/">Assinar</a> ou ative um presente.</p>}
         </div>
       </div>
       <Tabs value={t} onChange={v => go(`/conta/${v}`)} items={[['cupons', 'Cupons'], ['uso', 'Meu uso'], ['compras', 'Compras'], ['presente', 'Ativar presente']]} />
-      {t === 'cupons' && (active ? <Cupons citySlug={active.city_slug} /> : <p className="alert">Assine para ver e usar os cupons. <a href="#/">Ver planos</a></p>)}
+      {t === 'cupons' && (active ? <Cupons citySlug={active.city_slug} />
+        : upcoming ? <p className="alert">Sua assinatura está confirmada. Os cupons ficam disponíveis a partir de {date(upcoming.valid_from)}. <a href="#/">Ver parceiros</a></p>
+        : <p className="alert">Assine para ver e usar os cupons. <a href="#/">Ver planos</a></p>)}
       {t === 'uso' && <Uso />}
       {t === 'compras' && <Compras />}
       {t === 'presente' && <Presente onDone={() => { reloadMe(); go('/conta/cupons'); }} />}

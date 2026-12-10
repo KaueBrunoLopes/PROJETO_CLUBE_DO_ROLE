@@ -32,3 +32,5 @@ jobs:
           echo "--- só cartão:"
           ONLY_CARD=1 MAX_INSTALLMENTS=10 node /tmp/smoke.mjs || true
           ONLY_CARD=1 MAX_INSTALLMENTS=1 node /tmp/smoke.mjs || true
+      - name: Direitos de acesso (resumo)
+        run: npx wrangler d1 execute clube-role-homolog --remote --env homolog --command "SELECT source,status,datetime(valid_from/1000,'unixepoch') AS de,datetime(valid_until/1000,'unixepoch') AS ate,COUNT(*) AS n FROM entitlements GROUP BY 1,2,3,4"
