@@ -8,8 +8,8 @@ Data: 09/12/2026 · Estado: **referência visual em revisão**. Não é identida
 |---|---|
 | Área do cliente (PWA do assinante) | **Clube do Rolê** (este documento) |
 | Página de venda | **Clube do Rolê** (este documento) |
-| Painel do parceiro | Clube do Rolê nos protótipos; **a confirmar** |
-| Painel central de controle e métricas | **Tooru Soluções**, identidade separada, ainda não definida. Nada da marca Clube do Rolê se aplica a ele. |
+| Painel do parceiro | **Clube do Rolê** (definido pelo proprietário em 10/12/2026) |
+| Painel central de controle e métricas | **Tooru Soluções**: padrão provisório em bordô e bege, com o ícone TOORU (seção abaixo). Nada da marca Clube do Rolê se aplica a ele. |
 
 Nome comercial: **Clube do Rolê** (definido pelo proprietário em 09/12/2026).
 
@@ -22,6 +22,8 @@ Nome comercial: **Clube do Rolê** (definido pelo proprietário em 09/12/2026).
 | `design/tokens/componentes.css` | Classes de referência (`cr-*`) usadas nos protótipos: botão, busca, campo, selo, card de oferta, lista, navegação, QR |
 | `design/prototipos/jornada.html` | Fluxo visual completo da jornada, com telas em escala (abrir no navegador) |
 | `design/marca/` | Logo: `clube-do-role.svg` (vetor), PNG transparente 2048 px e ícones 512 e 192 px |
+| `design/marca/tooru/` | Ícone TOORU em bordô (SVG) |
+| `design/tokens/tooru.css` | Tokens do painel central Tooru |
 
 Os protótipos são HTML estático de referência, não código de produção. Na implementação, os tokens viram a fonte única de estilo do `src/web`, substituindo os tokens neutros da fundação (`docs/05-DESIGN.md` do kit de fundação, quando aquele PR for consolidado).
 
@@ -86,9 +88,22 @@ O conteúdo das telas (parceiros, nomes, valores, horários, números) é fictí
 
 O logo vem de um bitmap de 150 px enviado pelo proprietário. O fundo cinza quadriculado, que estava embutido na imagem, foi removido. Depois a imagem foi ampliada e vetorizada automaticamente (`design/marca/clube-do-role.svg`). O resultado é fiel em tamanhos de tela; de muito perto as cores aparecem em faixas. Use sobre `palco` ou `surface-page`, com tamanho mínimo de 64 px, sem recolorir nem esticar.
 
+## Painel central Tooru (padrão provisório)
+
+| Token | Valor | Uso |
+|---|---|---|
+| `--tooru-bordo` | #8B0F14 | marca, item ativo, botão principal. Texto sobre ele: `--tooru-bege-50` (9,6:1) |
+| `--tooru-bordo-100` | #F2DCD6 | destaque suave. Texto: `--tooru-bordo` |
+| `--tooru-bege-100` | #F5EFE4 | fundo da página |
+| `--tooru-bege-50` | #FFFAF2 | cards |
+| `--tooru-bege-200` | #EBE0CF | barra lateral, bordas |
+| `--tooru-ink` | #2B1A17 | texto principal (14,5:1) |
+| `--tooru-muted` | #6E5A52 | texto secundário (5,6:1) |
+
+Tipografia: Manrope (OFL), pesos 500, 700 e 800. O ícone fica ao lado do nome "TOORU" em Manrope 800.
+
 ## Pendências de design
 
 1. Redesenho vetorial manual do logo, se for preciso imprimir em formato grande. A arte diz "De Rolê TL" e o nome comercial é Clube do Rolê.
-2. Marca do painel do parceiro: Clube do Rolê ou Tooru.
-3. Identidade visual da Tooru Soluções para o painel central.
-4. Estados de carregamento, vazio e erro de cada tela; splash da PWA.
+2. Identidade definitiva da Tooru Soluções (vale o padrão provisório até lá).
+3. Estados de carregamento, vazio e erro de cada tela; splash da PWA.
