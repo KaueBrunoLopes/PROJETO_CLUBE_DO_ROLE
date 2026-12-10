@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clube do Rolê — protótipo V2 Pôr do Sol</title>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Outfit:wght@400;500;600;700;800&family=Permanent+Marker&family=Sedgwick+Ave+Display&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#2A2733;font-family:'Outfit',sans-serif;color:#FFF8EC}
+header.doc{padding:32px 40px 8px}
+header.doc h1{margin:0;font-family:'Permanent Marker',cursive;font-weight:400;font-size:32px}
+header.doc p{margin:6px 0 0;color:#CFC8BC;max-width:760px;line-height:1.5}
+main{display:flex;flex-wrap:wrap;gap:40px;padding:24px 40px 60px}
+figure{margin:0;display:flex;flex-direction:column;gap:10px}
+figcaption{font-weight:700;font-size:14px;color:#FFC21A}
+.tela{border-radius:28px;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.45);width:390px;height:844px}
+.tela a{color:inherit}
+.tela input::placeholder{color:#6B6475}
+</style>
+</head>
+<body>
+<header class="doc"><h1>Clube do Rolê — V2 Pôr do Sol</h1>
+<p>Protótipo de referência (HTML estático, 390×844). Regras em <code>docs/09-DESIGN-E-PROTOTIPOS.md</code>; tokens em <code>design/v2-por-do-sol/</code>. Parceiros, valores, código e QR são fictícios. Os links levam de uma tela à outra.</p></header>
+<main>
+<figure id="inicio"><figcaption>Início</figcaption>
+<div class="tela">
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #FFF8EC; color: #0D0C12; font-family: 'Outfit', sans-serif">
+
+  <header style="position: relative; height: 296px; background: #0D0C12; border-radius: 0 0 32px 32px; overflow: hidden; color: #FFF8EC">
+    <div aria-hidden="true" style="position: absolute; right: -40px; top: 58px; width: 220px; height: 220px; border-radius: 50%; background: repeating-linear-gradient(180deg, #FFC21A 0 22px, #FF7A1A 22px 30px, #FFC21A 30px 44px, #F0412A 44px 50px)"></div>
+    <svg aria-hidden="true" width="390" height="120" viewBox="0 0 390 120" style="position: absolute; left: 0; bottom: 0">
+      <g fill="#0D0C12">
+        <rect x="0" y="70" width="24" height="50"/><rect x="24" y="48" width="18" height="72"/><rect x="42" y="64" width="16" height="56"/><rect x="58" y="26" width="28" height="94"/><rect x="86" y="56" width="12" height="64"/><rect x="98" y="14" width="32" height="106"/><rect x="130" y="50" width="14" height="70"/><rect x="144" y="38" width="24" height="82"/><rect x="168" y="66" width="16" height="54"/><rect x="184" y="30" width="30" height="90"/><rect x="214" y="58" width="14" height="62"/><rect x="228" y="44" width="22" height="76"/><rect x="250" y="70" width="18" height="50"/><rect x="268" y="24" width="26" height="96"/><rect x="294" y="52" width="16" height="68"/><rect x="310" y="62" width="22" height="58"/><rect x="332" y="40" width="26" height="80"/><rect x="358" y="66" width="32" height="54"/>
+      </g>
+      <g fill="#FFC21A">
+        <rect x="104" y="24" width="6" height="8"/><rect x="117" y="24" width="6" height="8"/><rect x="104" y="42" width="6" height="8"/><rect x="117" y="60" width="6" height="8"/><rect x="64" y="36" width="5" height="7"/><rect x="76" y="50" width="5" height="7"/><rect x="192" y="40" width="6" height="8"/><rect x="203" y="58" width="6" height="8"/><rect x="274" y="34" width="6" height="8"/><rect x="284" y="52" width="6" height="8"/><rect x="338" y="52" width="5" height="7"/><rect x="348" y="70" width="5" height="7"/>
+      </g>
+    </svg>
+    <svg aria-hidden="true" width="130" height="180" viewBox="0 0 130 180" style="position: absolute; left: -14px; bottom: -4px">
+      <g fill="none" stroke="#FF7A1A" stroke-width="9" stroke-linecap="round">
+        <path d="M62 184C60 140 58 104 68 62"/>
+        <path d="M68 62Q40 40 10 54"/><path d="M68 62Q50 28 24 22"/><path d="M68 62Q78 26 104 24"/><path d="M68 62Q96 44 122 60"/><path d="M68 62Q72 40 64 14"/>
+      </g>
+    </svg>
+
+    <div style="position: relative; padding: 20px 20px 0; display: flex; flex-direction: column; gap: 18px">
+      <div style="display: flex; align-items: center; gap: 10px">
+        <img src="../marca/clube-do-role-adesivo.png" alt="Clube do Rolê" style="width: 54px; height: 52px; object-fit: contain; transform: rotate(-6deg)">
+        <span style="flex-grow: 1; font-family: 'Permanent Marker', cursive; font-size: 18px; color: #FFF8EC">Clube do Rolê</span>
+        <button aria-label="Notificações" style="width: 44px; height: 44px; border-radius: 50%; background: #FFF8EC; border: 3px solid #0D0C12; color: #0D0C12; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></svg></button>
+      </div>
+      <h1 style="margin: 0; max-width: 230px; font-family: 'Permanent Marker', cursive; font-weight: 400; font-size: 32px; line-height: 1.05; color: #FFF8EC; text-shadow: 3px 3px 0 #0D0C12">Bora pro rolê, Ana?</h1>
+    </div>
+  </header>
+
+  <div style="position: relative; margin-top: -28px; padding: 0 20px; display: flex; flex-direction: column; gap: 20px">
+    <label style="height: 56px; border-radius: 999px; background: #FFFFFF; border: 3px solid #0D0C12; box-shadow: 4px 4px 0 #0D0C12; display: flex; align-items: center; gap: 10px; padding: 0 8px 0 18px; box-sizing: border-box">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0D0C12" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input aria-label="Buscar" placeholder="Onde vai ser o rolê?" style="flex-grow: 1; min-width: 0; background: transparent; border: 0; outline: none; color: #0D0C12; font-family: 'Outfit', sans-serif; font-size: 15px">
+      <span style="height: 40px; padding: 0 14px; border-radius: 999px; background: #0D0C12; color: #FFC21A; font-weight: 700; font-size: 13px; display: flex; align-items: center; gap: 4px"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>Centro</span>
+    </label>
+
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+      <a href="#" style="text-decoration: none; display: flex; flex-direction: column; align-items: center; gap: 6px">
+        <span style="width: 62px; height: 62px; border-radius: 50%; background: #FFC21A; border: 3px solid #0D0C12; display: flex; align-items: center; justify-content: center; transform: rotate(-6deg)"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0D0C12" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 3c-2 1-3 3.5-3 7h3v11"/></svg></span>
+        <span style="font-size: 13px; font-weight: 700">Comer</span>
+      </a>
+      <a href="#" style="text-decoration: none; display: flex; flex-direction: column; align-items: center; gap: 6px">
+        <span style="width: 62px; height: 62px; border-radius: 50%; background: #2E8BFF; border: 3px solid #0D0C12; display: flex; align-items: center; justify-content: center; transform: rotate(5deg)"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0D0C12" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h10v16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1z"/><path d="M16 8h2a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/></svg></span>
+        <span style="font-size: 13px; font-weight: 700">Beber</span>
+      </a>
+      <a href="#" style="text-decoration: none; display: flex; flex-direction: column; align-items: center; gap: 6px">
+        <span style="width: 62px; height: 62px; border-radius: 50%; background: #F0412A; border: 3px solid #0D0C12; display: flex; align-items: center; justify-content: center; transform: rotate(-4deg)"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0D0C12" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></span>
+        <span style="font-size: 13px; font-weight: 700">Festa</span>
+      </a>
+      <a href="#" style="text-decoration: none; display: flex; flex-direction: column; align-items: center; gap: 6px">
+        <span style="width: 62px; height: 62px; border-radius: 50%; background: #FF7A1A; border: 3px solid #0D0C12; display: flex; align-items: center; justify-content: center; transform: rotate(7deg)"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0D0C12" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1 20 20M8.1 15.9 20 4"/></svg></span>
+        <span style="font-size: 13px; font-weight: 700">Beleza</span>
+      </a>
+    </div>
+
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <h2 style="margin: 0; font-family: 'Permanent Marker', cursive; font-weight: 400; font-size: 22px">Pertinho de você</h2>
+      <a href="#explorar" style="font-size: 14px; font-weight: 700; padding: 12px 0">ver no mapa</a>
+    </div>
+
+    <div style="display: flex; gap: 16px; margin-right: -20px; margin-top: -8px; padding-bottom: 6px; overflow: hidden">
+      <a href="#oferta" style="flex-shrink: 0; width: 232px; text-decoration: none; color: #0D0C12; background: #FFFFFF; border: 3px solid #0D0C12; border-radius: 20px; box-shadow: 5px 5px 0 #0D0C12; overflow: hidden">
+        <div style="height: 104px; background: #FFC21A; position: relative; display: flex; align-items: flex-end; padding: 0 0 10px 14px; box-sizing: border-box; border-bottom: 3px solid #0D0C12">
+          <span style="font-family: 'Sedgwick Ave Display', cursive; font-size: 40px; line-height: 1">Burger</span>
+          <span style="position: absolute; top: 10px; right: 10px; background: #F0412A; color: #0D0C12; border: 3px solid #0D0C12; border-radius: 50%; width: 58px; height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 0.9; transform: rotate(-10deg)"><span style="font-family: 'Anton', sans-serif; font-size: 20px">-40%</span><span style="font-size: 9px; font-weight: 800">OFF</span></span>
+        </div>
+        <div style="padding: 10px 14px 14px; display: flex; flex-direction: column; gap: 2px">
+          <b style="font-size: 16px">Burger da Esquina</b>
+          <span style="font-size: 13px; color: #4A4453">Combo duplo · 1,2 km</span>
+        </div>
+      </a>
+      <a href="#" style="flex-shrink: 0; width: 232px; text-decoration: none; color: #0D0C12; background: #FFFFFF; border: 3px solid #0D0C12; border-radius: 20px; box-shadow: 5px 5px 0 #0D0C12; overflow: hidden">
+        <div style="height: 104px; background: #7A3CF0; position: relative; display: flex; align-items: flex-end; padding: 0 0 10px 14px; box-sizing: border-box; border-bottom: 3px solid #0D0C12">
+          <span style="font-family: 'Sedgwick Ave Display', cursive; font-size: 40px; line-height: 1; color: #FFF8EC">Chopp</span>
+          <span style="position: absolute; top: 10px; right: 10px; background: #FFC21A; color: #0D0C12; border: 3px solid #0D0C12; border-radius: 50%; width: 58px; height: 58px; display: flex; align-items: center; justify-content: center; transform: rotate(8deg)"><span style="font-family: 'Anton', sans-serif; font-size: 22px">2x1</span></span>
+        </div>
+        <div style="padding: 10px 14px 14px; display: flex; flex-direction: column; gap: 2px">
+          <b style="font-size: 16px">Bar do Muro</b>
+          <span style="font-size: 13px; color: #4A4453">Qui a sáb · 800 m</span>
+        </div>
+      </a>
+    </div>
+  </div>
+
+  <nav aria-label="Navegação principal" style="position: absolute; left: 16px; right: 16px; bottom: 16px; height: 70px; border-radius: 24px; background: #0D0C12; display: flex; align-items: center; justify-content: space-around; box-sizing: border-box">
+    <a href="#inicio" aria-label="Início" aria-current="page" style="width: 48px; height: 48px; color: #FFC21A; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg></a>
+    <a href="#explorar" aria-label="Explorar" style="width: 48px; height: 48px; color: #CFC8BC; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg></a>
+    <a href="#cupom" aria-label="Meu cupom" style="width: 62px; height: 62px; margin-top: -30px; border-radius: 50%; border: 3px solid #0D0C12; background: #FFC21A; color: #0D0C12; box-shadow: 3px 3px 0 #F0412A; display: flex; align-items: center; justify-content: center; box-sizing: border-box"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM17 20h4v-3"/></svg></a>
+    <a href="#" aria-label="Favoritos" style="width: 48px; height: 48px; color: #CFC8BC; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></a>
+    <a href="#perfil" aria-label="Perfil" style="width: 48px; height: 48px; color: #CFC8BC; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></a>
+  </nav>
+</div>
+</div></figure>
+<figure id="oferta"><figcaption>Oferta</figcaption>
+<div class="tela">
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #FFF8EC; color: #0D0C12; font-family: 'Outfit', sans-serif">
+
+  <header style="position: relative; height: 270px; background: #FFC21A; border-bottom: 3px solid #0D0C12; border-radius: 0 0 32px 32px">
+    <div aria-hidden="true" style="position: absolute; right: -50px; top: -40px; width: 230px; height: 230px; border-radius: 50%; background: repeating-linear-gradient(180deg, #FF7A1A 0 18px, transparent 18px 28px); opacity: 0.85"></div>
+    <div style="position: relative; padding: 20px 20px 0; display: flex; justify-content: space-between">
+      <a href="#inicio" aria-label="Voltar" style="width: 44px; height: 44px; border-radius: 50%; background: #FFF8EC; border: 3px solid #0D0C12; display: flex; align-items: center; justify-content: center; box-sizing: border-box"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0D0C12" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
+      <button aria-label="Favoritar" style="width: 44px; height: 44px; border-radius: 50%; background: #FFF8EC; border: 3px solid #0D0C12; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="#F0412A" stroke="#0D0C12" stroke-width="2.2" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
+    </div>
+    <div style="position: relative; padding: 18px 20px 0">
+      <span style="display: block; font-family: 'Sedgwick Ave Display', cursive; font-size: 92px; line-height: 0.9; color: #0D0C12; text-shadow: 4px 4px 0 #FFF8EC; transform: rotate(-4deg); transform-origin: left">Burger</span>
+      <span style="display: inline-block; margin-top: 8px; font-family: 'Permanent Marker', cursive; font-size: 18px; background: #0D0C12; color: #FFC21A; padding: 2px 12px; border-radius: 8px; transform: rotate(-2deg)">combo duplo</span>
+    </div>
+    <div style="position: absolute; right: 22px; bottom: -40px; width: 100px; height: 100px; border-radius: 50%; background: #F0412A; border: 3px solid #0D0C12; box-shadow: 4px 4px 0 #0D0C12; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 0.9; transform: rotate(-10deg)">
+      <span style="font-family: 'Anton', sans-serif; font-size: 34px">-40%</span>
+      <span style="font-size: 11px; font-weight: 800">NO COMBO</span>
+    </div>
+  </header>
+
+  <div style="padding: 20px 20px 0; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; flex-direction: column; gap: 4px; padding-right: 110px">
+      <h1 style="margin: 0; font-size: 24px; font-weight: 800; line-height: 1.15">Burger da Esquina</h1>
+      <span style="font-size: 15px; color: #4A4453">Burger duplo, fritas e refri</span>
+    </div>
+    <span style="display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; margin-top: -6px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0D0C12" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>[ENDEREÇO], Centro · 1,2 km</span>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 8px">
+      <span style="height: 36px; padding: 0 12px; border-radius: 999px; background: #FFFFFF; border: 2px solid #0D0C12; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 6px"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#0D0C12" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Até domingo</span>
+      <span style="height: 36px; padding: 0 12px; border-radius: 999px; background: #FFFFFF; border: 2px solid #0D0C12; font-size: 13px; font-weight: 700; display: flex; align-items: center">11h às 23h</span>
+      <span style="height: 36px; padding: 0 12px; border-radius: 999px; background: #FFFFFF; border: 2px solid #0D0C12; font-size: 13px; font-weight: 700; display: flex; align-items: center">1 uso por dia</span>
+    </div>
+
+    <h2 style="margin: 4px 0 0; font-family: 'Permanent Marker', cursive; font-weight: 400; font-size: 20px">Como funciona</h2>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: -4px">
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center"><span style="width: 40px; height: 40px; border-radius: 50%; background: #FFC21A; border: 3px solid #0D0C12; font-family: 'Anton', sans-serif; font-size: 18px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; transform: rotate(-6deg)">1</span><span style="font-size: 13px; font-weight: 600; line-height: 1.25">Pegue o cupom aqui</span></div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center"><span style="width: 40px; height: 40px; border-radius: 50%; background: #2E8BFF; border: 3px solid #0D0C12; font-family: 'Anton', sans-serif; font-size: 18px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; transform: rotate(5deg)">2</span><span style="font-size: 13px; font-weight: 600; line-height: 1.25">Mostre o QR no caixa</span></div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center"><span style="width: 40px; height: 40px; border-radius: 50%; background: #F0412A; border: 3px solid #0D0C12; font-family: 'Anton', sans-serif; font-size: 18px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; transform: rotate(-4deg)">3</span><span style="font-size: 13px; font-weight: 600; line-height: 1.25">Desconto na hora</span></div>
+    </div>
+
+    <div style="background: #FFFFFF; border: 3px solid #0D0C12; border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px">
+      <b style="font-size: 14px">Regras da oferta</b>
+      <span style="font-size: 13px; line-height: 1.45; color: #4A4453">Vale para consumo no local, com a carteirinha do clube ativa. Não soma com outras promoções da casa.</span>
+    </div>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 20px 22px; background: #FFF8EC; border-top: 2px solid #E6DCC8">
+    <a href="#cupom" style="height: 56px; border-radius: 999px; background: #FFC21A; border: 3px solid #0D0C12; box-shadow: 4px 4px 0 #0D0C12; color: #0D0C12; text-decoration: none; font-weight: 800; font-size: 17px; display: flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM17 20h4v-3"/></svg>Pegar cupom</a>
+  </div>
+</div>
+</div></figure>
+<figure id="cupom"><figcaption>Cupom (QR)</figcaption>
+<div class="tela">
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #0D0C12; color: #FFF8EC; font-family: 'Outfit', sans-serif">
+
+  <div aria-hidden="true" style="position: absolute; left: -90px; bottom: -90px; width: 280px; height: 280px; border-radius: 50%; background: repeating-linear-gradient(180deg, #FF7A1A 0 18px, transparent 18px 28px); opacity: 0.35"></div>
+
+  <div style="position: relative; padding: 20px; display: flex; flex-direction: column; gap: 18px">
+    <div style="display: flex; align-items: center; gap: 12px">
+      <a href="#oferta" aria-label="Voltar" style="width: 44px; height: 44px; border-radius: 50%; background: #FFF8EC; border: 3px solid #0D0C12; display: flex; align-items: center; justify-content: center; box-sizing: border-box; flex-shrink: 0"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0D0C12" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
+      <h1 style="margin: 0; font-family: 'Permanent Marker', cursive; font-weight: 400; font-size: 26px">Seu cupom</h1>
+    </div>
+
+    <div style="position: relative; background: #FFF8EC; color: #0D0C12; border-radius: 24px; box-shadow: 6px 6px 0 #FF7A1A; transform: rotate(-1deg)">
+      <div style="padding: 18px 20px 14px; display: flex; align-items: center; gap: 12px">
+        <img src="../marca/clube-do-role-adesivo.png" alt="" style="width: 50px; height: 48px; object-fit: contain">
+        <div style="display: flex; flex-direction: column; gap: 0">
+          <b style="font-size: 17px">Burger da Esquina</b>
+          <span style="font-family: 'Anton', sans-serif; font-size: 28px; line-height: 1.05">-40% <span style="font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 14px">no combo duplo</span></span>
+        </div>
+      </div>
+      <div aria-hidden="true" style="position: relative; height: 20px">
+        <span style="position: absolute; left: -12px; top: -2px; width: 24px; height: 24px; border-radius: 50%; background: #0D0C12"></span>
+        <span style="position: absolute; right: -12px; top: -2px; width: 24px; height: 24px; border-radius: 50%; background: #0D0C12"></span>
+        <span style="position: absolute; left: 22px; right: 22px; top: 9px; border-top: 3px dashed #C9BFA9"></span>
+      </div>
+      <div style="padding: 10px 20px 22px; display: flex; flex-direction: column; align-items: center; gap: 12px">
+        <div style="padding: 12px; background: #FFFFFF; border: 3px solid #0D0C12; border-radius: 16px">
+<svg role="img" aria-label="QR code do cupom" width="168" height="168" viewBox="0 0 168 168"><g fill="#0D0C12"><rect x="0" y="0" width="8" height="8"/><rect x="8" y="0" width="8" height="8"/><rect x="16" y="0" width="8" height="8"/><rect x="24" y="0" width="8" height="8"/><rect x="32" y="0" width="8" height="8"/><rect x="40" y="0" width="8" height="8"/><rect x="48" y="0" width="8" height="8"/><rect x="64" y="0" width="8" height="8"/><rect x="72" y="0" width="8" height="8"/><rect x="80" y="0" width="8" height="8"/><rect x="88" y="0" width="8" height="8"/><rect x="96" y="0" width="8" height="8"/><rect x="112" y="0" width="8" height="8"/><rect x="120" y="0" width="8" height="8"/><rect x="128" y="0" width="8" height="8"/><rect x="136" y="0" width="8" height="8"/><rect x="144" y="0" width="8" height="8"/><rect x="152" y="0" width="8" height="8"/><rect x="160" y="0" width="8" height="8"/><rect x="0" y="8" width="8" height="8"/><rect x="48" y="8" width="8" height="8"/><rect x="80" y="8" width="8" height="8"/><rect x="96" y="8" width="8" height="8"/><rect x="112" y="8" width="8" height="8"/><rect x="160" y="8" width="8" height="8"/><rect x="0" y="16" width="8" height="8"/><rect x="16" y="16" width="8" height="8"/><rect x="24" y="16" width="8" height="8"/><rect x="32" y="16" width="8" height="8"/><rect x="48" y="16" width="8" height="8"/><rect x="72" y="16" width="8" height="8"/><rect x="80" y="16" width="8" height="8"/><rect x="96" y="16" width="8" height="8"/><rect x="112" y="16" width="8" height="8"/><rect x="128" y="16" width="8" height="8"/><rect x="136" y="16" width="8" height="8"/><rect x="144" y="16" width="8" height="8"/><rect x="160" y="16" width="8" height="8"/><rect x="0" y="24" width="8" height="8"/><rect x="16" y="24" width="8" height="8"/><rect x="24" y="24" width="8" height="8"/><rect x="32" y="24" width="8" height="8"/><rect x="48" y="24" width="8" height="8"/><rect x="96" y="24" width="8" height="8"/><rect x="112" y="24" width="8" height="8"/><rect x="128" y="24" width="8" height="8"/><rect x="136" y="24" width="8" height="8"/><rect x="144" y="24" width="8" height="8"/><rect x="160" y="24" width="8" height="8"/><rect x="0" y="32" width="8" height="8"/><rect x="16" y="32" width="8" height="8"/><rect x="24" y="32" width="8" height="8"/><rect x="32" y="32" width="8" height="8"/><rect x="48" y="32" width="8" height="8"/><rect x="80" y="32" width="8" height="8"/><rect x="88" y="32" width="8" height="8"/><rect x="96" y="32" width="8" height="8"/><rect x="112" y="32" width="8" height="8"/><rect x="128" y="32" width="8" height="8"/><rect x="136" y="32" width="8" height="8"/><rect x="144" y="32" width="8" height="8"/><rect x="160" y="32" width="8" height="8"/><rect x="0" y="40" width="8" height="8"/><rect x="48" y="40" width="8" height="8"/><rect x="80" y="40" width="8" height="8"/><rect x="112" y="40" width="8" height="8"/><rect x="160" y="40" width="8" height="8"/><rect x="0" y="48" width="8" height="8"/><rect x="8" y="48" width="8" height="8"/><rect x="16" y="48" width="8" height="8"/><rect x="24" y="48" width="8" height="8"/><rect x="32" y="48" width="8" height="8"/><rect x="40" y="48" width="8" height="8"/><rect x="48" y="48" width="8" height="8"/><rect x="64" y="48" width="8" height="8"/><rect x="88" y="48" width="8" height="8"/><rect x="96" y="48" width="8" height="8"/><rect x="112" y="48" width="8" height="8"/><rect x="120" y="48" width="8" height="8"/><rect x="128" y="48" width="8" height="8"/><rect x="136" y="48" width="8" height="8"/><rect x="144" y="48" width="8" height="8"/><rect x="152" y="48" width="8" height="8"/><rect x="160" y="48" width="8" height="8"/><rect x="64" y="56" width="8" height="8"/><rect x="80" y="56" width="8" height="8"/><rect x="0" y="64" width="8" height="8"/><rect x="8" y="64" width="8" height="8"/><rect x="64" y="64" width="8" height="8"/><rect x="80" y="64" width="8" height="8"/><rect x="88" y="64" width="8" height="8"/><rect x="96" y="64" width="8" height="8"/><rect x="104" y="64" width="8" height="8"/><rect x="112" y="64" width="8" height="8"/><rect x="136" y="64" width="8" height="8"/><rect x="0" y="72" width="8" height="8"/><rect x="8" y="72" width="8" height="8"/><rect x="16" y="72" width="8" height="8"/><rect x="24" y="72" width="8" height="8"/><rect x="32" y="72" width="8" height="8"/><rect x="64" y="72" width="8" height="8"/><rect x="88" y="72" width="8" height="8"/><rect x="128" y="72" width="8" height="8"/><rect x="136" y="72" width="8" height="8"/><rect x="152" y="72" width="8" height="8"/><rect x="8" y="80" width="8" height="8"/><rect x="16" y="80" width="8" height="8"/><rect x="40" y="80" width="8" height="8"/><rect x="48" y="80" width="8" height="8"/><rect x="56" y="80" width="8" height="8"/><rect x="80" y="80" width="8" height="8"/><rect x="112" y="80" width="8" height="8"/><rect x="128" y="80" width="8" height="8"/><rect x="136" y="80" width="8" height="8"/><rect x="8" y="88" width="8" height="8"/><rect x="32" y="88" width="8" height="8"/><rect x="40" y="88" width="8" height="8"/><rect x="48" y="88" width="8" height="8"/><rect x="56" y="88" width="8" height="8"/><rect x="72" y="88" width="8" height="8"/><rect x="80" y="88" width="8" height="8"/><rect x="88" y="88" width="8" height="8"/><rect x="104" y="88" width="8" height="8"/><rect x="112" y="88" width="8" height="8"/><rect x="136" y="88" width="8" height="8"/><rect x="8" y="96" width="8" height="8"/><rect x="16" y="96" width="8" height="8"/><rect x="24" y="96" width="8" height="8"/><rect x="32" y="96" width="8" height="8"/><rect x="48" y="96" width="8" height="8"/><rect x="56" y="96" width="8" height="8"/><rect x="80" y="96" width="8" height="8"/><rect x="112" y="96" width="8" height="8"/><rect x="128" y="96" width="8" height="8"/><rect x="136" y="96" width="8" height="8"/><rect x="72" y="104" width="8" height="8"/><rect x="112" y="104" width="8" height="8"/><rect x="144" y="104" width="8" height="8"/><rect x="152" y="104" width="8" height="8"/><rect x="160" y="104" width="8" height="8"/><rect x="0" y="112" width="8" height="8"/><rect x="8" y="112" width="8" height="8"/><rect x="16" y="112" width="8" height="8"/><rect x="24" y="112" width="8" height="8"/><rect x="32" y="112" width="8" height="8"/><rect x="40" y="112" width="8" height="8"/><rect x="48" y="112" width="8" height="8"/><rect x="72" y="112" width="8" height="8"/><rect x="96" y="112" width="8" height="8"/><rect x="112" y="112" width="8" height="8"/><rect x="144" y="112" width="8" height="8"/><rect x="152" y="112" width="8" height="8"/><rect x="0" y="120" width="8" height="8"/><rect x="48" y="120" width="8" height="8"/><rect x="64" y="120" width="8" height="8"/><rect x="88" y="120" width="8" height="8"/><rect x="120" y="120" width="8" height="8"/><rect x="128" y="120" width="8" height="8"/><rect x="136" y="120" width="8" height="8"/><rect x="152" y="120" width="8" height="8"/><rect x="160" y="120" width="8" height="8"/><rect x="0" y="128" width="8" height="8"/><rect x="16" y="128" width="8" height="8"/><rect x="24" y="128" width="8" height="8"/><rect x="32" y="128" width="8" height="8"/><rect x="48" y="128" width="8" height="8"/><rect x="64" y="128" width="8" height="8"/><rect x="72" y="128" width="8" height="8"/><rect x="88" y="128" width="8" height="8"/><rect x="96" y="128" width="8" height="8"/><rect x="128" y="128" width="8" height="8"/><rect x="144" y="128" width="8" height="8"/><rect x="160" y="128" width="8" height="8"/><rect x="0" y="136" width="8" height="8"/><rect x="16" y="136" width="8" height="8"/><rect x="24" y="136" width="8" height="8"/><rect x="32" y="136" width="8" height="8"/><rect x="48" y="136" width="8" height="8"/><rect x="64" y="136" width="8" height="8"/><rect x="72" y="136" width="8" height="8"/><rect x="80" y="136" width="8" height="8"/><rect x="88" y="136" width="8" height="8"/><rect x="96" y="136" width="8" height="8"/><rect x="112" y="136" width="8" height="8"/><rect x="128" y="136" width="8" height="8"/><rect x="136" y="136" width="8" height="8"/><rect x="144" y="136" width="8" height="8"/><rect x="152" y="136" width="8" height="8"/><rect x="160" y="136" width="8" height="8"/><rect x="0" y="144" width="8" height="8"/><rect x="16" y="144" width="8" height="8"/><rect x="24" y="144" width="8" height="8"/><rect x="32" y="144" width="8" height="8"/><rect x="48" y="144" width="8" height="8"/><rect x="80" y="144" width="8" height="8"/><rect x="112" y="144" width="8" height="8"/><rect x="144" y="144" width="8" height="8"/><rect x="152" y="144" width="8" height="8"/><rect x="160" y="144" width="8" height="8"/><rect x="0" y="152" width="8" height="8"/><rect x="48" y="152" width="8" height="8"/><rect x="72" y="152" width="8" height="8"/><rect x="80" y="152" width="8" height="8"/><rect x="88" y="152" width="8" height="8"/><rect x="96" y="152" width="8" height="8"/><rect x="104" y="152" width="8" height="8"/><rect x="112" y="152" width="8" height="8"/><rect x="120" y="152" width="8" height="8"/><rect x="152" y="152" width="8" height="8"/><rect x="0" y="160" width="8" height="8"/><rect x="8" y="160" width="8" height="8"/><rect x="16" y="160" width="8" height="8"/><rect x="24" y="160" width="8" height="8"/><rect x="32" y="160" width="8" height="8"/><rect x="40" y="160" width="8" height="8"/><rect x="48" y="160" width="8" height="8"/><rect x="64" y="160" width="8" height="8"/><rect x="72" y="160" width="8" height="8"/><rect x="80" y="160" width="8" height="8"/><rect x="88" y="160" width="8" height="8"/><rect x="96" y="160" width="8" height="8"/><rect x="104" y="160" width="8" height="8"/><rect x="112" y="160" width="8" height="8"/><rect x="120" y="160" width="8" height="8"/></g></svg>
+        </div>
+        <span style="font-family: 'Anton', sans-serif; font-size: 30px; letter-spacing: 0.12em">ROLE·7K2X</span>
+        <span style="font-size: 14px; color: #4A4453; margin-top: -6px">Mostre esta tela no caixa</span>
+      </div>
+    </div>
+
+    <div style="display: flex; justify-content: center; margin-top: 4px">
+      <span style="height: 44px; padding: 0 18px; border-radius: 999px; background: #FFC21A; color: #0D0C12; font-weight: 800; font-size: 15px; display: flex; align-items: center; gap: 8px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Vale por 09:42</span>
+    </div>
+
+    <a href="#inicio" style="height: 52px; border-radius: 999px; border: 2px solid #FFF8EC; color: #FFF8EC; text-decoration: none; font-weight: 700; font-size: 16px; display: flex; align-items: center; justify-content: center; box-sizing: border-box">Já usei, voltar ao início</a>
+    <a href="#oferta" style="align-self: center; font-size: 14px; font-weight: 700; padding: 12px">Ver regras da oferta</a>
+  </div>
+</div>
+</div></figure>
+<figure id="explorar"><figcaption>Explorar</figcaption>
+<div class="tela">
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #F3E3C3; color: #0D0C12; font-family: 'Outfit', sans-serif">
+
+  <svg aria-hidden="true" width="390" height="520" viewBox="0 0 390 520" style="position: absolute; left: 0; top: 0">
+    <rect width="390" height="520" fill="#F3E3C3"/>
+    <g fill="#EAD5AE"><rect x="20" y="150" width="120" height="90" rx="10"/><rect x="180" y="140" width="90" height="110" rx="10"/><rect x="300" y="150" width="110" height="80" rx="10"/><rect x="-10" y="290" width="150" height="100" rx="10"/><rect x="190" y="300" width="130" height="90" rx="10"/></g>
+    <path d="M-20 420C80 380 160 440 250 410S380 360 420 380" fill="none" stroke="#2E8BFF" stroke-width="22" opacity="0.5"/>
+    <g fill="none" stroke="#FFFFFF" stroke-width="14" stroke-linecap="round"><path d="M-10 270H400"/><path d="M160 120V520"/><path d="M290 120 250 520"/><path d="M-10 130 400 125"/><path d="M60 270 20 520"/></g>
+    <g fill="none" stroke="#D9C49C" stroke-width="2"><path d="M-10 263H400M-10 277H400"/></g>
+  </svg>
+
+  <a href="#oferta" aria-label="Burger da Esquina, 40% de desconto" style="position: absolute; left: 186px; top: 190px; text-decoration: none; display: flex; flex-direction: column; align-items: center">
+    <span style="height: 40px; padding: 0 12px; border-radius: 999px; background: #F0412A; border: 3px solid #0D0C12; box-shadow: 3px 3px 0 #0D0C12; font-family: 'Anton', sans-serif; font-size: 18px; color: #0D0C12; display: flex; align-items: center; box-sizing: border-box; transform: rotate(-4deg)">-40%</span>
+    <span style="width: 3px; height: 12px; background: #0D0C12"></span>
+  </a>
+  <a href="#" aria-label="Bar do Muro, chopp 2 por 1" style="position: absolute; left: 56px; top: 300px; text-decoration: none; display: flex; flex-direction: column; align-items: center">
+    <span style="height: 40px; padding: 0 12px; border-radius: 999px; background: #7A3CF0; border: 3px solid #0D0C12; box-shadow: 3px 3px 0 #0D0C12; font-family: 'Anton', sans-serif; font-size: 18px; color: #FFF8EC; display: flex; align-items: center; box-sizing: border-box; transform: rotate(3deg)">2x1</span>
+    <span style="width: 3px; height: 12px; background: #0D0C12"></span>
+  </a>
+  <a href="#" aria-label="Barbearia Navalha, 25% de desconto" style="position: absolute; left: 300px; top: 300px; text-decoration: none; display: flex; flex-direction: column; align-items: center">
+    <span style="height: 40px; padding: 0 12px; border-radius: 999px; background: #FF7A1A; border: 3px solid #0D0C12; box-shadow: 3px 3px 0 #0D0C12; font-family: 'Anton', sans-serif; font-size: 18px; color: #0D0C12; display: flex; align-items: center; box-sizing: border-box; transform: rotate(-3deg)">-25%</span>
+    <span style="width: 3px; height: 12px; background: #0D0C12"></span>
+  </a>
+  <span aria-label="Você está aqui" role="img" style="position: absolute; left: 228px; top: 352px; width: 22px; height: 22px; border-radius: 50%; background: #2E8BFF; border: 4px solid #FFFFFF; box-shadow: 0 0 0 3px #0D0C12"></span>
+
+  <div style="position: relative; padding: 20px 20px 0; display: flex; flex-direction: column; gap: 12px">
+    <label style="height: 56px; border-radius: 999px; background: #FFFFFF; border: 3px solid #0D0C12; box-shadow: 4px 4px 0 #0D0C12; display: flex; align-items: center; gap: 10px; padding: 0 8px 0 18px; box-sizing: border-box">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0D0C12" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input aria-label="Buscar no mapa" placeholder="Buscar no mapa" style="flex-grow: 1; min-width: 0; background: transparent; border: 0; outline: none; color: #0D0C12; font-family: 'Outfit', sans-serif; font-size: 15px">
+      <button aria-label="Filtros" style="width: 40px; height: 40px; border-radius: 50%; background: #0D0C12; border: 0; color: #FFC21A; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg></button>
+    </label>
+    <div style="display: flex; gap: 8px; margin-right: -20px; overflow: hidden">
+      <button style="height: 40px; padding: 0 16px; border-radius: 999px; background: #0D0C12; color: #FFC21A; border: 3px solid #0D0C12; font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 14px; flex-shrink: 0">Tudo</button>
+      <button style="height: 40px; padding: 0 16px; border-radius: 999px; background: #FFFFFF; color: #0D0C12; border: 2px solid #0D0C12; font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 14px; flex-shrink: 0">Comer</button>
+      <button style="height: 40px; padding: 0 16px; border-radius: 999px; background: #FFFFFF; color: #0D0C12; border: 2px solid #0D0C12; font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 14px; flex-shrink: 0">Beber</button>
+      <button style="height: 40px; padding: 0 16px; border-radius: 999px; background: #FFFFFF; color: #0D0C12; border: 2px solid #0D0C12; font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 14px; flex-shrink: 0">Festa</button>
+      <button style="height: 40px; padding: 0 16px; border-radius: 999px; background: #FFFFFF; color: #0D0C12; border: 2px solid #0D0C12; font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 14px; flex-shrink: 0">Beleza</button>
+    </div>
+  </div>
+
+  <section aria-label="Rolês perto de você" style="position: absolute; left: 0; right: 0; top: 460px; bottom: 0; background: #FFF8EC; border-top: 3px solid #0D0C12; border-radius: 28px 28px 0 0; padding: 10px 20px 0; display: flex; flex-direction: column; gap: 12px">
+    <span aria-hidden="true" style="align-self: center; width: 44px; height: 5px; border-radius: 3px; background: #0D0C12"></span>
+    <h1 style="margin: 0; font-family: 'Permanent Marker', cursive; font-weight: 400; font-size: 21px">Rolês perto de você</h1>
+    <a href="#oferta" style="text-decoration: none; color: #0D0C12; display: flex; align-items: center; gap: 12px; background: #FFFFFF; border: 3px solid #0D0C12; border-radius: 18px; padding: 8px 10px 8px 8px">
+      <span style="width: 60px; height: 60px; border-radius: 12px; background: #FFC21A; border: 2px solid #0D0C12; font-family: 'Anton', sans-serif; font-size: 20px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-sizing: border-box">-40%</span>
+      <span style="display: flex; flex-direction: column; gap: 2px; flex-grow: 1"><b style="font-size: 15px">Burger da Esquina</b><span style="font-size: 13px; color: #4A4453">Combo duplo · 1,2 km</span></span>
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0D0C12" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+    </a>
+    <a href="#" style="text-decoration: none; color: #0D0C12; display: flex; align-items: center; gap: 12px; background: #FFFFFF; border: 3px solid #0D0C12; border-radius: 18px; padding: 8px 10px 8px 8px">
+      <span style="width: 60px; height: 60px; border-radius: 12px; background: #7A3CF0; color: #FFF8EC; border: 2px solid #0D0C12; font-family: 'Anton', sans-serif; font-size: 20px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-sizing: border-box">2x1</span>
+      <span style="display: flex; flex-direction: column; gap: 2px; flex-grow: 1"><b style="font-size: 15px">Bar do Muro</b><span style="font-size: 13px; color: #4A4453">Chopp · qui a sáb · 800 m</span></span>
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0D0C12" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+    </a>
+  </section>
+
+  <nav aria-label="Navegação principal" style="position: absolute; left: 16px; right: 16px; bottom: 16px; height: 70px; border-radius: 24px; background: #0D0C12; display: flex; align-items: center; justify-content: space-around; box-sizing: border-box">
+    <a href="#inicio" aria-label="Início" style="width: 48px; height: 48px; color: #CFC8BC; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg></a>
+    <a href="#explorar" aria-label="Explorar" aria-current="page" style="width: 48px; height: 48px; color: #FFC21A; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg></a>
+    <a href="#cupom" aria-label="Meu cupom" style="width: 62px; height: 62px; margin-top: -30px; border-radius: 50%; border: 3px solid #0D0C12; background: #FFC21A; color: #0D0C12; box-shadow: 3px 3px 0 #F0412A; display: flex; align-items: center; justify-content: center; box-sizing: border-box"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM17 20h4v-3"/></svg></a>
+    <a href="#" aria-label="Favoritos" style="width: 48px; height: 48px; color: #CFC8BC; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></a>
+    <a href="#perfil" aria-label="Perfil" style="width: 48px; height: 48px; color: #CFC8BC; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></a>
+  </nav>
+</div>
+</div></figure>
+<figure id="perfil"><figcaption>Perfil</figcaption>
+<div class="tela">
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #FFF8EC; color: #0D0C12; font-family: 'Outfit', sans-serif">
+
+  <header style="position: relative; height: 236px; background: #0D0C12; color: #FFF8EC; border-radius: 0 0 32px 32px; overflow: hidden">
+    <div aria-hidden="true" style="position: absolute; right: -60px; top: -60px; width: 200px; height: 200px; border-radius: 50%; background: repeating-linear-gradient(180deg, #FFC21A 0 18px, #FF7A1A 18px 26px, #FFC21A 26px 40px, #F0412A 40px 46px)"></div>
+    <div style="position: relative; padding: 20px 20px 0; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; align-items: center; justify-content: space-between">
+        <h1 style="margin: 0; font-family: 'Permanent Marker', cursive; font-weight: 400; font-size: 24px">Perfil</h1>
+        <button aria-label="Configurações" style="width: 44px; height: 44px; border-radius: 50%; background: #FFF8EC; border: 3px solid #0D0C12; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0D0C12" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button>
+      </div>
+      <div style="display: flex; align-items: center; gap: 14px">
+        <span style="width: 72px; height: 72px; border-radius: 50%; background: #7A3CF0; border: 3px solid #FFF8EC; font-family: 'Anton', sans-serif; font-size: 30px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; transform: rotate(-5deg)">A</span>
+        <div style="display: flex; flex-direction: column; gap: 6px; align-items: flex-start">
+          <b style="font-size: 22px">Ana Souza</b>
+          <span style="height: 28px; padding: 0 12px; border-radius: 999px; background: #FFC21A; color: #0D0C12; font-size: 13px; font-weight: 800; display: flex; align-items: center; gap: 5px"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="#0D0C12"><path d="M3 18h18l-2-10-5 4-2-7-2 7-5-4z"/></svg>Membra do clube</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div style="position: relative; margin-top: -40px; padding: 0 20px; display: flex; flex-direction: column; gap: 16px">
+    <div style="position: relative; background: #FFFFFF; border: 3px solid #0D0C12; border-radius: 22px; box-shadow: 5px 5px 0 #0D0C12; padding: 14px 16px; display: flex; align-items: center; gap: 14px; overflow: hidden">
+      <img src="../marca/clube-do-role-adesivo.png" alt="" style="width: 76px; height: 73px; object-fit: contain; transform: rotate(-6deg); flex-shrink: 0">
+      <div style="display: flex; flex-direction: column; gap: 2px; flex-grow: 1">
+        <span style="font-family: 'Permanent Marker', cursive; font-size: 16px">Carteirinha</span>
+        <span style="font-family: 'Anton', sans-serif; font-size: 22px; letter-spacing: 0.06em">Nº 0001 2345</span>
+        <span style="font-size: 13px; color: #4A4453">Plano mensal · renova 10/01</span>
+      </div>
+      <span aria-hidden="true" style="position: absolute; right: 0; top: 0; bottom: 0; width: 14px; background: repeating-linear-gradient(180deg, #FFC21A 0 10px, #FF7A1A 10px 16px, #F0412A 16px 20px)"></span>
+    </div>
+
+    <div style="background: #FFC21A; border: 3px solid #0D0C12; border-radius: 20px; padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; transform: rotate(-1deg)">
+      <div style="display: flex; flex-direction: column; gap: 0">
+        <span style="font-size: 14px; font-weight: 700">Você já economizou</span>
+        <span style="font-family: 'Anton', sans-serif; font-size: 38px; line-height: 1">R$ 148</span>
+      </div>
+      <span style="font-family: 'Permanent Marker', cursive; font-size: 16px; text-align: right; line-height: 1.2">em 9<br>rolês</span>
+    </div>
+
+    <nav aria-label="Conta" style="background: #FFFFFF; border: 3px solid #0D0C12; border-radius: 20px; overflow: hidden; display: flex; flex-direction: column">
+      <a href="#cupom" style="height: 52px; padding: 0 16px; display: flex; align-items: center; gap: 12px; text-decoration: none; font-weight: 700; font-size: 15px; border-bottom: 2px solid #EFE6D4"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0D0C12" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM17 20h4v-3"/></svg><span style="flex-grow: 1">Meus cupons</span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0D0C12" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></a>
+      <a href="#" style="height: 52px; padding: 0 16px; display: flex; align-items: center; gap: 12px; text-decoration: none; font-weight: 700; font-size: 15px; border-bottom: 2px solid #EFE6D4"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0D0C12" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H8a2.5 2.5 0 1 1 0-5c2 0 4 5 4 5zM12 7h4a2.5 2.5 0 1 0 0-5c-2 0-4 5-4 5z"/></svg><span style="flex-grow: 1">Chame a galera</span><span style="height: 26px; padding: 0 10px; border-radius: 999px; background: #F0412A; font-size: 12px; font-weight: 800; display: flex; align-items: center">ganhe 1 mês</span></a>
+      <a href="#" style="height: 52px; padding: 0 16px; display: flex; align-items: center; gap: 12px; text-decoration: none; font-weight: 700; font-size: 15px; border-bottom: 2px solid #EFE6D4"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0D0C12" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg><span style="flex-grow: 1">Plano e pagamento</span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0D0C12" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></a>
+      <a href="#" style="height: 52px; padding: 0 16px; display: flex; align-items: center; gap: 12px; text-decoration: none; font-weight: 700; font-size: 15px"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0D0C12" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></svg><span style="flex-grow: 1">Ajuda</span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0D0C12" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></a>
+    </nav>
+  </div>
+
+  <nav aria-label="Navegação principal" style="position: absolute; left: 16px; right: 16px; bottom: 16px; height: 70px; border-radius: 24px; background: #0D0C12; display: flex; align-items: center; justify-content: space-around; box-sizing: border-box">
+    <a href="#inicio" aria-label="Início" style="width: 48px; height: 48px; color: #CFC8BC; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg></a>
+    <a href="#explorar" aria-label="Explorar" style="width: 48px; height: 48px; color: #CFC8BC; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg></a>
+    <a href="#cupom" aria-label="Meu cupom" style="width: 62px; height: 62px; margin-top: -30px; border-radius: 50%; border: 3px solid #0D0C12; background: #FFC21A; color: #0D0C12; box-shadow: 3px 3px 0 #F0412A; display: flex; align-items: center; justify-content: center; box-sizing: border-box"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM17 20h4v-3"/></svg></a>
+    <a href="#" aria-label="Favoritos" style="width: 48px; height: 48px; color: #CFC8BC; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></a>
+    <a href="#perfil" aria-label="Perfil" aria-current="page" style="width: 48px; height: 48px; color: #FFC21A; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></a>
+  </nav>
+</div>
+</div></figure>
+</main>
+</body>
+</html>
