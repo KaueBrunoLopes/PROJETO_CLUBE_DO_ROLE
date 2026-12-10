@@ -10,7 +10,7 @@ async function call<T>(env: Env, path: string, init: RequestInit = {}): Promise<
   const r = await fetch(asaasBaseUrl(env) + path, {
     ...init,
     headers: { access_token: env.ASAAS_API_KEY, accept: 'application/json', 'content-type': 'application/json', 'User-Agent': 'ClubeDoRole/1.0' },
-    redirect: 'error',
+    redirect: 'manual', // Workers só aceitam follow|manual; um 3xx cai em !r.ok e vira erro.
     signal: AbortSignal.timeout(12000),
   });
   const text = await r.text();

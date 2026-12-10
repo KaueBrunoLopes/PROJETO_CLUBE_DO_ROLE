@@ -37,6 +37,8 @@ export function asaasMock(routes: Record<string, (init: RequestInit | undefined,
   const fn = async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
     const method = init?.method ?? 'GET';
+    // O runtime do Workers recusa redirect 'error' (sem flag de compatibilidade): falha aqui como falharia lá.
+    if (init?.redirect && !['follow', 'manual'].includes(init.redirect)) throw new TypeError(`Invalid redirect value: ${init.redirect}`);
     const path = url.pathname.replace(/^\/v3/, '');
     calls.push({ method, path, body: init?.body ? JSON.parse(String(init.body)) : undefined });
     const key = Object.keys(routes).find(k => { const [m, p] = k.split(' '); return m === method && new RegExp(`^${p}$`).test(path); });
