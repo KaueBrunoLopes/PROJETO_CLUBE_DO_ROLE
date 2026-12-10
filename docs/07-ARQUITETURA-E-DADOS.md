@@ -1,6 +1,6 @@
 # 07 — Arquitetura e dados
 
-Estado: **PROPOSTA (P2 em preparação)** · Atualizado em 10/12/2026 (Rodadas 1 a 3 respondidas) · Não é migration aprovada nem autorização para codificar.
+Estado: **PROPOSTA (P2 em preparação)** · Atualizado em 10/12/2026 (Rodadas 1 a 4 e decisões técnicas DEC-T01 a T12) · Não é migration aprovada nem autorização para codificar.
 
 Este documento descreve como o Clube do Rolê funciona por dentro: as frentes de uso, os componentes, os fluxos críticos (compra, pagamento, acesso e resgate), o modelo lógico de dados e o isolamento de ambientes. A versão visual, com diagramas, está na página "Fluxo do sistema e plano de entrega", publicada para o proprietário.
 
@@ -12,7 +12,7 @@ Convenção de status usada aqui:
 
 Decisões já tomadas que este documento respeita: Asaas como provedor de pagamentos; conta Cloudflare, conta GitHub e domínio próprios e independentes de outros projetos; stack preferencial React + TypeScript + Vite + PWA e Cloudflare Workers + D1 + R2 + Turnstile; ambientes dev, homologação e produção isolados; publicação só com autorização explícita; nome comercial **Clube do Rolê**.
 
-Decisões de negócio das Rodadas 1 a 3 que moldam a arquitetura (10/12/2026): o Clube do Rolê **já existe em versão impressa**, com parceiros e vendas, e o projeto é a sua versão digital, não um piloto; catálogo **multissegmento**; primeira cidade **Três Lagoas-MS**, com **uma assinatura por cidade** e direitos independentes quando houver mais cidades; cupons e área do assinante **só para quem pagou**; o parceiro banca o desconto, **sem repasse nem split**; **sem integração com o Orquestra**; titular MEI já existente; acesso **por edição com datas fixas**, compra **avulsa** sem renovação automática; quatro tipos de oferta no lançamento; cupom de **uso único por edição**; **o digital lança junto com uma nova edição e o impresso deixa de ser vendido**, sem sobreposição; **datas, edições e preços configuráveis no painel central**, nunca fixos no código; conta individual (acompanhante permitido, só o titular resgata); login sem custo por uso; CPF coletado só pelo checkout do Asaas; maiores de 18 anos; compra de presente por código.
+Decisões de negócio das Rodadas 1 a 4 que moldam a arquitetura (10/12/2026): o Clube do Rolê **já existe em versão impressa**, com parceiros e vendas, e o projeto é a sua versão digital, não um piloto; catálogo **multissegmento**; primeira cidade **Três Lagoas-MS**, com **uma assinatura por cidade** e direitos independentes quando houver mais cidades; cupons e área do assinante **só para quem pagou**; o parceiro banca o desconto, **sem repasse nem split**; **sem integração com o Orquestra**; titular MEI já existente; acesso **por edição com datas fixas**, compra **avulsa** sem renovação automática; quatro tipos de oferta no lançamento; cupom de **uso único por edição**; **o digital lança junto com uma nova edição e o impresso deixa de ser vendido**, sem sobreposição; **datas, edições e preços configuráveis no painel central**, nunca fixos no código; conta individual (acompanhante permitido, só o titular resgata); login sem custo por uso; CPF coletado só pelo checkout do Asaas; maiores de 18 anos; compra de presente por código; pagamento por Pix, cartão e cartão parcelado no checkout hospedado do Asaas; venda **só online** e só com edição à venda; nota fiscal emitida pelo Asaas. Prazo: **lançamento em janeiro de 2027** (ver doc 10).
 
 ## 1. Frentes do sistema
 
@@ -20,12 +20,12 @@ Decisões de negócio das Rodadas 1 a 3 que moldam a arquitetura (10/12/2026): o
 |---|---|---|---|---|
 | Página de vendas | Visitante | Clube do Rolê | Explica o clube, mostra os parceiros e um resumo das ofertas por cidade, FAQ, termos e início da contratação | APROVADO; regras completas e cupons só para assinante (DEC-020) |
 | Área do cliente (PWA) | Assinante | Clube do Rolê | Cadastro, login, contratação e status, meu acesso por cidade, catálogo, detalhe da oferta, resgate, histórico, perfil, suporte | APROVADO; cupons e catálogo completo só com acesso pago ativo (DEC-005) |
-| Painel do parceiro | Gestor e operador de caixa da unidade | Clube do Rolê (variante operacional) | Validar resgate, histórico da unidade, equipe, propostas de oferta, relatórios da própria empresa | HIPÓTESE de escopo, Rodada 5 |
+| Painel do parceiro | Operador de caixa da unidade | Clube do Rolê (variante operacional) | Validar resgate e ver o histórico da unidade | APROVADO com escopo mínimo (DEC-T10); equipe e ofertas são cadastradas pelo admin (DEC-T01) |
 | Painel central | Administrador, financeiro e suporte | **Tooru Soluções** (identidade própria, separada) | Cidades, planos, parceiros, importação do catálogo, publicação de ofertas, conciliação, ocorrências e reversões, métricas, auditoria, permissões | APROVADO como frente; papéis na Rodada 5 e 9 |
 
 As jornadas de tela de cada frente são tratadas no trabalho de design (pacote de referência visual e fluxo de jornadas). Este documento cobre o que acontece por trás das telas.
 
-**HIPÓTESE (Rodada 8/9):** três aplicações front-end separadas (vendas + cliente, parceiro, painel central), servidas como assets estáticos do Workers em subdomínios do domínio próprio ainda não escolhido. Motivo: identidades visuais diferentes, superfícies de ataque menores e permissões que não se misturam no bundle. Alternativa: uma única PWA com rotas por papel (menos build, mais risco de vazar telas administrativas).
+**Decisão técnica (P2):** três aplicações front-end separadas (vendas + cliente, parceiro, painel central), servidas como assets estáticos do Workers em subdomínios do domínio próprio ainda não escolhido. Motivo: identidades visuais diferentes, superfícies de ataque menores e permissões que não se misturam no bundle. Alternativa: uma única PWA com rotas por papel (menos build, mais risco de vazar telas administrativas).
 
 ## 2. Componentes
 
@@ -48,7 +48,7 @@ Navegador / PWA ──HTTPS──> Cloudflare (domínio próprio)
 |---|---|---|
 | Identidade | contas, contatos verificados, sessões, aceite versionado de termos, papéis e escopos | usar e-mail como chave de direito |
 | Catálogo | cidades, categorias (multissegmento), parceiros, unidades, ofertas publicadas | decidir elegibilidade de resgate |
-| Comercial | planos versionados, compras, snapshots de preço, cupom promocional de assinatura (se aprovado) | aceitar preço vindo do front-end |
+| Comercial | planos versionados, compras, snapshots de preço, cupom promocional e cortesia de assinatura criados só pelo admin, com prazo, limite e registro (DEC-028) | aceitar preço vindo do front-end |
 | Pagamentos | adapter Asaas, caixa de entrada de webhooks, consulta oficial, mapa de estados, reconciliador | liberar acesso só com o payload do webhook |
 | Direitos | entitlements com início, fim, escopo e estado; concessões administrativas auditadas | depender de cron para expirar |
 | Ofertas | versões imutáveis; tipos 2 por 1, percentual, valor fixo e combo (DEC-006b); fluxo DRAFT → PENDING_REVIEW → PUBLISHED → PAUSED/ENDED; oferta nova vale na hora para todos; substituição por oferta equivalente quando o parceiro sai (DEC-013) | resetar limite por nova versão |
@@ -83,7 +83,11 @@ D1 não oferece transação interativa (BEGIN … COMMIT com lógica no meio). E
 **APROVADO:** Asaas, conta comercial própria do clube (titularidade em DEC-001), credenciais separadas por ambiente, sandbox antes de qualquer cobrança real.
 
 - **APROVADO (DEC-011):** compra **avulsa** por edição, sem renovação automática. Usa cobrança avulsa do Asaas; a API de assinaturas do Asaas não entra. Aviso de vencimento sai pelo outbox antes do fim da edição.
-- **HIPÓTESE (Rodada 4):** checkout hospedado do Asaas, para não tocar em dados de cartão. Meios (Pix, cartão, boleto) e política de estorno seguem abertos.
+- **APROVADO (DEC-021, DEC-022):** checkout hospedado do Asaas com Pix, cartão e cartão parcelado; número máximo de parcelas configurável no painel; sem boleto. O clube não toca em dados de cartão; o retorno ao app mostra "em confirmação" até o webhook ser conferido.
+- **Venda só com edição à venda (DEC-024):** o checkout só é criado se a edição estiver no período de venda; a cobrança Pix vence antes do fim da edição. Pagamento confirmado depois que a edição acabou não ativa direito: vira ocorrência para o admin estornar.
+- **Cancelamento e reembolso (DEC-023):** integral em até 7 dias da compra; depois, caso a caso pelo admin. O cliente solicita, o admin decide e o estorno é pedido ao Asaas pela API; o direito passa a REVOKED quando o estorno é confirmado. Cupom usado dentro dos 7 dias: tratamento sujeito a revisão jurídica.
+- **Contestação de cartão (DEC-025):** evento de chargeback aberto suspende o direito (SUSPENDED, sem novos resgates); se o clube ganhar, volta a ACTIVE; se perder, REVOKED.
+- **Nota fiscal (DEC-026):** emissão automática configurada no Asaas, sem código próprio de emissão.
 - Webhook em `POST /api/webhooks/asaas`, autenticado pelo token configurado no Asaas (cabeçalho `asaas-access-token`), corpo limitado, gravado na caixa de entrada com `event_id` único antes de responder 200.
 - Processamento separado da recepção: lê a caixa de entrada, **consulta a cobrança na API oficial**, confere valor em centavos, moeda, referência externa, cliente vinculado, conta recebedora e ambiente, e só então aplica a transição de estado. **INVARIANTE.**
 - `PAYMENT_CONFIRMED` e `PAYMENT_RECEIVED` da mesma cobrança não podem gerar duas vigências. `PAYMENT_AUTHORIZED` não é confirmação. Evento antigo não reativa compra estornada.
@@ -121,11 +125,11 @@ D1 não oferece transação interativa (BEGIN … COMMIT com lógica no meio). E
 | Direito individual de uso | LOCKED, AVAILABLE, RESERVED (opcional), REDEEMED, EXPIRED, REVOKED | REDEEMED nunca volta; correção é evento novo |
 | Token de resgate | ISSUED, USED, EXPIRED, INVALIDATED | gerar ou expirar token não gasta o cupom |
 
-Renovação é uma nova compra avulsa para a próxima edição (DEC-011). Transições por estorno, disputa e cancelamento dependem da Rodada 4. Até lá, a regra conservadora é: **na dúvida, o direito não é ativado e o caso vira ocorrência**.
+Renovação é uma nova compra avulsa para a próxima edição (DEC-011). Estorno, contestação e cancelamento seguem as regras da seção 2.3. Em qualquer caso não previsto vale a regra conservadora: **na dúvida, o direito não é ativado e o caso vira ocorrência**.
 
 ### 3.3 Resgate
 
-**HIPÓTESE (Rodada 7):** QR dinâmico de curta validade apresentado pelo cliente, lido (ou digitado como código curto) pelo operador autenticado da unidade, com confirmação final do parceiro.
+**HIPÓTESE (forma de validação na última rodada):** QR dinâmico de curta validade apresentado pelo cliente, lido (ou digitado como código curto) pelo operador autenticado da unidade, com confirmação final do parceiro.
 
 1. Cliente abre a oferta, lê as regras e pede o código. API verifica elegibilidade preliminar (acesso ativo, escopo, horário, limite) e emite um **desafio**: token aleatório e opaco, guardado como hash, vinculado a conta, oferta e unidade, com expiração curta.
 2. Operador lê o QR. API confere papel e unidade do operador e mostra só o necessário (oferta, regras, primeiro nome). Nada de dados financeiros. A conta é individual: o titular pode levar acompanhante quando a oferta prevê, mas só ele resgata (DEC-015).
@@ -134,7 +138,7 @@ Renovação é uma nova compra avulsa para a próxima edição (DEC-011). Transi
 5. Recibo para cliente e operador. Repetir a mesma chave devolve o mesmo recibo; mesma chave com payload diferente falha. Dois aparelhos ao mesmo tempo: só um vence (T11, T12).
 6. Offline: só consulta. Resgate novo exige resposta do servidor (T19).
 
-Reversão: evento compensatório com motivo, ator, alçada e correlação; eventual novo direito é outro registro. Política de quem reverte e quando: Rodada 7.
+Reversão: evento compensatório com motivo, ator, alçada e correlação; eventual novo direito é outro registro. Só o admin reverte, com motivo e registro (DEC-T07).
 
 ## 4. Modelo lógico de dados (preliminar)
 
@@ -143,14 +147,13 @@ Valores sempre em centavos (inteiro). Datas em UTC; calendário e janelas da ofe
 | Domínio | Tabelas | Chaves e constraints essenciais |
 |---|---|---|
 | Identidade | users, identities (Google, e-mail), login_codes, sessions, terms_versions, terms_acceptances, roles, memberships | `users.id` interno imutável; e-mail verificado único; código de login com hash, expiração curta e tentativas limitadas; aceite registra a declaração de 18 anos |
-| Comercial | cities, categories, plans, plan_versions, purchases, promo_codes (se aprovado) | `purchases.external_reference` único; snapshot de preço na compra; plano pertence a uma cidade |
+| Comercial | cities, categories, plans, plan_versions, purchases, promo_codes, courtesies | `purchases.external_reference` único; snapshot de preço na compra; plano pertence a uma cidade |
 | Pagamentos | asaas_customers, payment_attempts, payment_events (caixa de entrada), reconciliation_runs | `payment_events.event_id` único; `payment_attempts.asaas_payment_id` único |
 | Direitos | editions, edition_prices, entitlements, access_events, grants (cortesias), gift_codes | edição com cidade e datas fixas; direito com `city_id`, `edition_id`, origem (compra, presente ou concessão); código de presente com hash e uso único; um direito ativo por usuário, cidade e edição |
 | Parceiros | partners, locations, partner_memberships, import_batches | escopo por empresa e unidade em toda consulta; carga inicial rastreável por lote |
 | Ofertas | offers (família estável), offer_versions, eligibility_rules | versão publicada imutável; família define o limite, não a versão |
 | Resgates | usage_counters, redemption_challenges, redemptions, redemption_events, reversals | `UNIQUE` na chave de consumo; `UNIQUE` em `idempotency_key`; hash do token único |
 | Operação | support_cases, disputes, audit_events, outbox | audit_events só recebe INSERT |
-| Opcional | reservations | só se a Rodada 7 aprovar reservas |
 
 Migrations são aditivas e versionadas; nenhuma é escrita antes do gate de P2.
 
@@ -194,12 +197,10 @@ O clube já funciona em papel. A versão digital precisa receber o que existe, s
 | Tema | Rodada | Efeito técnico |
 |---|---|---|
 | Provedor de e-mail transacional | P2 | envio de código de login, recibos e aviso de vencimento |
-| Meios de pagamento, estorno, disputa | 4 | mapa de eventos Asaas e transições |
-| Rede, CNPJ ou unidade; papéis do parceiro | 5 | escopos de autorização e vínculos da equipe (parceiro não paga taxa: sem cobrança de parceiros no sistema) |
-| Regras detalhadas dos quatro tipos aprovados (2 por 1, percentual, valor fixo, combo) | 6 | parâmetros do motor de regras, teto, arredondamento, itens elegíveis |
-| Jornada de resgate, reservas, reversão | 7 | desafio, confirmação e tabela de reservas |
-| Uma PWA ou três front-ends | 8 | build e subdomínios |
-| Volume, RPO/RTO, retenção | 9 | backup, plano B do D1, observabilidade |
+| Parâmetros de cada tipo de oferta (teto, arredondamento, itens elegíveis) | P5, configurável por oferta (DEC-T03) | campos do motor de regras, preenchidos na carga do catálogo |
+| Forma de validação no balcão | última rodada | QR lido pelo caixa ou código curto digitado; sem reservas e sem offline (DEC-T05) |
+| Site instalável ou app nas lojas (DEC-030) | última rodada | distribuição e prazo; lojas aumentam o tempo de publicação |
+| Volume, RPO/RTO, retenção técnica | P2, decisão técnica | backup, plano B do D1, observabilidade |
 
 ## 9. Relação com o kit de fundação (PR #1)
 
