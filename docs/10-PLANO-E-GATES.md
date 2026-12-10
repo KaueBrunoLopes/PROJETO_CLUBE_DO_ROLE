@@ -2,85 +2,75 @@
 
 Estado: **PROPOSTA PARA APROVAÇÃO** · Atualizado em 10/12/2026 · Fases são roteiro, não autorização de execução.
 
-Este plano mostra o que será desenvolvido para lançar o Clube do Rolê digital, em que ordem, com que datas, do que cada fase depende e qual evidência fecha cada gate. A numeração P0 a P9 é estável e não ganha subfases. A versão visual está na página "Fluxo do sistema e plano de entrega".
+Este plano mostra o que será desenvolvido para lançar o Clube do Rolê digital, em que ordem, com que datas, do que cada fase depende e qual evidência fecha cada gate. A numeração P0 a P9 é estável e não ganha subfases. As datas seguem a especificação do MVP submetida ao gate de aprovação; se uma mudar, as duas mudam juntas. A versão visual está na página "Fluxo do sistema e plano de entrega".
 
-## 0. Prazo e estratégia
+## 0. Prazo e premissas
 
-- **Prazo:** a edição de lançamento vale de **05/01/2027 a 30/11/2027** (DEC-031). O digital precisa estar em produção em 05/01. São 26 dias corridos a partir de 10/12, com Natal e Ano-Novo no meio.
-- **Estratégia recomendada: lançar o núcleo no dia 05 e completar em janeiro.** No dia 05 entra tudo o que permite vender, dar acesso e resgatar com segurança. O que é gestão, conveniência ou relatório entra na segunda onda, até 31/01, sem mudar nenhuma decisão de negócio.
-- **Não é cortado em nenhuma hipótese:** confirmação de pagamento pela API oficial do Asaas, eventos duplicados, fora de ordem e perdidos, cupom de uso único sob concorrência real, backup e restauração ensaiados, autorização explícita para produção.
-- **Condição de trabalho:** o calendário só fecha trabalhando durante o recesso, exceto 25/12 e 01/01.
-- **Estado:** P0 concluída; P1 com as Rodadas 1 a 4, a última rodada (DEC-029 a 034) e as decisões técnicas DEC-T01 a T12 registradas.
+- **Prazo:** a edição de lançamento vale de **05/01/2027 a 30/11/2027** (DEC-031). O digital entra em produção entre 02/01 e 04/01 e abre em 05/01. São 26 dias corridos a partir de 10/12.
+- **Escopo:** o MVP completo da especificação, incluindo presente, cupons de assinatura e métricas.
+- **Não é cortado em nenhuma hipótese:** confirmação de pagamento pela API oficial do Asaas; eventos duplicados, fora de ordem e perdidos; cupom de uso único sob concorrência real; backup e restauração ensaiados; autorização explícita para produção.
+- **Calendário:** construção até 24/12, pausa em 25/12, homologação de 26 a 31/12, pausa em 01/01, produção de 02 a 04/01.
+- **Estado:** P0 e P1 concluídas (DEC-001 a 034 e DEC-T01 a T12). P2 aguarda aprovação.
 
 ## 1. Cronograma até 05/01
 
-| Fase | Período | Entregáveis do dia 05 | Depende de | Gate de saída (evidência) | Testes |
+| Fase | Período | Entregáveis | Depende de | Gate de saída (evidência) | Testes |
 |---|---|---|---|---|---|
 | P0 | concluída | benchmark, decisões estruturais, kit de fundação em revisão | — | feito | — |
 | P1 | concluída em 10/12 | decisões DEC-001 a 034 e DEC-T01 a T12 | — | nenhuma regra do núcleo em aberto | — |
-| P2 | até 11/12 | este plano, docs 07 e 10, matriz de testes | P1 | **aprovação do proprietário** para começar a implementação | matriz regra → DEC → teste |
-| P3 | 12/12 a 17/12 | conta Cloudflare do clube, domínio, CI no SHA, homologação; login Google e código por e-mail; termos com 18+; papéis (admin com MFA, operador de unidade, assinante); cadastro de cidade e edição com preço no painel | P2; domínio e conta Cloudflare | CI verde; deploy em homologação; identidade e autorização testadas | T01, T17 (base), T18 |
-| P4 | 16/12 a 23/12 | compra avulsa só com edição à venda, checkout Asaas (Pix, cartão, parcelado), webhook, caixa de entrada, consulta oficial, reconciliador, direito por edição; estorno e contestação tratados pelos eventos do Asaas | P3; Asaas sandbox | compra sandbox → confirmação verificada → acesso ativo, com eventos duplicados, fora de ordem e perdidos | T02 a T07 |
-| P5 | 16/12 a 23/12 (paralelo) | parceiros, unidades, operadores, ofertas com 2 por 1, percentual, valor fixo e combo; regras de dia, horário, mínimo de pessoas e limite; **importação por planilha e cadastro manual no painel** (DEC-032) | P3; planilha dos parceiros | catálogo importado e revisado; cálculos com exemplos | T08, T09, T15 |
-| P6 | 21/12 a 29/12 | QR dinâmico e código curto, validação pelo atendente logado no próprio celular (DEC-029), batch atômico, idempotência, recibos, histórico, reversão pelo admin | P4 e P5 | **concorrência real no D1 de homologação**: só um resgate persiste; retry devolve o mesmo recibo | T10 a T14, T16, T19 |
-| P7 | junto de P3 a P6 | painel do parceiro: validar e histórico da unidade; painel central: edição e preço, parceiros e ofertas, assinantes e direitos, cortesia manual, reversão | P3 a P6 | permissões por escopo testadas | T17 |
-| P8 | 28/12 a 03/01 | E2E completo, celulares reais (Android e iPhone), backup e restauração ensaiados, catálogo final carregado, treinamento dos parceiros (02 e 03/01), termos revisados pelo advogado | P3 a P7; Asaas de produção aprovado | jornada obrigatória com evidência (seção 5) | T22, T23, T24 e regressão |
-| P9 | 04/01 e 05/01 | produção em 04/01 com smoke test e compra real de verificação; venda e resgates abertos em 05/01 | P8 | CI no SHA, rollback ensaiado, smoke tests e **autorização explícita do proprietário** | smoke de produção |
+| P2 | 10/12 a 11/12 | especificação do MVP, docs 07 e 10, matriz de testes | P1 | **aprovação do proprietário** para começar a implementação | matriz regra → DEC → teste |
+| P3 | 11/12 a 15/12 | repositório e CI no SHA, homologação na conta Cloudflare do clube, login Google e código por e-mail, termos com 18+, papéis (admin com MFA, operador de unidade, assinante), cidade e edição com preço e parcelas no painel | P2; domínio e Cloudflare até 15/12 (o código começa local antes disso) | CI verde; deploy em homologação; identidade e autorização testadas | T01, T17 (base), T18 |
+| P4 | 14/12 a 20/12 | compra avulsa só com edição à venda, checkout Asaas (Pix, cartão, parcelado), webhook, caixa de entrada, consulta oficial, reconciliador, direito por edição, cancelamento e estorno, contestação, cupom de assinatura, cortesia, presente | P3; Asaas sandbox até 15/12 | compra sandbox → confirmação verificada → acesso ativo, com eventos duplicados, fora de ordem e perdidos | T02 a T07 |
+| P5 | 14/12 a 20/12 (paralelo) | parceiros, unidades, operadores, ofertas com 2 por 1, percentual, valor fixo e combo, regras configuráveis, importação por planilha e cadastro manual, substituição de oferta | P3; planilha até 20/12 | catálogo importado e revisado; cálculos com exemplos | T08, T09, T15, T20 |
+| P6 | 18/12 a 24/12 | QR e código curto, validação pelo atendente logado no próprio celular, batch atômico, idempotência, recibos, histórico, reversão pelo admin | P4 e P5 | **concorrência real no D1 de homologação**: só um resgate persiste; retry devolve o mesmo recibo | T10 a T14, T16, T19 |
+| P7 | junto de P3 a P6 | painel do parceiro (validar e histórico); painel central (edições, parceiros, ofertas, assinantes, vendas e conciliação, cupons e cortesias, cancelamentos, reversões, métricas) | P3 a P6 | relatórios batem com o banco; permissões por escopo | T17, T21, T25 |
+| P8 | 26/12 a 31/12 | E2E completo, Android e iPhone reais, backup e restauração ensaiados, catálogo final, treino dos parceiros, termos revisados | P3 a P7 | jornada obrigatória com evidência (seção 4) | T22, T23, T24 e regressão |
+| P9 | 02/01 a 04/01 | produção, Asaas real, compra real de verificação, smoke tests, monitoramento; abertura em 05/01 | P8; Asaas de produção aprovado | CI no SHA, rollback ensaiado e **autorização explícita do proprietário** | smoke de produção |
 
-## 2. Caminho crítico e o que roda em paralelo
+## 2. Caminho crítico e paralelos
 
 ```
-Caminho crítico:  P2 (11/12) ─> P3 (12–17/12) ─> P4 (16–23/12) ─> P6 (21–29/12) ─> P8 (28/12–03/01) ─> P9 (04–05/01)
-Em paralelo:                         └─> P5 ofertas e planilha (16–23/12) ─┘    P7 montado junto de cada fase
-Fora do código:   domínio + Cloudflare (até 12/12) · Asaas sandbox (até 14/12) · planilha (até 18/12)
-                  Asaas produção aprovada (até 28/12) · rascunho dos termos ao advogado (até 20/12)
+Caminho crítico:  P2 (11/12) ─> P3 (11–15/12) ─> P4 (14–20/12) ─> P6 (18–24/12) ─> P8 (26–31/12) ─> P9 (02–04/01) ─> 05/01
+Em paralelo:                       └─> P5 ofertas e planilha (14–20/12) ─┘       P7 montado junto de cada fase
+Fora do código:   domínio, Cloudflare e Asaas (até 15/12) · termos ao advogado (18/12) · planilha (20/12)
 ```
 
-- **O risco maior é a conta de produção do Asaas.** Ela passa por análise de documentos do MEI e pode levar dias; o cadastro precisa começar em 10/12 ou 11/12. Sem ela aprovada até 28/12 não há compra real de verificação antes do lançamento.
-- P4 e P5 andam juntos porque só dependem da fundação. P6 começa antes de P4 e P5 fecharem, com a parte que não depende delas (desafio, QR, batch atômico).
-- Folga quase nula: um atraso de dois dias em P3 ou P4 empurra o lançamento ou força a opção B da seção 6.
+- **O maior risco é a conta de produção do Asaas:** a análise cadastral do MEI pode levar dias e precisa terminar antes de 02/01.
+- P6 começa antes de P4 e P5 fecharem, pela parte que não depende delas (desafio, QR, batch atômico).
+- A folga é pequena: atraso na fundação ou nos pagamentos aciona a seção 5.
 
-## 3. O que precisa acontecer nos próximos dias
+## 3. Passos que só o proprietário pode fazer
 
-| Item | Quem | Até |
-|---|---|---|
-| Aprovar este plano (gate da P2) | proprietário | 11/12 |
-| Comprar o domínio (DEC-034) e criar a conta Cloudflare do clube com MFA | proprietário | 12/12 |
-| Criar a conta Asaas sandbox e iniciar o cadastro da conta de produção do MEI | proprietário | 11/12 (início) |
-| Enviar a planilha dos parceiros e ofertas no modelo fornecido | proprietário | 18/12 |
-| Revisar os termos de uso e a política de privacidade (rascunho entregue pela equipe até 20/12) | advogado do proprietário | 31/12 |
-
-## 4. Segunda onda: de 05/01 a 31/01
-
-Nada disso muda decisão aprovada; muda só a data em que aparece.
-
-| Entra depois do lançamento | No dia 05, como fica |
+| Item | Até |
 |---|---|
-| Compra de presente com código (DEC-019) | só compra para si |
-| Cupons de desconto na assinatura (DEC-028) | sem cupom; cortesia manual pelo admin, com motivo e registro |
-| Botão de reembolso no painel (DEC-023) | o admin estorna no painel do Asaas; o evento do Asaas revoga o acesso sozinho |
-| Parcelas máximas configuráveis no painel (DEC-021) | limite de parcelas fixado na configuração do checkout |
-| Métricas de sucesso no painel (DEC-008b) | dados registrados desde o dia 05; a tela vem depois |
-| Tela de conciliação e ocorrências | reconciliador roda e registra; consulta pelo admin técnico |
-| Aviso de vencimento por e-mail | a edição vence em 30/11; o aviso chega bem antes disso |
+| Aprovar a especificação do MVP (gate da P2) | 11/12 |
+| Comprar o domínio, criar a conta Cloudflare com MFA e assinar o Workers Paid | 15/12 |
+| Abrir a conta Asaas no MEI, ativar o sandbox e configurar a nota fiscal com o contador | 15/12 |
+| Enviar o rascunho dos termos ao advogado (entregue pela equipe em 18/12) | 18/12 |
+| Enviar a planilha dos parceiros e ofertas | 20/12 |
 
-Fora do produto por decisão: repasse, split ou taxa do parceiro; integração com Orquestra ou PDV; renovação automática; boleto; brinde; vendedores e pontos de venda; app nas lojas; carteira, pontos, reservas e modo offline.
+## 4. Critério obrigatório antes da produção (não é cortado)
 
-## 5. Critério obrigatório antes da produção (não é cortado)
+Provar em homologação: cadastro → compra sandbox → confirmação verificada → acesso ativo → oferta elegível → resgate autorizado → cupom indisponível → reutilização bloqueada → recibos e histórico consistentes. Incluir a segunda tentativa simultânea (só um resgate no banco), a recuperação de um pagamento cujo webhook se perdeu, um estorno e uma contestação de cartão. Tela renderizada não aprova fluxo.
 
-Provar em homologação: cadastro → compra sandbox → confirmação verificada → acesso ativo → oferta elegível → resgate autorizado → cupom indisponível → reutilização bloqueada → recibos e histórico consistentes. Incluir a segunda tentativa simultânea (só um resgate no banco), a recuperação de um pagamento cujo webhook se perdeu, um estorno e uma contestação de cartão simulados. Tela renderizada não aprova fluxo.
+## 5. Plano de contingência se o prazo apertar
 
-## 6. Opções se o dia 05 ficar em risco
+Estes itens do MVP podem passar para logo depois de 05/01 sem mudar nenhuma decisão aprovada. Só são adiados se o caminho crítico atrasar, e com aviso ao proprietário:
 
-| Opção | Como fica | Quando usar |
-|---|---|---|
-| A (recomendada) | núcleo completo em 05/01, segunda onda até 31/01 | plano padrão |
-| B | venda e acesso abertos em 05/01; resgates liberados alguns dias depois, quando o teste de concorrência fechar | se P6 atrasar; o cliente compra no dia 05 e é avisado da data dos resgates |
-| C | lançamento do digital adiado para o fim de janeiro | se a conta de produção do Asaas não for aprovada a tempo |
+| Pode ir para depois de 05/01 | Como fica no dia 05 |
+|---|---|
+| Compra de presente com código | só compra para si |
+| Cupons de desconto na assinatura | cortesia manual pelo admin, com motivo e registro |
+| Botão de estorno no painel | admin estorna no Asaas; o evento revoga o acesso sozinho |
+| Tela de métricas | dados registrados desde o dia 05; a tela vem depois |
+| Tela de conciliação | o reconciliador roda e registra |
+| Aviso de vencimento | a edição vence em 30/11 |
 
-## 7. Como cada tarefa anda
+Se mesmo assim o resgate (P6) não fechar os testes de concorrência a tempo, a alternativa é abrir venda e acesso em 05/01 e liberar os resgates poucos dias depois. Se a conta de produção do Asaas não for aprovada, não há venda real: a decisão volta ao proprietário.
 
-1. **Decisão:** um DEC aprovado vira regra RN-### com exemplo.
+## 6. Como cada tarefa anda
+
+1. **Decisão:** um DEC aprovado vira regra RN com exemplo.
 2. **Branch e PR:** commits pequenos; o PR cita a regra e o teste que a prova.
 3. **CI no SHA exato:** lint, tipos, unitários e invariantes SQL. Vermelho não mescla.
 4. **Homologação:** ambiente isolado com Asaas sandbox e dados fictícios.
