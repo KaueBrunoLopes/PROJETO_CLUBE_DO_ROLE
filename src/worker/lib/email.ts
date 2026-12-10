@@ -9,6 +9,11 @@ export function layout(title: string, paragraphs: string[]): { text: string; htm
   return { text, html };
 }
 
+/** Tolera sobra de pontuação ao colar o remetente (ex.: "Nome <a@b.com>." vira "Nome <a@b.com>"). */
+export function cleanFrom(v: string): string {
+  return v.trim().replace(/^["']|["']$/g, '').replace(/(>|[a-z0-9])[\s.,;]+$/i, '$1');
+}
+
 /** Envio direto. Provedores: "dev" (só local, guarda na outbox para inspeção) e "resend" (HTTP). */
 export async function sendEmail(env: Env, msg: Email): Promise<void> {
   const provider = env.EMAIL_PROVIDER ?? (env.APP_ENV === 'local' ? 'dev' : undefined);
@@ -23,7 +28,7 @@ export async function sendEmail(env: Env, msg: Email): Promise<void> {
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { authorization: `Bearer ${env.EMAIL_API_KEY}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ from: env.EMAIL_FROM, to: [msg.to], subject: msg.subject, text: msg.text, html: msg.html }),
+      body: JSON.stringify({ from: cleanFrom(env.EMAIL_FROM), to: [msg.to], subject: msg.subject, text: msg.text, html: msg.html }),
       signal: AbortSignal.timeout(10000),
     });
     if (!r.ok) {

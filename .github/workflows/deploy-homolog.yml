@@ -72,8 +72,7 @@ jobs:
           [ -n "$EMAIL_API_KEY" ] || { echo "Sem HOMOLOG_EMAIL_API_KEY"; exit 0; }
           from_domain=$(printf '%s' "$EMAIL_FROM" | sed -E 's/.*@([^>[:space:]]+).*/\1/')
           echo "Domínio do remetente: $from_domain"
-          echo "Forma do remetente (letras viram a, números viram 9): $(printf '%s' "$EMAIL_FROM" | sed -E 's/[[:alpha:]]/a/g; s/[0-9]/9/g' | cat -A | head -3)"
-          printf '%s' "$EMAIL_FROM" | grep -Eq '^([^<>]+<)?[^@<>[:space:]]+@[^@<>[:space:]]+>?$' && echo "Formato do remetente: ok" || echo "Formato do remetente: INVÁLIDO (use Nome <email@dominio>)"
+          printf '%s' "$EMAIL_FROM" | sed -E 's/(>|[[:alnum:]])[[:space:].,;]+$/\1/' | grep -Eq '^([^<>]+<)?[^@<>[:space:]]+@[^@<>[:space:]]+>?$' && echo "Formato do remetente: ok" || echo "Formato do remetente: INVÁLIDO (use Nome <email@dominio>, sem pontuação no fim)"
           code=$(curl -sS -o /tmp/dom.json -w '%{http_code}' -H "Authorization: Bearer $EMAIL_API_KEY" https://api.resend.com/domains)
           echo "Chave Resend: HTTP $code"
           jq -c '[.data[]? | {name, status}]' /tmp/dom.json 2>/dev/null || true

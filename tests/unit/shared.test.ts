@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { formatBRL, parseBRL } from '../../src/shared/money';
 import { isWithinSchedule, localDateToEpoch, parseDays, parseTime, epochToLocalDate } from '../../src/shared/schedule';
+import { cleanFrom } from '../../src/worker/lib/email';
 
 const TZ = 'America/Campo_Grande';
 describe('dinheiro', () => {
@@ -31,5 +32,13 @@ describe('agenda da oferta', () => {
     expect(isWithinSchedule(onlyFriNight, sat0100 + 2 * 3600000, TZ)).toBe(false);
     expect(isWithinSchedule({ days_mask: 127, start_min: null, end_min: null }, sat0100, TZ)).toBe(true);
     expect(epochToLocalDate(fri2330, TZ)).toBe('2027-01-08');
+  });
+});
+
+describe('cleanFrom', () => {
+  it('remove pontuação colada no fim do remetente', () => {
+    expect(cleanFrom('Clube do Rolê <onboarding@resend.dev>.')).toBe('Clube do Rolê <onboarding@resend.dev>');
+    expect(cleanFrom(' contato@clube.com.br. ')).toBe('contato@clube.com.br');
+    expect(cleanFrom('Clube <a@b.com>')).toBe('Clube <a@b.com>');
   });
 });
