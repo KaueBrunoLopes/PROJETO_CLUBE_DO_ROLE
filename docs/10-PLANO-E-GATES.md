@@ -1,6 +1,6 @@
 # 10 — Plano de entrega e gates
 
-Estado: **PROPOSTA PARA APROVAÇÃO** · Atualizado em 10/12/2026 · Fases são roteiro, não autorização de execução.
+Estado: **APROVADO pelo proprietário em 10/12/2026 (gate da P2)** · Autoriza a implementação em homologação; produção continua exigindo autorização explícita.
 
 Este plano mostra o que será desenvolvido para lançar o Clube do Rolê digital, em que ordem, com que datas, do que cada fase depende e qual evidência fecha cada gate. A numeração P0 a P9 é estável e não ganha subfases. As datas seguem a especificação do MVP submetida ao gate de aprovação; se uma mudar, as duas mudam juntas. A versão visual está na página "Fluxo do sistema e plano de entrega".
 
@@ -10,7 +10,7 @@ Este plano mostra o que será desenvolvido para lançar o Clube do Rolê digital
 - **Escopo:** o MVP completo da especificação, incluindo presente, cupons de assinatura e métricas.
 - **Não é cortado em nenhuma hipótese:** confirmação de pagamento pela API oficial do Asaas; eventos duplicados, fora de ordem e perdidos; cupom de uso único sob concorrência real; backup e restauração ensaiados; autorização explícita para produção.
 - **Calendário:** construção até 24/12, pausa em 25/12, homologação de 26 a 31/12, pausa em 01/01, produção de 02 a 04/01.
-- **Estado:** P0 e P1 concluídas (DEC-001 a 034 e DEC-T01 a T12). P2 aguarda aprovação.
+- **Estado:** P0, P1 e P2 concluídas (DEC-001 a 034, DEC-T01 a T12; especificação aprovada em 10/12/2026). Próxima fase: P3.
 
 ## 1. Cronograma até 05/01
 

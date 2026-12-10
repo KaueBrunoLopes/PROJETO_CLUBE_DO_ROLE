@@ -1,6 +1,6 @@
 # 07 — Arquitetura e dados
 
-Estado: **PROPOSTA (P2 em preparação)** · Atualizado em 10/12/2026 (DEC-001 a 034 e DEC-T01 a T12) · Não é migration aprovada nem autorização para codificar.
+Estado: **APROVADO em 10/12/2026 (gate da P2)** · Atualizado em 10/12/2026 (DEC-001 a 034 e DEC-T01 a T12) · O modelo de dados é lógico; as migrations nascem na P3.
 
 Este documento descreve como o Clube do Rolê funciona por dentro: as frentes de uso, os componentes, os fluxos críticos (compra, pagamento, acesso e resgate), o modelo lógico de dados e o isolamento de ambientes. A versão visual, com diagramas, está na página "Fluxo do sistema e plano de entrega", publicada para o proprietário.
 
@@ -42,7 +42,7 @@ Navegador / PWA ──HTTPS──> Cloudflare (domínio próprio)
 
 ### 2.1 Worker API: monólito modular
 
-**HIPÓTESE técnica (decidir em P2):** um único Worker com módulos internos e fronteiras claras, em vez de vários Workers. Para o volume de uma cidade, um deploy só reduz custo, latência entre serviços e superfície de configuração. Os módulos:
+**Decisão técnica (aprovada no gate da P2):** um único Worker com módulos internos e fronteiras claras, em vez de vários Workers. Para o volume de uma cidade, um deploy só reduz custo, latência entre serviços e superfície de configuração. Os módulos:
 
 | Módulo | Responsabilidade | Nunca faz |
 |---|---|---|
