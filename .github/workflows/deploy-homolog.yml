@@ -54,8 +54,19 @@ jobs:
             console.log("Segredos enviados:", Object.keys(out).join(", ") || "nenhum");
           '
           # Chave de criptografia: gerada uma única vez dentro da automação se o Worker ainda não tiver (ninguém a vê).
-          if ! npx wrangler secret list --env homolog | grep -q DATA_ENC_KEY && [ -z "$DATA_ENC_KEY" ]; then
+          # Consulta direta na API: se a consulta falhar, para tudo em vez de trocar a chave (trocar torna ilegíveis os dados já cifrados).
+          code=$(curl -sS -o "$RUNNER_TEMP/existing.json" -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/clube-role-homolog/secrets")
+          [ "$code" = "200" ] || { echo "Não consegui listar os segredos do Worker (HTTP $code); nada foi alterado."; rm -f "$RUNNER_TEMP/secrets.json"; exit 1; }
+          if ! grep -q '"DATA_ENC_KEY"' "$RUNNER_TEMP/existing.json" && [ -z "$DATA_ENC_KEY" ]; then
             node -e 'const f=process.env.RUNNER_TEMP+"/secrets.json";const o=JSON.parse(require("fs").readFileSync(f));o.DATA_ENC_KEY=require("crypto").randomBytes(32).toString("base64");require("fs").writeFileSync(f,JSON.stringify(o));console.log("DATA_ENC_KEY gerada")'
           fi
           npx wrangler secret bulk "$RUNNER_TEMP/secrets.json" --env homolog
-          rm -f "$RUNNER_TEMP/secrets.json"
+          rm -f "$RUNNER_TEMP/secrets.json" "$RUNNER_TEMP/existing.json"
+      - name: Conferir se o site respondeu
+        run: |
+          for i in 1 2 3 4 5 6; do
+            out=$(curl -fsS https://clube-role-homolog.kbl-empresas.workers.dev/api/health) && { echo "$out"; exit 0; }
+            sleep 10
+          done
+          echo "O site não respondeu em /api/health"; exit 1
