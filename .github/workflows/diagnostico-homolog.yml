@@ -29,3 +29,6 @@ jobs:
           npx esbuild scripts/asaas-checkout-smoke.ts --bundle --platform=node --format=esm --outfile=/tmp/smoke.mjs --log-level=warning
           MAX_INSTALLMENTS=10 node /tmp/smoke.mjs || true
           MAX_INSTALLMENTS=1 node /tmp/smoke.mjs || true
+          echo "--- só cartão:"
+          ONLY_CARD=1 MAX_INSTALLMENTS=10 node /tmp/smoke.mjs || true
+          ONLY_CARD=1 MAX_INSTALLMENTS=1 node /tmp/smoke.mjs || true
