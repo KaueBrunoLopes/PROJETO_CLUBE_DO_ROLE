@@ -68,7 +68,7 @@ export async function startPurchase(env: Env, origin: string, user: { id: string
       returnUrl: `${origin}/#/compra/${id}`, minutesToExpire: minutes, customerEmail: user.email, customerName: user.name,
     });
   } catch (e) {
-    await env.DB.prepare("UPDATE purchases SET status='FAILED',updated_at=?,review_reason=? WHERE id=?").bind(now(), `CHECKOUT_ERROR ${(e as Error).message}`.slice(0, 200), id).run();
+    await env.DB.prepare("UPDATE purchases SET status='FAILED',updated_at=?,review_reason=? WHERE id=?").bind(now(), `CHECKOUT_ERROR ${(e as Error).message}${e instanceof AsaasError ? ` ${e.body}` : ''}`.slice(0, 500), id).run();
     fail(502, 'CHECKOUT_UNAVAILABLE');
   }
   await env.DB.prepare("UPDATE purchases SET status='PENDING',asaas_checkout_id=?,checkout_url=?,updated_at=? WHERE id=? AND status='CREATED'")
