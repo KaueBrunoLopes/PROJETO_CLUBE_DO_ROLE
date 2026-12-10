@@ -58,7 +58,8 @@ jobs:
           code=$(curl -sS -o "$RUNNER_TEMP/existing.json" -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
             "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/clube-role-homolog/secrets")
           [ "$code" = "200" ] || { echo "Não consegui listar os segredos do Worker (HTTP $code); nada foi alterado."; rm -f "$RUNNER_TEMP/secrets.json"; exit 1; }
-          if ! grep -q '"DATA_ENC_KEY"' "$RUNNER_TEMP/existing.json" && [ -z "$DATA_ENC_KEY" ]; then
+          echo "Segredos já existentes: $(jq -r '[.result[]?.name] | join(", ")' "$RUNNER_TEMP/existing.json")"
+          if ! jq -e '[.result[]?.name] | index("DATA_ENC_KEY")' "$RUNNER_TEMP/existing.json" >/dev/null && [ -z "$DATA_ENC_KEY" ]; then
             node -e 'const f=process.env.RUNNER_TEMP+"/secrets.json";const o=JSON.parse(require("fs").readFileSync(f));o.DATA_ENC_KEY=require("crypto").randomBytes(32).toString("base64");require("fs").writeFileSync(f,JSON.stringify(o));console.log("DATA_ENC_KEY gerada")'
           fi
           npx wrangler secret bulk "$RUNNER_TEMP/secrets.json" --env homolog
