@@ -1,6 +1,6 @@
 # 07 — Arquitetura e dados
 
-Estado: **PROPOSTA (P2 em preparação)** · Atualizado em 09/12/2026 · Não é migration aprovada nem autorização para codificar.
+Estado: **PROPOSTA (P2 em preparação)** · Atualizado em 10/12/2026 (Rodada 1 respondida) · Não é migration aprovada nem autorização para codificar.
 
 Este documento descreve como o Clube do Rolê funciona por dentro: as frentes de uso, os componentes, os fluxos críticos (compra, pagamento, acesso e resgate), o modelo lógico de dados e o isolamento de ambientes. A versão visual, com diagramas, está na página "Fluxo do sistema e plano de entrega", publicada para o proprietário.
 
@@ -12,14 +12,16 @@ Convenção de status usada aqui:
 
 Decisões já tomadas que este documento respeita: Asaas como provedor de pagamentos; conta Cloudflare, conta GitHub e domínio próprios e independentes de outros projetos; stack preferencial React + TypeScript + Vite + PWA e Cloudflare Workers + D1 + R2 + Turnstile; ambientes dev, homologação e produção isolados; publicação só com autorização explícita; nome comercial **Clube do Rolê**.
 
+Decisões de negócio da Rodada 1 que moldam a arquitetura (10/12/2026): o Clube do Rolê **já existe em versão impressa**, com parceiros e vendas, e o projeto é a sua versão digital, não um piloto; catálogo **multissegmento**; primeira cidade **Três Lagoas-MS**, com **uma assinatura por cidade** e direitos independentes quando houver mais cidades; cupons e área do assinante **só para quem pagou**; o parceiro banca o desconto, **sem repasse nem split**; **sem integração com o Orquestra**.
+
 ## 1. Frentes do sistema
 
 | Frente | Quem usa | Identidade visual | O que faz | Status |
 |---|---|---|---|---|
-| Página de vendas | Visitante | Clube do Rolê | Explica o clube, mostra parceiros e prévia de ofertas, FAQ, termos e início da contratação | APROVADO como frente; conteúdo depende das Rodadas 1, 2 e 8 |
-| Área do cliente (PWA) | Assinante | Clube do Rolê | Cadastro, login, contratação e status, meu acesso, catálogo, detalhe da oferta, resgate, histórico, perfil, suporte | APROVADO como frente; regras nas Rodadas 2, 3, 6 e 7 |
+| Página de vendas | Visitante | Clube do Rolê | Explica o clube, mostra parceiros e prévia de ofertas por cidade, FAQ, termos e início da contratação | APROVADO como frente; o que a vitrine pública mostra fica na Rodada 3 |
+| Área do cliente (PWA) | Assinante | Clube do Rolê | Cadastro, login, contratação e status, meu acesso por cidade, catálogo, detalhe da oferta, resgate, histórico, perfil, suporte | APROVADO; cupons e catálogo completo só com acesso pago ativo (DEC-005) |
 | Painel do parceiro | Gestor e operador de caixa da unidade | Clube do Rolê (variante operacional) | Validar resgate, histórico da unidade, equipe, propostas de oferta, relatórios da própria empresa | HIPÓTESE de escopo, Rodada 5 |
-| Painel central | Administrador, financeiro e suporte | **Tooru Soluções** (identidade própria, separada) | Planos, regiões, parceiros, publicação de ofertas, conciliação, ocorrências e reversões, métricas, auditoria, permissões | APROVADO como frente; papéis na Rodada 5 e 9 |
+| Painel central | Administrador, financeiro e suporte | **Tooru Soluções** (identidade própria, separada) | Cidades, planos, parceiros, importação do catálogo, publicação de ofertas, conciliação, ocorrências e reversões, métricas, auditoria, permissões | APROVADO como frente; papéis na Rodada 5 e 9 |
 
 As jornadas de tela de cada frente são tratadas no trabalho de design (pacote de referência visual e fluxo de jornadas). Este documento cobre o que acontece por trás das telas.
 
@@ -40,12 +42,12 @@ Navegador / PWA ──HTTPS──> Cloudflare (domínio próprio)
 
 ### 2.1 Worker API: monólito modular
 
-**HIPÓTESE técnica (decidir em P2):** um único Worker com módulos internos e fronteiras claras, em vez de vários Workers. Para o volume de um piloto, um deploy só reduz custo, latência entre serviços e superfície de configuração. Os módulos:
+**HIPÓTESE técnica (decidir em P2):** um único Worker com módulos internos e fronteiras claras, em vez de vários Workers. Para o volume de uma cidade, um deploy só reduz custo, latência entre serviços e superfície de configuração. Os módulos:
 
 | Módulo | Responsabilidade | Nunca faz |
 |---|---|---|
 | Identidade | contas, contatos verificados, sessões, aceite versionado de termos, papéis e escopos | usar e-mail como chave de direito |
-| Catálogo | regiões, parceiros, unidades, ofertas publicadas (leitura pública e autenticada) | decidir elegibilidade de resgate |
+| Catálogo | cidades, categorias (multissegmento), parceiros, unidades, ofertas publicadas | decidir elegibilidade de resgate |
 | Comercial | planos versionados, compras, snapshots de preço, cupom promocional de assinatura (se aprovado) | aceitar preço vindo do front-end |
 | Pagamentos | adapter Asaas, caixa de entrada de webhooks, consulta oficial, mapa de estados, reconciliador | liberar acesso só com o payload do webhook |
 | Direitos | entitlements com início, fim, escopo e estado; concessões administrativas auditadas | depender de cron para expirar |
@@ -53,7 +55,14 @@ Navegador / PWA ──HTTPS──> Cloudflare (domínio próprio)
 | Resgates | desafios (tokens), confirmação, transação atômica, recibos, reversões compensatórias | apagar resgate para devolver cupom |
 | Auditoria e outbox | eventos imutáveis, correlação, notificações com retry | registrar segredos ou dados de cartão |
 
-Toda rota aplica autorização no servidor por papel **e** escopo (usuário, empresa, unidade, região, clube). **INVARIANTE.**
+Toda rota aplica autorização no servidor por papel **e** escopo (usuário, empresa, unidade, cidade, clube). **INVARIANTE.**
+
+### 2.1.1 Cidade como escopo (DEC-003, DEC-004)
+
+- Cada direito de acesso pertence a **uma cidade**. Quem comprar duas cidades tem dois direitos independentes, cada um com sua vigência; não existe pacote multicidade obrigatório.
+- Oferta e unidade pertencem a uma cidade; o resgate exige direito ativo **na cidade da unidade**.
+- Calendário e janelas de oferta usam o fuso da cidade (Três Lagoas: `America/Campo_Grande`); o banco grava UTC.
+- Nova cidade é cadastro, não código novo: plano, catálogo e parceiros por cidade.
 
 ### 2.2 D1 e atomicidade
 
@@ -64,7 +73,7 @@ D1 não oferece transação interativa (BEGIN … COMMIT com lógica no meio). E
 - O resgate final é **um único batch**: consome o desafio, insere o resgate com snapshot, atualiza contadores e grava o evento de auditoria. Se qualquer guarda falhar, nada é gravado e a API responde 409.
 - Os testes de concorrência (T11, T14) rodam contra D1 real em homologação, não só contra SQLite local.
 
-**Risco registrado:** D1 serializa escritas por banco. Para o piloto isso é adequado; se medições em P8 mostrarem contenção, a alternativa documentada é coordenar o resgate por um Durable Object por direito. Não é decisão, é plano B com gatilho medível. Limites atuais do D1 (tamanho, consultas por invocação, Time Travel) devem ser reconferidos na documentação oficial no início de P3.
+**Risco registrado:** D1 serializa escritas por banco. Para o volume de uma cidade isso é adequado; se medições em P8 mostrarem contenção, a alternativa documentada é coordenar o resgate por um Durable Object por direito. Não é decisão, é plano B com gatilho medível. Limites atuais do D1 (tamanho, consultas por invocação, Time Travel) devem ser reconferidos na documentação oficial no início de P3.
 
 ### 2.3 Asaas
 
@@ -88,12 +97,12 @@ D1 não oferece transação interativa (BEGIN … COMMIT com lógica no meio). E
 
 ### 3.1 Contratação e pagamento
 
-1. Cliente autenticado escolhe o plano. **HIPÓTESE (Rodada 3):** conta criada e verificada antes do checkout, para não depender do e-mail do pagador para decidir titularidade.
-2. API cria a **compra** (CREATED) com usuário, plano e versão, escopo, valor em centavos, moeda e referência única; valida preço e cupom promocional no servidor.
+1. Cliente autenticado escolhe a cidade e o plano. **HIPÓTESE (Rodada 3):** conta criada e verificada antes do checkout, para não depender do e-mail do pagador para decidir titularidade.
+2. API cria a **compra** (CREATED) com usuário, cidade, plano e versão, valor em centavos, moeda e referência única; valida preço e cupom promocional no servidor.
 3. API cria a cobrança/checkout no Asaas do ambiente correto e devolve o link. Compra passa a PENDING.
 4. Cliente paga no Asaas. A tela de retorno mostra "pagamento em confirmação", nunca "acesso liberado".
 5. Asaas envia o webhook → caixa de entrada (dedupe) → consulta oficial → transição idempotente.
-6. Compra CONFIRMED → **direito de acesso** ACTIVE (ou SCHEDULED, se a vigência começar depois) com início, fim e escopo. Auditoria e notificação via outbox.
+6. Compra CONFIRMED → **direito de acesso** ACTIVE (ou SCHEDULED, se a vigência começar depois) com início, fim e cidade. Auditoria e notificação via outbox.
 7. Reconciliador recupera eventos perdidos (T05).
 
 ### 3.2 Estados separados (INVARIANTE: não misturar)
@@ -129,10 +138,10 @@ Valores sempre em centavos (inteiro). Datas em UTC; calendário e janelas da ofe
 | Domínio | Tabelas | Chaves e constraints essenciais |
 |---|---|---|
 | Identidade | users, verified_contacts, sessions, terms_versions, terms_acceptances, roles, memberships | `users.id` interno imutável; contato verificado único por tipo; sessão revogável |
-| Comercial | regions, plans, plan_versions, purchases, promo_codes (se aprovado) | `purchases.external_reference` único; snapshot de preço na compra |
+| Comercial | cities, categories, plans, plan_versions, purchases, promo_codes (se aprovado) | `purchases.external_reference` único; snapshot de preço na compra; plano pertence a uma cidade |
 | Pagamentos | asaas_customers, payment_attempts, payment_events (caixa de entrada), reconciliation_runs | `payment_events.event_id` único; `payment_attempts.asaas_payment_id` único |
-| Direitos | entitlements, access_events, grants (cortesias) | direito com `starts_at`, `ends_at`, escopo, origem (compra ou concessão) |
-| Parceiros | partners, locations, partner_memberships | escopo por empresa e unidade em toda consulta |
+| Direitos | entitlements, access_events, grants (cortesias), activation_codes (se aprovado, DEC-014) | direito com `starts_at`, `ends_at`, `city_id`, origem (compra, concessão ou código do impresso) |
+| Parceiros | partners, locations, partner_memberships, import_batches | escopo por empresa e unidade em toda consulta; carga inicial rastreável por lote |
 | Ofertas | offers (família estável), offer_versions, eligibility_rules | versão publicada imutável; família define o limite, não a versão |
 | Resgates | usage_counters, redemption_challenges, redemptions, redemption_events, reversals | `UNIQUE` na chave de consumo; `UNIQUE` em `idempotency_key`; hash do token único |
 | Operação | support_cases, disputes, audit_events, outbox | audit_events só recebe INSERT |
@@ -145,13 +154,13 @@ Migrations são aditivas e versionadas; nenhuma é escrita antes do gate de P2.
 | Grupo | Rotas (conceituais) | Quem chama |
 |---|---|---|
 | Autenticação | cadastro, verificação, login, recuperação, sessões | visitante, assinante |
-| Catálogo | GET regiões, parceiros, ofertas, detalhe | público (prévia) e assinante |
+| Catálogo | GET cidades, categorias, parceiros, ofertas, detalhe | público (prévia, Rodada 3) e assinante |
 | Contratação | POST compras, POST checkout, GET status da compra | assinante |
 | Webhook | POST /api/webhooks/asaas | Asaas |
 | Meu acesso | GET direito atual, histórico, recibos | assinante |
 | Resgate | POST desafio, POST validar (operador), POST confirmar (operador), GET recibo | assinante, operador |
 | Parceiro | unidades, equipe, propostas de oferta, relatórios da própria empresa | gestor de parceiro |
-| Painel central | planos, parceiros, publicação, conciliação, ocorrências, reversões, métricas, auditoria | admin, financeiro, suporte |
+| Painel central | cidades, planos, parceiros, importação do catálogo, publicação, conciliação, ocorrências, reversões, métricas, auditoria | admin, financeiro, suporte |
 
 Erros padronizados: 401, 403, 404 (para evitar enumeração), 409 (conflito ou consumo), 422 (regra), 429 (limite), 503. Nenhum endpoint genérico de "atualizar status".
 
@@ -168,20 +177,27 @@ Erros padronizados: 401, 403, 404 (para evitar enumeração), 409 (conflito ou c
 
 Segredos fora do código, um conjunto por ambiente; MFA nas contas privilegiadas; menor privilégio em tokens de deploy. Nenhuma credencial, banco, bucket, Worker ou pipeline compartilhado com projetos anteriores (APROVADO).
 
-## 7. Decisões abertas que mexem na arquitetura
+## 7. Migração do clube impresso
+
+O clube já funciona em papel. A versão digital precisa receber o que existe, sem perder rastreabilidade:
+
+- **Carga inicial do catálogo:** parceiros, unidades e ofertas atuais entram por importação controlada no painel central (lote com origem, autor e data), passam por revisão e só então são publicados como versão 1 de cada oferta. As regras do impresso viram referência primária das regras executáveis.
+- **Coexistência impresso e digital (DEC-014, em aberto):** se quem comprou o impresso terá acesso digital, como prova isso e se um cupom usado no papel conta no digital. **HIPÓTESE técnica:** código de ativação único por exemplar, de uso único, que gera um direito com origem "impresso" e vigência própria. Nenhum cupom do impresso é considerado consumido no digital sem regra aprovada.
+
+## 8. Decisões abertas que mexem na arquitetura
 
 | Tema | Rodada | Efeito técnico |
 |---|---|---|
-| Escopo do acesso (rede, região, pacote, edição) | 1 e 2 | forma do escopo no direito e no catálogo |
-| Avulso ou recorrente, início da vigência, renovação | 2 e 4 | uso ou não de assinaturas do Asaas; estados SCHEDULED e renovação |
-| Login e canal de verificação, CPF | 3 | fornecedor de e-mail/SMS; dados mínimos |
+| Vigência, avulso ou recorrente, renovação | 2 e 4 | uso ou não de assinaturas do Asaas; estados SCHEDULED e renovação |
+| Coexistência impresso e digital | DEC-014 | tabela de códigos de ativação e origem do direito |
+| O que a vitrine pública mostra; login, verificação, CPF | 3 | rotas públicas do catálogo; fornecedor de e-mail/SMS; dados mínimos |
 | Meios de pagamento, estorno, disputa | 4 | mapa de eventos Asaas e transições |
-| Rede, CNPJ ou unidade; papéis do parceiro | 5 | escopos de autorização e tabelas de membership |
-| Tipos de oferta e chave de limite | 6 | motor de regras e chave da constraint de consumo |
+| Rede, CNPJ ou unidade; papéis do parceiro; taxa do parceiro (DEC-007b) | 5 | escopos de autorização e vínculos da equipe |
+| Tipos de oferta (DEC-006, a verificar) e chave de limite | 6 | motor de regras e chave da constraint de consumo; multissegmento pede tipos genéricos |
 | Jornada de resgate, reservas, reversão | 7 | desafio, confirmação e tabela de reservas |
 | Uma PWA ou três front-ends | 8 | build e subdomínios |
 | Volume, RPO/RTO, retenção | 9 | backup, plano B do D1, observabilidade |
 
-## 8. Relação com o kit de fundação (PR #1)
+## 9. Relação com o kit de fundação (PR #1)
 
 O PR #1 (rascunho) traz uma fundação técnica com caixa de entrada de webhook Asaas, sessões e testes. Ele é coerente com esta arquitetura, mas usa numeração própria de documentos (`docs/07-GLOSSARIO.md`, `docs/01-DECISOES.md`). A consolidação final segue a numeração do Prompt Mestre (este arquivo é o 07 oficial) e será feita sem duplicar fonte de verdade quando o PR #1 for revisado.
