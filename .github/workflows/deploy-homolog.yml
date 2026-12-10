@@ -64,6 +64,19 @@ jobs:
           fi
           npx wrangler secret bulk "$RUNNER_TEMP/secrets.json" --env homolog
           rm -f "$RUNNER_TEMP/secrets.json" "$RUNNER_TEMP/existing.json"
+      - name: Conferir o e-mail (Resend), sem enviar nada
+        env:
+          EMAIL_API_KEY: ${{ secrets.HOMOLOG_EMAIL_API_KEY }}
+          EMAIL_FROM: ${{ secrets.HOMOLOG_EMAIL_FROM }}
+        run: |
+          [ -n "$EMAIL_API_KEY" ] || { echo "Sem HOMOLOG_EMAIL_API_KEY"; exit 0; }
+          from_domain=$(printf '%s' "$EMAIL_FROM" | sed -E 's/.*@([^>[:space:]]+).*/\1/')
+          echo "Domínio do remetente: $from_domain"
+          printf '%s' "$EMAIL_FROM" | grep -Eq '^([^<>]+<)?[^@<>[:space:]]+@[^@<>[:space:]]+>?$' && echo "Formato do remetente: ok" || echo "Formato do remetente: INVÁLIDO (use Nome <email@dominio>)"
+          code=$(curl -sS -o /tmp/dom.json -w '%{http_code}' -H "Authorization: Bearer $EMAIL_API_KEY" https://api.resend.com/domains)
+          echo "Chave Resend: HTTP $code"
+          jq -c '[.data[]? | {name, status}]' /tmp/dom.json 2>/dev/null || true
+          jq -r '.message? // empty' /tmp/dom.json 2>/dev/null || true
       - name: Conferir se o site respondeu
         run: |
           for i in 1 2 3 4 5 6; do

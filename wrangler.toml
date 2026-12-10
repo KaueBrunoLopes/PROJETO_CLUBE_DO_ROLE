@@ -30,6 +30,8 @@ migrations_dir = "migrations"
 name = "clube-role-homolog"
 # Endereço de teste *.workers.dev até o domínio existir.
 workers_dev = true
+[env.homolog.observability]
+enabled = true
 [env.homolog.vars]
 APP_ENV = "homolog"
 EMAIL_PROVIDER = "resend"

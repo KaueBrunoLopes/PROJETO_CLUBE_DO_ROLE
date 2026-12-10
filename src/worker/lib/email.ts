@@ -26,7 +26,12 @@ export async function sendEmail(env: Env, msg: Email): Promise<void> {
       body: JSON.stringify({ from: env.EMAIL_FROM, to: [msg.to], subject: msg.subject, text: msg.text, html: msg.html }),
       signal: AbortSignal.timeout(10000),
     });
-    if (!r.ok) throw new Error(`EMAIL_SEND_FAILED_${r.status}`);
+    if (!r.ok) {
+      // Motivo do provedor nos logs do Worker (sem o destinatário nem o conteúdo).
+      const detail = (await r.text().catch(() => '')).slice(0, 300);
+      console.error('email_send_failed', r.status, detail);
+      throw new Error(`EMAIL_SEND_FAILED_${r.status}`);
+    }
     return;
   }
   throw new Error('EMAIL_NOT_CONFIGURED');
