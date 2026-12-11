@@ -10,6 +10,7 @@ import { decryptText } from '../lib/crypto';
 import { editionOnSale, quote, redeemGift, requestRefund, startPurchase, type Edition } from '../lib/billing';
 import { activeEntitlement, issueChallenge, receiptByChallenge } from '../lib/redeem';
 import { describeBenefit, type OfferType } from '../../shared/offers';
+import { ticketCor } from '../../shared/categorias';
 import { describeDays, formatMinutes, isValidToday, isWithinSchedule } from '../../shared/schedule';
 import { DEFAULT_MAP_STYLE, DEFAULT_RADIUS_KM, parseRadiusOptions } from '../../shared/geo';
 
@@ -40,11 +41,11 @@ export async function publicCatalog(env: Env, request: Request) {
   const city = await env.DB.prepare('SELECT id,name,uf FROM cities WHERE slug=? AND active=1').bind(slug).first<{ id: string; name: string; uf: string }>();
   if (!city) fail(404, 'CITY_NOT_FOUND');
   const rows = await env.DB.prepare(
-    `SELECT p.id pid,p.name,p.description,p.instagram,c.name category,o.id oid,v.title,v.type,v.ref_value_cents,v.usage_limit,o.published_at
+    `SELECT p.id pid,p.name,p.description,p.instagram,p.photo_url photo,c.name category,o.id oid,v.title,v.type,v.ref_value_cents,v.usage_limit,o.published_at
      FROM partners p JOIN categories c ON c.id=p.category_id
      JOIN offers o ON o.partner_id=p.id AND o.city_id=? AND o.status='PUBLISHED' JOIN offer_versions v ON v.id=o.current_version_id
      WHERE p.active=1 ORDER BY c.sort,p.name`).bind(city!.id)
-    .all<{ pid: string; name: string; description: string | null; instagram: string | null; category: string; oid: string; title: string; type: OfferType; ref_value_cents: number | null; usage_limit: number; published_at: number | null }>();
+    .all<{ pid: string; name: string; description: string | null; instagram: string | null; photo: string | null; category: string; oid: string; title: string; type: OfferType; ref_value_cents: number | null; usage_limit: number; published_at: number | null }>();
   const sale = await saleExtras(env, city!.id);
   // DEC-036: visitante também vê onde ficam as unidades (dado público do estabelecimento) para calcular distância no aparelho.
   const locs = await env.DB.prepare(
@@ -52,9 +53,9 @@ export async function publicCatalog(env: Env, request: Request) {
      JOIN offers o ON o.id=ol.offer_id AND o.status='PUBLISHED' WHERE l.city_id=? AND l.active=1 ORDER BY l.name`).bind(city!.id)
     .all<{ id: string; partner_id: string; name: string; address: string; district: string | null; lat: number | null; lng: number | null }>();
   type PubLoc = { id: string; name: string; address: string; district: string | null; lat: number | null; lng: number | null };
-  const partners = new Map<string, { id: string; name: string; description: string | null; instagram: string | null; category: string; offers: { title: string; kind: string; isNew: boolean }[]; locations: PubLoc[] }>();
+  const partners = new Map<string, { id: string; name: string; description: string | null; instagram: string | null; photo: string | null; category: string; offers: { title: string; kind: string; isNew: boolean }[]; locations: PubLoc[] }>();
   for (const r of rows.results) {
-    if (!partners.has(r.pid)) partners.set(r.pid, { id: r.pid, name: r.name, description: r.description, instagram: r.instagram, category: r.category, offers: [], locations: [] });
+    if (!partners.has(r.pid)) partners.set(r.pid, { id: r.pid, name: r.name, description: r.description, instagram: r.instagram, photo: r.photo, category: r.category, offers: [], locations: [] });
     partners.get(r.pid)!.offers.push({ title: r.title, kind: r.type, isNew: sale.isNew(r.published_at) });
   }
   // DEC-050 (A1): economia estimada = soma de (economia média × usos na edição) das ofertas que têm o valor cadastrado.
@@ -169,11 +170,11 @@ export async function memberOffers(env: Env, request: Request, auth: Auth | null
   const offers = await env.DB.prepare(
     `SELECT o.id,v.title,v.type,v.value,v.cap_cents,v.eligible_items,v.excluded_items,v.days_mask,v.start_min,v.end_min,v.min_people,v.usage_limit,v.ref_value_cents,v.rules_text,o.published_at,
       EXISTS(SELECT 1 FROM favorites f WHERE f.user_id=? AND f.offer_id=o.id) favorite,
-      p.id partner_id,p.name partner,p.description partner_description,p.instagram,cat.name category,
+      p.id partner_id,p.name partner,p.description partner_description,p.instagram,p.photo_url partner_photo,cat.name category,cat.color category_color,
       (SELECT COUNT(*) FROM redemptions r WHERE r.user_id=? AND r.offer_id=o.id AND r.edition_id=? AND r.reversed_at IS NULL) used
      FROM offers o JOIN offer_versions v ON v.id=o.current_version_id JOIN partners p ON p.id=o.partner_id JOIN categories cat ON cat.id=p.category_id
      WHERE o.city_id=? AND o.status='PUBLISHED' AND p.active=1 ORDER BY cat.sort,p.name,v.title`)
-    .bind(a.user.id, a.user.id, ent!.edition_id, city!.id).all<Record<string, unknown> & { id: string; type: OfferType; value: number | null; cap_cents: number | null; days_mask: number; start_min: number | null; end_min: number | null; used: number; usage_limit: number; published_at: number | null; favorite: number }>();
+    .bind(a.user.id, a.user.id, ent!.edition_id, city!.id).all<Record<string, unknown> & { id: string; type: OfferType; value: number | null; cap_cents: number | null; days_mask: number; start_min: number | null; end_min: number | null; used: number; usage_limit: number; published_at: number | null; favorite: number; category: string; category_color: string | null }>();
   const locs = await env.DB.prepare(
     `SELECT ol.offer_id,l.id,l.name,l.address,l.district,l.hours,l.phone,l.lat,l.lng FROM offer_locations ol JOIN locations l ON l.id=ol.location_id JOIN offers o ON o.id=ol.offer_id
      WHERE o.city_id=? AND l.active=1`).bind(city!.id).all<{ offer_id: string; id: string; name: string; address: string; district: string | null; hours: string | null; phone: string | null; lat: number | null; lng: number | null }>();
@@ -187,6 +188,7 @@ export async function memberOffers(env: Env, request: Request, auth: Auth | null
     offers: offers.results.map(o => ({
       ...o,
       favorite: !!o.favorite,
+      category_color: ticketCor(o.category_color, o.category),
       isNew: days > 0 && o.published_at !== null && o.published_at > newSince,
       validToday: isValidToday(o, t, city!.timezone),
       benefit: describeBenefit(o.type, o.value, o.cap_cents),
@@ -216,13 +218,17 @@ export async function challengeStatus(env: Env, auth: Auth | null, id: string) {
 export async function myRedemptions(env: Env, auth: Auth | null) {
   const a = requireUser(auth);
   const rows = await env.DB.prepare(
-    `SELECT r.id,r.receipt_code,r.created_at,r.reversed_at,r.snapshot_json,l.name location FROM redemptions r JOIN locations l ON l.id=r.location_id WHERE r.user_id=? ORDER BY r.created_at DESC LIMIT 200`)
-    .bind(a.user.id).all<{ id: string; receipt_code: string; created_at: number; reversed_at: number | null; snapshot_json: string; location: string }>();
+    `SELECT r.id,r.receipt_code,r.created_at,r.reversed_at,r.snapshot_json,l.name location,p.photo_url photo,c.name category,c.color category_color
+     FROM redemptions r JOIN locations l ON l.id=r.location_id JOIN offers o ON o.id=r.offer_id JOIN partners p ON p.id=o.partner_id JOIN categories c ON c.id=p.category_id
+     WHERE r.user_id=? ORDER BY r.created_at DESC LIMIT 200`)
+    .bind(a.user.id).all<{ id: string; receipt_code: string; created_at: number; reversed_at: number | null; snapshot_json: string; location: string; photo: string | null; category: string; category_color: string | null }>();
   let saved = 0;
   const items = rows.results.map(r => {
-    const s = JSON.parse(r.snapshot_json) as { title: string; partner: string; refValueCents: number | null };
+    const s = JSON.parse(r.snapshot_json) as { title: string; partner: string; refValueCents: number | null; type?: string; value?: number | null };
     if (!r.reversed_at && s.refValueCents) saved += s.refValueCents;
-    return { id: r.id, receiptCode: r.receipt_code, at: r.created_at, reversed: !!r.reversed_at, title: s.title, partner: s.partner, location: r.location };
+    // DEC-055: o ticket usado repete o visual do cupom (cor da categoria e foto atuais do parceiro; texto do momento do uso).
+    return { id: r.id, receiptCode: r.receipt_code, at: r.created_at, reversed: !!r.reversed_at, title: s.title, partner: s.partner, location: r.location,
+      type: s.type ?? null, value: s.value ?? null, photo: r.photo, category: r.category, categoryColor: ticketCor(r.category_color, r.category) };
   });
   return json({ redemptions: items, estimatedSavingsCents: saved });
 }

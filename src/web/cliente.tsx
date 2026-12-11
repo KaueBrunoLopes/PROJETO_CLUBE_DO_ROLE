@@ -98,13 +98,13 @@ export function Foot({ instagram }: { instagram?: string | null }) {
 const CORES_CAT = ['sol', 'ceu', 'brasa', 'laranja', 'spray'] as const;
 const GIROS = [-6, 5, -4, 7, -3];
 /** Categorias como círculos coloridos levemente girados (−7° a 7°). */
-export function Categorias({ cats, on, set }: { cats: string[]; on: string | null; set: (c: string | null) => void }) {
+export function Categorias({ cats, on, set, cores }: { cats: string[]; on: string | null; set: (c: string | null) => void; cores?: Record<string, string> }) {
   const all: Array<[string | null, string, string]> = [[null, 'Todos', 'percent'], ...cats.map(c => [c, c, categoryIcon(c)] as [string, string, string])];
   return (
     <div className="cr-cats" role="group" aria-label="Categorias">
       {all.map(([k, label, ic], i) => (
         <button key={label} type="button" className="cr-cat" aria-pressed={on === k} onClick={() => set(k)}>
-          <span className={`bola bg-${CORES_CAT[i % CORES_CAT.length]}`} style={{ transform: `rotate(${GIROS[i % GIROS.length]}deg)` }}><Icon name={ic} size={26} /></span>
+          <span className={`bola ${k && cores?.[k] ? `cor-${cores[k]}` : `bg-${CORES_CAT[i % CORES_CAT.length]}`}`} style={{ transform: `rotate(${GIROS[i % GIROS.length]}deg)` }}><Icon name={ic} size={26} /></span>
           <span>{label}</span>
         </button>
       ))}

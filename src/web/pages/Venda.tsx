@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { get, post } from '../api';
 import { brl, date, useAction, useLoad } from '../ui';
+import { Foto } from '../ticket';
 import { Brand, Categorias, CrApp, CrError, CrLoading, Foot, Head, Passos, Tag, Thumb } from '../cliente';
 import { Icon } from '../icons';
 import { Bairros, Mapa, PertoBar, distanceLabel, districtsOf, usePerto, useGeoConfig, type GeoLoc, type MapPoint } from '../perto';
@@ -9,7 +10,7 @@ import { useTurnstile } from './Login';
 
 export type Edition = { id: string; name: string; validFrom: number; validUntil: number; saleStartsAt: number; saleEndsAt: number; priceCents: number; maxInstallments: number; onSale: boolean };
 export type City = { id: string; slug: string; name: string; uf: string; editions: Edition[] };
-type Partner = { id: string; name: string; description: string | null; instagram: string | null; category: string; offers: Array<{ title: string; kind: string; isNew?: boolean }>; locations: Array<GeoLoc & { id: string }> };
+type Partner = { id: string; name: string; description: string | null; instagram: string | null; photo?: string | null; category: string; offers: Array<{ title: string; kind: string; isNew?: boolean }>; locations: Array<GeoLoc & { id: string }> };
 type Catalog = { city: { name: string }; partners: Partner[]; estimatedCents?: number | null; estimatedOffers?: number; instagram?: string | null };
 
 const KIND: Record<string, string> = { '2POR1': '2 por 1', PERCENTUAL: 'Desconto', VALOR_FIXO: 'Desconto', COMBO: 'Combo' };
@@ -146,7 +147,7 @@ export function Venda({ loggedIn }: { loggedIn?: boolean }) {
                   const novo = p.offers.some(o => o.isNew);
                   return (
                     <article key={p.id} className="cr-orow vd-parceiro" style={{ cursor: 'default' }}>
-                      <Thumb name={p.name} />
+                      <Foto src={p.photo} className="cr-thumb vd-foto" fallback={<Thumb name={p.name} />} />
                       <div className="body">
                         <b>{p.name}</b>
                         {p.description && <span className="desc">{p.description}</span>}
