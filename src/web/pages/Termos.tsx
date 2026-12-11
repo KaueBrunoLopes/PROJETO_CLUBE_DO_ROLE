@@ -31,7 +31,7 @@ export function Termos({ secao = 'uso' }: { secao?: 'uso' | 'privacidade' }) {
         <h2 id="priv-t" className="cr-title" style={{ margin: '20px 0 12px' }}>Política de Privacidade</h2>
         <h3 className="cr-title" style={h3}>Resumo</h3>
         <ul>
-          <li>Dados tratados: nome, e-mail, histórico de compras e de uso dos cupons, para prestar o serviço, prevenir fraude e cumprir obrigações legais. CPF e dados de cartão ficam com o Asaas.</li>
+          <li>Dados tratados: nome, e-mail, histórico de compras e de uso dos cupons e respostas da pesquisa de satisfação (opcional), para prestar o serviço, prevenir fraude e cumprir obrigações legais. CPF e dados de cartão ficam com o Asaas.</li>
           <li>Lista "Avise-me": guardamos só o e-mail, para um único aviso de que as vendas abriram. Depois do aviso, o e-mail é apagado.</li>
           <li>Interesse em ser parceiro: os dados de contato do estabelecimento são usados só para conversar sobre a parceria e podem ser apagados a pedido.</li>
           <li>Você pode pedir acesso, correção ou exclusão dos seus dados pelo e-mail de contato do clube.</li>
