@@ -41,24 +41,45 @@ export async function publicCatalog(env: Env, request: Request) {
   const city = await env.DB.prepare('SELECT id,name,uf FROM cities WHERE slug=? AND active=1').bind(slug).first<{ id: string; name: string; uf: string }>();
   if (!city) fail(404, 'CITY_NOT_FOUND');
   const rows = await env.DB.prepare(
-    `SELECT p.id pid,p.name,p.description,p.instagram,c.name category,o.id oid,v.title,v.type
+    `SELECT p.id pid,p.name,p.description,p.instagram,c.name category,o.id oid,v.title,v.type,v.ref_value_cents,v.usage_limit,o.published_at
      FROM partners p JOIN categories c ON c.id=p.category_id
      JOIN offers o ON o.partner_id=p.id AND o.city_id=? AND o.status='PUBLISHED' JOIN offer_versions v ON v.id=o.current_version_id
      WHERE p.active=1 ORDER BY c.sort,p.name`).bind(city!.id)
-    .all<{ pid: string; name: string; description: string | null; instagram: string | null; category: string; oid: string; title: string; type: OfferType }>();
+    .all<{ pid: string; name: string; description: string | null; instagram: string | null; category: string; oid: string; title: string; type: OfferType; ref_value_cents: number | null; usage_limit: number; published_at: number | null }>();
+  const sale = await saleExtras(env, city!.id);
   // DEC-036: visitante também vê onde ficam as unidades (dado público do estabelecimento) para calcular distância no aparelho.
   const locs = await env.DB.prepare(
     `SELECT DISTINCT l.id,l.partner_id,l.name,l.address,l.district,l.lat,l.lng FROM locations l JOIN offer_locations ol ON ol.location_id=l.id
      JOIN offers o ON o.id=ol.offer_id AND o.status='PUBLISHED' WHERE l.city_id=? AND l.active=1 ORDER BY l.name`).bind(city!.id)
     .all<{ id: string; partner_id: string; name: string; address: string; district: string | null; lat: number | null; lng: number | null }>();
   type PubLoc = { id: string; name: string; address: string; district: string | null; lat: number | null; lng: number | null };
-  const partners = new Map<string, { id: string; name: string; description: string | null; instagram: string | null; category: string; offers: { title: string; kind: string }[]; locations: PubLoc[] }>();
+  const partners = new Map<string, { id: string; name: string; description: string | null; instagram: string | null; category: string; offers: { title: string; kind: string; isNew: boolean }[]; locations: PubLoc[] }>();
   for (const r of rows.results) {
     if (!partners.has(r.pid)) partners.set(r.pid, { id: r.pid, name: r.name, description: r.description, instagram: r.instagram, category: r.category, offers: [], locations: [] });
-    partners.get(r.pid)!.offers.push({ title: r.title, kind: r.type });
+    partners.get(r.pid)!.offers.push({ title: r.title, kind: r.type, isNew: sale.isNew(r.published_at) });
   }
+  // DEC-050 (A1): economia estimada = soma de (economia média × usos na edição) das ofertas que têm o valor cadastrado.
+  const priced = rows.results.filter(r => r.ref_value_cents);
+  const estimatedCents = sale.showTotal && priced.length ? priced.reduce((n, r) => n + r.ref_value_cents! * r.usage_limit, 0) : null;
   for (const { partner_id, ...l } of locs.results) partners.get(partner_id)?.locations.push(l);
-  return json({ city, partners: [...partners.values()] });
+  return json({ city, partners: [...partners.values()], estimatedCents, estimatedOffers: priced.length, instagram: sale.instagram });
+}
+
+async function setting(env: Env, key: string, fallback: string) {
+  return (await env.DB.prepare('SELECT value FROM settings WHERE key=?').bind(key).first<{ value: string }>())?.value ?? fallback;
+}
+
+/** Parâmetros públicos da venda: selo "Nova" (DEC-044, mesma regra do assinante), economia estimada (DEC-050) e Instagram (DEC-054). */
+async function saleExtras(env: Env, cityId: string) {
+  const t = now();
+  const days = Number(await setting(env, 'new_offer_days', '15'));
+  const ed = await env.DB.prepare("SELECT valid_from FROM editions WHERE city_id=? AND status='PUBLISHED' AND valid_until>? ORDER BY valid_from LIMIT 1").bind(cityId, t).first<{ valid_from: number }>();
+  const newSince = Math.max(t - Math.max(0, days) * 86400000, ed?.valid_from ?? 0);
+  return {
+    isNew: (publishedAt: number | null) => days > 0 && publishedAt !== null && publishedAt > newSince,
+    showTotal: (await setting(env, 'sale_show_total', '1')) === '1',
+    instagram: (await setting(env, 'club_instagram', '')).replace(/^@/, '') || null,
+  };
 }
 
 export async function me(env: Env, auth: Auth | null) {

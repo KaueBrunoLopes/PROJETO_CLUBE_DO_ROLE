@@ -6,12 +6,13 @@ import { del, get, post, put } from '../api';
 import { Badge, brl, date, dateTime, ErrorBox, Field, go, Loading, useAction, useLoad } from '../ui';
 import type { Me } from './Comprar';
 import { Indicadores } from './Indicadores';
+import { AdminVenda } from './AdminVenda';
 
 type Row = Record<string, unknown>;
 const SECTIONS: Array<[string, string]> = [
   ['metricas', 'Indicadores'], ['edicoes', 'Cidades e edições'], ['catalogo', 'Parceiros e ofertas'], ['importar', 'Importar planilha'],
   ['operadores', 'Atendentes'], ['assinantes', 'Assinantes'], ['compras', 'Compras'], ['cupons', 'Cupons de desconto'],
-  ['resgates', 'Resgates'], ['engajamento', 'Notificações e sugestões'], ['auditoria', 'Auditoria'], ['config', 'Configurações'],
+  ['resgates', 'Resgates'], ['venda', 'Página de vendas'], ['engajamento', 'Notificações e sugestões'], ['auditoria', 'Auditoria'], ['config', 'Configurações'],
 ];
 const DAYS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 const hhmm = (m: number | null) => (m === null ? '' : `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
@@ -35,6 +36,7 @@ export function Admin({ me, section, reloadMe }: { me: Me; section?: string; rel
         {s === 'compras' && <Compras />}
         {s === 'cupons' && <Promos />}
         {s === 'resgates' && <Resgates />}
+        {s === 'venda' && <AdminVenda />}
         {s === 'engajamento' && <Engajamento />}
         {s === 'auditoria' && <Auditoria />}
         {s === 'config' && <Config />}

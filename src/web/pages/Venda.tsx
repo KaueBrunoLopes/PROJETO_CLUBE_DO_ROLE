@@ -1,19 +1,33 @@
-import { useEffect, useMemo, useState } from 'react';
-import { get } from '../api';
-import { brl, date, useLoad } from '../ui';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { get, post } from '../api';
+import { brl, date, useAction, useLoad } from '../ui';
 import { Brand, Categorias, CrApp, CrError, CrLoading, Foot, Head, Passos, Tag, Thumb } from '../cliente';
 import { Icon } from '../icons';
 import { Bairros, Mapa, PertoBar, distanceLabel, districtsOf, usePerto, useGeoConfig, type GeoLoc, type MapPoint } from '../perto';
 import { byProximity, isValidLatLng } from '../../shared/geo';
+import { useTurnstile } from './Login';
 
 export type Edition = { id: string; name: string; validFrom: number; validUntil: number; saleStartsAt: number; saleEndsAt: number; priceCents: number; maxInstallments: number; onSale: boolean };
 export type City = { id: string; slug: string; name: string; uf: string; editions: Edition[] };
-type Partner = { id: string; name: string; description: string | null; instagram: string | null; category: string; offers: Array<{ title: string; kind: string }>; locations: Array<GeoLoc & { id: string }> };
-type Catalog = { city: { name: string }; partners: Partner[] };
+type Partner = { id: string; name: string; description: string | null; instagram: string | null; category: string; offers: Array<{ title: string; kind: string; isNew?: boolean }>; locations: Array<GeoLoc & { id: string }> };
+type Catalog = { city: { name: string }; partners: Partner[]; estimatedCents?: number | null; estimatedOffers?: number; instagram?: string | null };
 
 const KIND: Record<string, string> = { '2POR1': '2 por 1', PERCENTUAL: 'Desconto', VALOR_FIXO: 'Desconto', COMBO: 'Combo' };
+const DAY = 86400000;
 
-/** Página de venda (V2): cabeçalho escuro com a cena do logo, preço, como funciona, parceiros e dúvidas. */
+/** Meses de validade da edição (arredondado). Base do "equivale a R$ X por mês" (DEC-053). */
+export function editionMonths(e: Pick<Edition, 'validFrom' | 'validUntil'>): number {
+  return Math.round((e.validUntil - e.validFrom) / DAY / 30.44);
+}
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+const igUrl = (h: string) => `https://www.instagram.com/${h.replace(/^@/, '')}/`;
+
+/**
+ * Página de venda (V2, DEC-049..054): topo com prova ao vivo, preço com valor por mês e economia estimada,
+ * por que assinar, como funciona, parceiros, presente, compartilhar, dúvidas e Instagram do clube.
+ * Barra fixa de compra aparece quando o cartão de preço sai da tela (um só botão sol visível por vez).
+ * Venda fechada: lista "Avise-me" (DEC-052). Em telas largas, duas colunas com o preço fixo ao lado.
+ */
 export function Venda({ loggedIn }: { loggedIn?: boolean }) {
   // DEC-040: soma 1 no contador anônimo do dia (sem cookie, IP ou identificador). Falha é ignorada.
   useEffect(() => { void fetch('/api/public/visit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"page":"venda"}', keepalive: true }).catch(() => undefined); }, []);
@@ -39,73 +53,204 @@ export function Venda({ loggedIn }: { loggedIn?: boolean }) {
     id: l.id, lat: l.lat!, lng: l.lng!, title: p.name, subtitle: `${l.district ?? l.name} — ${p.offers.map(o => o.title).join(' · ')}`, dest: l,
   })));
   const offers = all.reduce((n, p) => n + p.offers.length, 0);
+  const instagram = catalog.data?.instagram ?? null;
+  const onSale = !!edition?.onSale;
+
+  // Barra fixa: só quando o cartão de preço não está visível.
+  const priceRef = useRef<HTMLDivElement | null>(null);
+  const [priceVisible, setPriceVisible] = useState(true);
+  useEffect(() => {
+    const el = priceRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([e]) => setPriceVisible(!!e?.isIntersecting), { threshold: 0 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [edition?.id]);
+
+  const months = edition ? editionMonths(edition) : 0;
+  const parcelas = edition && edition.maxInstallments > 1 ? `Pix ou cartão em até ${edition.maxInstallments}x` : 'Pix ou cartão';
 
   return (
-    <CrApp>
+    <CrApp className="venda" cta={onSale && !priceVisible}>
       <Head scene="cidade">
         <Brand right={<a className="cr-pill-link" href="#/conta">{loggedIn ? 'Minha conta' : 'Entrar'}</a>} />
-        <h1 className="cr-greet" style={{ fontSize: 28 }}>Seu rolê com desconto nos melhores lugares{city ? ` de ${city.name}` : ' da cidade'}</h1>
-        <p style={{ margin: 0, maxWidth: 250, fontWeight: 600 }}>Assine, escolha o parceiro e mostre o código no balcão. Simples assim.</p>
+        <h1 className="cr-greet vd-titulo">Seu rolê com desconto nos melhores lugares{city ? ` de ${city.name}` : ' da cidade'}</h1>
+        <p className="vd-sub">Assine, escolha o parceiro e mostre o código no balcão. Simples assim.</p>
+        {offers > 0 && <p className="vd-prova"><Icon name="star" size={16} />{plural(all.length, 'parceiro', 'parceiros')} · {plural(offers, 'benefício', 'benefícios')}</p>}
       </Head>
 
       <div className="cr-scroll lift">
-        {edition && (
-          <div className="cr-price">
-            <div><Tag tone="sol">{edition.name}</Tag></div>
-            <span className="v">{brl(edition.priceCents)}</span>
-            <span className="cr-caption cr-muted">
-              {edition.maxInstallments > 1 ? `Pix ou cartão em até ${edition.maxInstallments}x. ` : 'Pix ou cartão. '}
-              Vale de {date(edition.validFrom)} até {date(edition.validUntil - 1)}.
-            </span>
-            {edition.onSale ? <>
-              <a className="cr-btn cr-btn-primary cr-btn-block" href={`#/comprar/${edition.id}`}>Quero meu acesso</a>
-              <a className="cr-btn cr-btn-quiet cr-btn-block" href={`#/comprar/${edition.id}/presente`}><Icon name="gift" size={18} /> Dar de presente</a>
-            </> : <Tag>Vendas abrem em {date(edition.saleStartsAt)}</Tag>}
-          </div>
-        )}
         {cities.loading && <CrLoading />}
-        {!cities.loading && !edition && !cities.error && <p className="cr-alert">As vendas da próxima edição ainda não começaram. Volte em breve!</p>}
         <CrError error={cities.error} onRetry={cities.reload} />
-
-        <section className="cr-stack" aria-labelledby="como-funciona">
-          <h2 id="como-funciona" className="cr-h2">Como funciona</h2>
-          <Passos items={['Assine com Pix ou cartão, no ambiente seguro do Asaas', 'Escolha o benefício e veja regras, dias e horários', 'Gere o código no balcão e o atendente confirma']} />
-        </section>
-
-        {catalog.data && <>
-          <div className="cr-sec"><h2>Parceiros do Clube do Rolê</h2></div>
-          <span className="cr-caption cr-muted" style={{ marginTop: -14 }}>{all.length} parceiros · {offers} benefícios</span>
-          {cats.length > 1 && <Categorias cats={cats} on={cat} set={setCat} />}
-          <PertoBar perto={perto} radii={geo.radiusKm} radius={radius} setRadius={setRadius} view={view} setView={setView} />
-          {perto.status !== 'on' && <Bairros all={bairros} on={bairro} set={setBairro} />}
-          {view === 'mapa' && <Mapa points={points} origin={perto.origin} styleUrl={geo.mapStyle} city={catalog.data.city.name} />}
-          {view === 'lista' && <div className="cr-stack">
-            {partners.map(p => (
-              <article key={p.id} className="cr-orow" style={{ cursor: 'default' }}>
-                <Thumb name={p.name} />
-                <div className="body">
-                  <b>{p.name}</b>
-                  <span className="meta" style={{ whiteSpace: 'normal' }}>{km.get(p.id) != null && <span className="cr-dist">{distanceLabel(km.get(p.id))} · </span>}{p.offers.map(o => o.title).join(' · ')}</span>
-                  <div className="tags">{[...new Set(p.offers.map(o => KIND[o.kind] ?? o.kind))].slice(0, 2).map(k => <Tag key={k} tone="sol">{k}</Tag>)}</div>
+        <div className="vd-grid">
+          <aside className="vd-side">
+            {edition && (
+              <div className="cr-price" ref={priceRef} id="preco">
+                <div><Tag tone="sol">{edition.name}</Tag></div>
+                <span className="v">{brl(edition.priceCents)}</span>
+                {months >= 2 && <span className="vd-mes">equivale a <b>{brl(Math.ceil(edition.priceCents / months))} por mês</b> nos {months} meses da edição</span>}
+                {!!catalog.data?.estimatedCents && (
+                  <p className="vd-economia"><Icon name="flame" size={18} /><span><b>{brl(catalog.data.estimatedCents)}</b> em economia estimada usando todos os benefícios*</span></p>
+                )}
+                {onSale
+                  ? <a className="cr-btn cr-btn-primary cr-btn-block" href={`#/comprar/${edition.id}`}>Quero meu acesso</a>
+                  : <><Tag>{edition.saleStartsAt > Date.now() ? `Vendas abrem em ${date(edition.saleStartsAt)}` : 'Vendas encerradas'}</Tag>{city && <AviseMe city={city.slug} />}</>}
+                <span className="cr-caption cr-muted">{parcelas}. Vale de {date(edition.validFrom)} até {date(edition.validUntil - 1)}.</span>
+                {!!catalog.data?.estimatedCents && <span className="vd-nota">* Soma da economia média informada pelos parceiros em {plural(catalog.data.estimatedOffers ?? 0, 'benefício', 'benefícios')}, com todos os usos permitidos na edição. O valor real depende do que você consumir.</span>}
+                <span className="cr-caption cr-muted vd-seguro"><Icon name="shield" size={16} /> Pagamento seguro pelo Asaas. 7 dias para desistir.</span>
+              </div>
+            )}
+            {!cities.loading && !edition && !cities.error && (
+              <div className="cr-card sombra cr-pad cr-stack">
+                <p className="cr-alert" style={{ margin: 0 }}>As vendas da próxima edição ainda não começaram.</p>
+                {city && <AviseMe city={city.slug} />}
+              </div>
+            )}
+            {onSale && edition && (
+              <section className="vd-presente" aria-labelledby="presente">
+                <span className="bola" aria-hidden="true"><Icon name="gift" size={26} /></span>
+                <div className="cr-stack" style={{ gap: 6 }}>
+                  <h2 id="presente" className="cr-h2">Dê o rolê de presente</h2>
+                  <p>Você paga e recebe um código de ativação por e-mail. É só entregar: a pessoa ativa na conta dela e já começa a usar.</p>
                 </div>
-              </article>
-            ))}
-            {!partners.length && <p className="cr-muted" style={{ textAlign: 'center' }}>Nenhum parceiro neste filtro.</p>}
-          </div>}
-          <p className="cr-note">Regras completas, dias e horários aparecem para assinantes.</p>
-        </>}
+                <a className="cr-btn cr-btn-quiet cr-btn-block" href={`#/comprar/${edition.id}/presente`}><Icon name="gift" size={18} /> Dar de presente</a>
+              </section>
+            )}
+          </aside>
 
-        <section className="cr-stack" aria-labelledby="duvidas">
-          <h2 id="duvidas" className="cr-h2">Dúvidas rápidas</h2>
-          <div className="cr-list cr-faq">
-            <details><summary>Quem pode usar?</summary><p>O titular da conta, maior de 18 anos. O acompanhante aproveita junto quando a regra do benefício permitir (por exemplo, 2 por 1), mas só o titular gera o código.</p></details>
-            <details><summary>Quantas vezes posso usar cada benefício?</summary><p>Cada benefício mostra o limite de usos na edição. Em geral, uma vez por benefício.</p></details>
-            <details><summary>E se eu me arrepender?</summary><p>Você pode cancelar em até 7 dias da compra e recebe o valor de volta, pela própria conta.</p></details>
-            <details><summary>Já tenho uma conta. Como entro?</summary><p><a href="#/conta">Acesse sua conta</a> com um código enviado ao seu e-mail.</p></details>
+          <div className="vd-main">
+            <section className="cr-stack" aria-labelledby="por-que">
+              <h2 id="por-que" className="cr-h2">Por que assinar</h2>
+              <ul className="vd-motivos">
+                <li><span className="bola bg-sol" aria-hidden="true"><Icon name="smartphone" size={22} /></span><div><b>Tudo no celular</b><span>Funciona direto no navegador e fica na tela inicial. Nada de baixar app de loja.</span></div></li>
+                <li><span className="bola bg-ceu" aria-hidden="true"><Icon name="calendar" size={22} /></span><div><b>Vale a edição inteira</b><span>{edition ? `De ${date(edition.validFrom)} até ${date(edition.validUntil - 1)}, com ofertas novas entrando ao longo do caminho.` : 'Do início ao fim da edição, com ofertas novas entrando ao longo do caminho.'}</span></div></li>
+                <li><span className="bola bg-brasa" aria-hidden="true"><Icon name="users" size={22} /></span><div><b>Leve companhia</b><span>No 2 por 1, quem vai com você aproveita junto. Só o titular gera o código.</span></div></li>
+                <li><span className="bola bg-laranja" aria-hidden="true"><Icon name="shield" size={22} /></span><div><b>Compra sem risco</b><span>{parcelas}, no ambiente seguro do Asaas. Mudou de ideia? Você tem 7 dias para desistir.</span></div></li>
+              </ul>
+            </section>
+
+            <section className="cr-stack" aria-labelledby="como-funciona">
+              <h2 id="como-funciona" className="cr-h2">Como funciona</h2>
+              <Passos items={['Assine com Pix ou cartão, no ambiente seguro do Asaas', 'Escolha o benefício e veja regras, dias e horários', 'Gere o código no balcão e o atendente confirma']} />
+            </section>
+
+            {catalog.data && <section className="cr-stack" aria-labelledby="parceiros">
+              <div className="cr-sec"><h2 id="parceiros">Parceiros do Clube do Rolê</h2></div>
+              <span className="cr-caption cr-muted" style={{ marginTop: -6 }}>{plural(all.length, 'parceiro', 'parceiros')} · {plural(offers, 'benefício', 'benefícios')}</span>
+              {cats.length > 1 && <Categorias cats={cats} on={cat} set={setCat} />}
+              <PertoBar perto={perto} radii={geo.radiusKm} radius={radius} setRadius={setRadius} view={view} setView={setView} />
+              {perto.status !== 'on' && <Bairros all={bairros} on={bairro} set={setBairro} />}
+              {view === 'mapa' && <Mapa points={points} origin={perto.origin} styleUrl={geo.mapStyle} city={catalog.data.city.name} />}
+              {view === 'lista' && <div className="cr-stack">
+                {partners.map(p => {
+                  const novo = p.offers.some(o => o.isNew);
+                  return (
+                    <article key={p.id} className="cr-orow vd-parceiro" style={{ cursor: 'default' }}>
+                      <Thumb name={p.name} />
+                      <div className="body">
+                        <b>{p.name}</b>
+                        {p.description && <span className="desc">{p.description}</span>}
+                        <span className="meta" style={{ whiteSpace: 'normal' }}>{km.get(p.id) != null && <span className="cr-dist">{distanceLabel(km.get(p.id))} · </span>}{p.offers.map(o => o.title).join(' · ')}</span>
+                        <div className="tags">
+                          {novo && <Tag tone="spray">Nova</Tag>}
+                          {[...new Set(p.offers.map(o => KIND[o.kind] ?? o.kind))].slice(0, 2).map(k => <Tag key={k} tone="sol">{k}</Tag>)}
+                          {p.instagram && <a className="vd-ig" href={igUrl(p.instagram)} target="_blank" rel="noreferrer" aria-label={`Instagram de ${p.name}`}><Icon name="instagram" size={16} />@{p.instagram.replace(/^@/, '')}</a>}
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+                {!partners.length && <p className="cr-muted" style={{ textAlign: 'center' }}>Nenhum parceiro neste filtro.</p>}
+              </div>}
+              <p className="cr-note">Regras completas, dias e horários aparecem para assinantes.</p>
+            </section>}
+
+            <Compartilhar city={city?.name} parceiros={all.length} />
+
+            <section className="cr-stack" aria-labelledby="duvidas">
+              <h2 id="duvidas" className="cr-h2">Dúvidas frequentes</h2>
+              <div className="cr-list cr-faq">
+                <details><summary>Preciso baixar algum aplicativo?</summary><p>Não. O Clube do Rolê funciona no navegador do celular. Se quiser, adicione à tela inicial para abrir como um app.</p></details>
+                <details><summary>Quando começa a valer?</summary><p>{edition ? `Esta edição vale de ${date(edition.validFrom)} até ${date(edition.validUntil - 1)}.` : 'Cada edição tem datas de início e fim informadas aqui na página.'} O acesso é liberado assim que o pagamento é confirmado.</p></details>
+                <details><summary>Como posso pagar?</summary><p>{parcelas}, no checkout seguro do Asaas. A nota fiscal é enviada automaticamente.</p></details>
+                <details><summary>Como uso no balcão?</summary><p>Escolha o benefício, toque em usar e mostre o código ao atendente. Ele confirma no celular dele e pronto: o desconto está garantido.</p></details>
+                <details><summary>Quem pode usar?</summary><p>O titular da conta, maior de 18 anos. O acompanhante aproveita junto quando a regra do benefício permitir (por exemplo, 2 por 1), mas só o titular gera o código.</p></details>
+                <details><summary>Quantas vezes posso usar cada benefício?</summary><p>Cada benefício mostra o limite de usos na edição. Em geral, uma vez por benefício.</p></details>
+                <details><summary>Posso dar de presente?</summary><p>Pode. Em "Dar de presente" você paga e recebe um código de ativação por e-mail. Quem ganhar ativa o código na própria conta.</p></details>
+                <details><summary>E se eu me arrepender?</summary><p>Você pode cancelar em até 7 dias da compra e recebe o valor de volta, pela própria conta.</p></details>
+                <details><summary>Já tenho uma conta. Como entro?</summary><p><a href="#/conta">Acesse sua conta</a> com um código enviado ao seu e-mail.</p></details>
+                {instagram && <details><summary>Como falo com vocês?</summary><p>Mande uma mensagem no nosso Instagram: <a href={igUrl(instagram)} target="_blank" rel="noreferrer">@{instagram}</a>.</p></details>}
+              </div>
+            </section>
+
+            {instagram && (
+              <a className="vd-insta" href={igUrl(instagram)} target="_blank" rel="noreferrer">
+                <Icon name="instagram" size={28} />
+                <span><b>Siga @{instagram}</b><small>Novidades, parceiros novos e dúvidas pelo Instagram.</small></span>
+                <Icon name="right" />
+              </a>
+            )}
+            <Foot instagram={instagram} />
           </div>
-        </section>
-        <Foot />
+        </div>
       </div>
+
+      {onSale && edition && !priceVisible && (
+        <div className="cr-cta vd-barra" role="region" aria-label="Comprar acesso">
+          <div className="vd-barra-preco"><b>{brl(edition.priceCents)}</b><span>{months >= 2 ? `≈ ${brl(Math.ceil(edition.priceCents / months))}/mês` : edition.name}</span></div>
+          <a className="cr-btn cr-btn-primary" href={`#/comprar/${edition.id}`}>Quero meu acesso</a>
+        </div>
+      )}
     </CrApp>
+  );
+}
+
+/** A6 (DEC-051): compartilhar com um amigo. Compartilhamento nativo do celular; sem ele, WhatsApp e copiar link. */
+function Compartilhar({ city, parceiros }: { city?: string; parceiros: number }) {
+  const [copied, setCopied] = useState(false);
+  const url = `${window.location.origin}/`;
+  const text = `Conhece o Clube do Rolê${city ? ` ${city}` : ''}? ${parceiros > 0 ? `São ${plural(parceiros, 'parceiro', 'parceiros')} com 2 por 1 e descontos. ` : ''}Bora junto?`;
+  const nativo = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+  const share = async () => { try { await navigator.share({ title: 'Clube do Rolê', text, url }); } catch { /* cancelado */ } };
+  const copy = async () => { try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { /* sem permissão */ } };
+  return (
+    <section className="vd-share" aria-labelledby="compartilhar">
+      <h2 id="compartilhar" className="cr-h2">Rolê bom é com a galera</h2>
+      <p>Mande o Clube do Rolê para quem sempre topa sair com você.</p>
+      <div className="vd-share-acoes">
+        {nativo
+          ? <button type="button" className="cr-btn cr-btn-quiet cr-btn-block" onClick={share}><Icon name="share" size={18} /> Mandar para um amigo</button>
+          : <a className="cr-btn cr-btn-quiet cr-btn-block" href={`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`} target="_blank" rel="noreferrer"><Icon name="share" size={18} /> Mandar no WhatsApp</a>}
+        <button type="button" className="cr-link" onClick={copy}><Icon name="copy" size={16} /> {copied ? 'Link copiado!' : 'Copiar link'}</button>
+      </div>
+      <span className="sr-only" role="status">{copied ? 'Link copiado' : ''}</span>
+    </section>
+  );
+}
+
+/** A7 (DEC-052): lista "Avise-me" quando a venda está fechada. Só e-mail, com consentimento; apagado após o aviso. */
+function AviseMe({ city }: { city: string }) {
+  const cfg = useLoad(() => get<{ turnstileSiteKey: string | null }>('/api/public/config'));
+  const ts = useTurnstile(cfg.data?.turnstileSiteKey);
+  const [email, setEmail] = useState('');
+  const [consent, setConsent] = useState(false);
+  const [done, setDone] = useState(false);
+  const a = useAction();
+  const send = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const ok = await a.run(() => post('/api/public/waitlist', { city, email, consent: true, turnstileToken: ts.token }));
+    ts.reset();
+    if (ok) setDone(true);
+  };
+  if (done) return <p className="cr-alert ok" role="status" style={{ margin: 0 }}>Pronto! Avisamos você por e-mail assim que as vendas abrirem.</p>;
+  return (
+    <form className="cr-stack vd-avise" onSubmit={send} aria-labelledby="avise-titulo">
+      <b id="avise-titulo"><Icon name="bell" size={18} /> Quer ser avisado quando abrir?</b>
+      <label className="cr-field"><span>Seu e-mail</span><input type="email" required autoComplete="email" inputMode="email" placeholder="voce@exemplo.com" value={email} onChange={e => setEmail(e.target.value)} /></label>
+      <label className="cr-check"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} required /><span>Quero receber um único e-mail quando as vendas abrirem. Depois do aviso, meu e-mail é apagado da lista.</span></label>
+      {ts.el}
+      <button className="cr-btn cr-btn-primary cr-btn-block" disabled={!consent || !email || !ts.ready || a.busy}>Avise-me</button>
+      <CrError error={a.error} />
+    </form>
   );
 }

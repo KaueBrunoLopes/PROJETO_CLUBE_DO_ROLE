@@ -1,0 +1,28 @@
+import { expect, test } from '@playwright/test';
+
+// Página de vendas (DEC-049..053): dados fictícios do seed local.
+test('venda: prova ao vivo, preço por mês, economia estimada, motivos, presente e barra fixa', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByText('3 parceiros · 3 benefícios').first()).toBeVisible();
+  await expect(page.getByText(/equivale a R\$/)).toBeVisible();
+  // 65 + 30×2 + 30 = R$ 155,00 de economia média cadastrada no seed.
+  await expect(page.getByText(/R\$\s155,00/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Por que assinar' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Dê o rolê de presente' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Instagram de Cantina Exemplo (fictício)' })).toHaveAttribute('href', 'https://www.instagram.com/cantinaexemplo/');
+  // Um só botão sol visível: a barra fixa só aparece quando o cartão de preço sai da tela.
+  await expect(page.getByRole('region', { name: 'Comprar acesso' })).toHaveCount(0);
+  await page.getByRole('heading', { name: 'Dúvidas frequentes' }).scrollIntoViewIfNeeded();
+  await expect(page.getByRole('region', { name: 'Comprar acesso' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Mandar para um amigo|Copiar link/ }).first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('venda: metatags de compartilhamento e homologação fora do Google', async ({ request }) => {
+  const html = await (await request.get('/')).text();
+  expect(html).toContain('property="og:image"');
+  expect(html).toContain('Clube do Rolê Três Lagoas');
+  expect(html).toContain('noindex');
+  expect(await (await request.get('/robots.txt')).text()).toContain('Disallow: /');
+  expect((await request.get('/og/clube-do-role.png')).ok()).toBe(true);
+});
