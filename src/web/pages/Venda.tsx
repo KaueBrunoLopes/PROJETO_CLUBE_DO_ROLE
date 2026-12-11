@@ -3,8 +3,9 @@ import { get, post } from '../api';
 import { brl, date, useAction, useLoad } from '../ui';
 import { Foto, TicketMini } from '../ticket';
 import { isTicketCor, suggestTicketCor } from '../../shared/categorias';
-import { Brand, Categorias, CrApp, CrError, CrLoading, Foot, Head, Passos, Tag, arte, initials } from '../cliente';
+import { Brand, Categorias, CrApp, CrError, CrLoading, Head, Passos, Tag, arte, initials } from '../cliente';
 import { Icon } from '../icons';
+import { RodapeVenda } from '../rodape';
 import { Bairros, Mapa, PertoBar, distanceLabel, districtsOf, usePerto, useGeoConfig, type GeoLoc, type MapPoint } from '../perto';
 import { byProximity, isValidLatLng } from '../../shared/geo';
 import { useTurnstile } from './Login';
@@ -194,10 +195,10 @@ export function Venda({ loggedIn }: { loggedIn?: boolean }) {
                 <Icon name="right" />
               </a>
             )}
-            <Foot instagram={instagram} />
           </div>
         </div>
       </div>
+      <RodapeVenda city={city?.name} instagram={instagram} maxInstallments={edition?.maxInstallments} />
 
       {onSale && edition && !priceVisible && (
         <div className="cr-cta vd-barra" role="region" aria-label="Comprar acesso">

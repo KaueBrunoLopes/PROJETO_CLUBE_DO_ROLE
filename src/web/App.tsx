@@ -6,6 +6,7 @@ import { Login } from './pages/Login';
 import { Comprar, CompraStatus, type Me } from './pages/Comprar';
 import { Conta } from './pages/Conta';
 import { Termos } from './pages/Termos';
+import { SejaParceiro } from './pages/SejaParceiro';
 import { ApiFail } from './api';
 import { CrApp, CrError, CrLoading, Head } from './cliente';
 
@@ -35,6 +36,8 @@ export function App() {
   if (r0 === 'compra' && r1) return <CompraStatus id={r1} />;
   if (r0 === 'conta') return <Conta me={user!} tab={r1} reloadMe={me.reload} logout={logout} />;
   if (r0 === 'termos') return <Termos />;
+  if (r0 === 'privacidade') return <Termos secao="privacidade" />;
+  if (r0 === 'seja-parceiro') return <SejaParceiro />;
   if (r0 !== 'parceiro' && r0 !== 'admin') return <Venda loggedIn={!!user} />;
   // Painel do parceiro: marca Clube do Rolê (V2). Só o painel central (admin) usa a identidade Tooru.
   if (r0 === 'parceiro') {
@@ -42,5 +45,5 @@ export function App() {
     return <CrApp><Head title="Painel do parceiro" back="#/conta" lifted /><div className="cr-scroll lift"><CrError error="Seu e-mail não está liberado como atendente. Peça ao Clube do Rolê para cadastrar." /></div></CrApp>;
   }
   const body = user!.admin ? <Admin me={user!} section={r1} reloadMe={me.reload} /> : <ErrorBox error="Acesso restrito." />;
-  return <Shell nav={nav}><Suspense fallback={<Loading />}>{body}</Suspense><footer className="foot"><a href="#/termos">Termos e privacidade</a> · Clube do Rolê</footer></Shell>;
+  return <Shell nav={nav}><Suspense fallback={<Loading />}>{body}</Suspense><footer className="foot"><a href="#/termos">Termos de uso</a> · <a href="#/privacidade">Privacidade</a> · Clube do Rolê</footer></Shell>;
 }

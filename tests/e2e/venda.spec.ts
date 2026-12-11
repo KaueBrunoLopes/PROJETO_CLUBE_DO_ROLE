@@ -33,3 +33,27 @@ test('venda: metatags de compartilhamento e homologação fora do Google', async
   expect(await (await request.get('/robots.txt')).text()).toContain('Disallow: /');
   expect((await request.get('/og/clube-do-role.png')).ok()).toBe(true);
 });
+
+test('venda: rodapé com parceria, termos, privacidade, pagamento e Tooru; formulário de parceiro', async ({ page }) => {
+  await page.goto('/');
+  const rod = page.getByRole('contentinfo', { name: 'Rodapé' });
+  await rod.scrollIntoViewIfNeeded();
+  await expect(rod.getByRole('link', { name: 'Termos de uso' })).toHaveAttribute('href', '#/termos');
+  await expect(rod.getByRole('link', { name: 'Política de privacidade' })).toHaveAttribute('href', '#/privacidade');
+  await expect(rod.getByRole('list', { name: 'Formas de pagamento' })).toContainText('Pix');
+  await expect(rod).toContainText('Uma solução');
+  await expect(rod).toContainText('TOORU');
+  await rod.getByRole('link', { name: 'Quero ser parceiro' }).click();
+  await expect(page.getByRole('heading', { name: /Quero ser parceiro/ })).toBeVisible();
+  await page.getByLabel('Nome do estabelecimento').fill('Bar E2E (fictício)');
+  await page.getByLabel('Seu nome').fill('Fulana');
+  await page.getByLabel('WhatsApp com DDD').fill('(67) 99999-0000');
+  const enviar = page.getByRole('button', { name: 'Enviar contato' });
+  await expect(enviar).toBeDisabled();
+  await page.getByRole('checkbox').check();
+  await enviar.click();
+  await expect(page.getByRole('status')).toContainText('Recebemos seu contato');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.goto('/#/privacidade');
+  await expect(page.getByRole('heading', { name: 'Política de Privacidade' })).toBeInViewport();
+});

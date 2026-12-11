@@ -14,6 +14,7 @@ import * as I from './routes/indicadores';
 import { asaasWebhook } from './routes/webhook';
 import * as E from './routes/engajamento';
 import { joinWaitlist } from './routes/venda';
+import { createPartnerLead } from './routes/parceria';
 import { injectSeo, loadSeo, robotsTxt, sitemapXml } from './lib/seo';
 import { appOrigin } from './lib/env';
 import { drainPush, enqueueUserPushStmt, pushSetting } from './lib/push';
@@ -76,6 +77,7 @@ on('GET', '/api/public/cities', env => P.publicCities(env));
 on('GET', '/api/public/catalog', (env, r) => P.publicCatalog(env, r));
 on('POST', '/api/public/visit', (env, r) => I.countVisit(env, r));
 on('POST', '/api/public/waitlist', (env, r) => joinWaitlist(env, r));
+on('POST', '/api/public/partner-lead', (env, r) => createPartnerLead(env, r));
 
 on('POST', '/api/auth/email/start', (env, r) => A.startEmailLogin(env, r));
 on('POST', '/api/auth/email/verify', (env, r) => A.verifyEmailLogin(env, r));
