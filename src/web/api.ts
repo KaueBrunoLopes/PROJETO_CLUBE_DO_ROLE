@@ -45,6 +45,12 @@ const MESSAGES: Record<string, string> = {
   PHOTO_TOO_BIG: 'A foto ficou grande demais. Tente outra imagem.',
   PHOTO_INVALID: 'Arquivo de imagem inválido. Use JPG, PNG ou WebP.',
   PHOTO_URL_INVALID: 'Use um link de imagem que comece com https://',
+  NO_RECIPIENTS: 'Ninguém recebe esta mensagem com o filtro escolhido.',
+  TOO_MANY_RECIPIENTS: 'Mais de 3.000 pessoas de uma vez. Divida por cidade ou filtro.',
+  TEMPLATE_IN_USE: 'Este modelo está em uso num lembrete automático. Troque o modelo do lembrete antes de excluir.',
+  TEMPLATE_NOT_FOUND: 'Modelo não encontrado.',
+  PARAM_INVALID: 'Confira os números dos lembretes automáticos.',
+  SEGMENT_INVALID: 'Filtro inválido.',
 };
 export const message = (e: unknown) => {
   if (e instanceof ApiFail) return MESSAGES[e.code] ?? `Não foi possível concluir (${e.code}).`;

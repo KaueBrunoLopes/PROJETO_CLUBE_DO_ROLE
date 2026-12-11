@@ -44,9 +44,12 @@ jobs:
           EMAIL_API_KEY: ${{ secrets.HOMOLOG_EMAIL_API_KEY }}
           EMAIL_FROM: ${{ secrets.HOMOLOG_EMAIL_FROM }}
           ADMIN_BOOTSTRAP_EMAILS: ${{ secrets.HOMOLOG_ADMIN_BOOTSTRAP_EMAILS }}
+          # Painel "Uso e limites" (DEC-062): token SÓ de leitura (Account Analytics: Read) e o ID da conta.
+          CF_ANALYTICS_TOKEN: ${{ secrets.HOMOLOG_CF_ANALYTICS_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           node -e '
-            const keys = ["DATA_ENC_KEY","ASAAS_API_KEY","ASAAS_WEBHOOK_TOKEN","GOOGLE_CLIENT_ID","GOOGLE_CLIENT_SECRET","TURNSTILE_SITE_KEY","TURNSTILE_SECRET","EMAIL_API_KEY","EMAIL_FROM","ADMIN_BOOTSTRAP_EMAILS"];
+            const keys = ["DATA_ENC_KEY","ASAAS_API_KEY","ASAAS_WEBHOOK_TOKEN","GOOGLE_CLIENT_ID","GOOGLE_CLIENT_SECRET","TURNSTILE_SITE_KEY","TURNSTILE_SECRET","EMAIL_API_KEY","EMAIL_FROM","ADMIN_BOOTSTRAP_EMAILS","CF_ANALYTICS_TOKEN","CF_ACCOUNT_ID"];
             const out = Object.fromEntries(keys.filter(k => process.env[k]).map(k => [k, process.env[k]]));
             require("fs").writeFileSync(process.env.RUNNER_TEMP + "/secrets.json", JSON.stringify(out));
             console.log("Segredos enviados:", Object.keys(out).join(", ") || "nenhum");
@@ -75,6 +78,13 @@ jobs:
           echo "Chave Resend: HTTP $code"
           jq -c '[.data[]? | {name, status}]' /tmp/dom.json 2>/dev/null || true
           jq -r '.message? // empty' /tmp/dom.json 2>/dev/null || true
+      - name: Conferir as métricas da Cloudflare (só leitura)
+        env:
+          CF_ANALYTICS_TOKEN: ${{ secrets.HOMOLOG_CF_ANALYTICS_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          [ -n "$CF_ANALYTICS_TOKEN" ] || { echo "Sem HOMOLOG_CF_ANALYTICS_TOKEN: o painel Uso e limites mostra só e-mails e tamanho do banco."; exit 0; }
+          CF_LIVE=1 npx vitest run tests/live || echo "A consulta de métricas falhou (ver acima); a publicação segue."
       - name: Conferir o Asaas sandbox (só leitura)
         env:
           ASAAS_API_KEY: ${{ secrets.HOMOLOG_ASAAS_API_KEY }}

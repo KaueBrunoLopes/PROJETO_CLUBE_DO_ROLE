@@ -1,3 +1,4 @@
+import { isFinanceViewer } from './repasse';
 import { z } from 'zod';
 import type { Env } from '../lib/env';
 import { appOrigin } from '../lib/env';
@@ -100,6 +101,7 @@ export async function me(env: Env, auth: Auth | null) {
     termsAccepted: !!accepted, termsVersion: terms?.value,
     roles: a.roles, admin: isAdmin(a) ? { mfaEnabled: !!mfa?.enabled_at, mfaOk: !!a.session.mfa_at } : null,
     operatorLocations: operatorLocations(a).length,
+    financeViewer: await isFinanceViewer(env, a.user.id),
     entitlements: ents.results, now: now(),
   });
 }

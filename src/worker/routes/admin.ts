@@ -14,6 +14,9 @@ import { resolveMapsLink, suggestFromAddress } from '../lib/geo';
 import { computeMetrics } from '../lib/metrics';
 import { catalogoVisualRoute } from './catalogo-visual';
 import { archiveSuggestion, getEngagement, pushFirstPublished, sendCityPush, setEngagementSettings } from './admin-engajamento';
+import { repasseRoute } from './repasse';
+import { adminInfraRoute } from './admin-infra';
+import * as CL from './admin-clientes';
 import { exportWaitlist, getSaleSettings, notifyWaitlist, setSaleSettings } from './venda';
 import { deletePartnerLead, exportPartnerLeads, listPartnerLeads, setPartnerLeadStatus } from './parceria';
 
@@ -658,6 +661,8 @@ export async function adminRoute(env: Env, request: Request, auth: Auth | null, 
   if (r0 === 'catalog' && m === 'GET') return listCatalog(ctx);
   const visual = catalogoVisualRoute(ctx, m, r0, r1, r2);
   if (visual) return visual;
+  const infra = adminInfraRoute(ctx, m, r0, r1);
+  if (infra) return infra;
   if (r0 === 'partners') { if (m === 'POST' && !r1) return savePartner(ctx); if (m === 'PUT' && r1) return savePartner(ctx, r1); }
   if (r0 === 'locations') {
     if (m === 'POST' && !r1) return saveLocation(ctx); if (m === 'PUT' && r1 && !r2) return saveLocation(ctx, r1);
@@ -682,6 +687,7 @@ export async function adminRoute(env: Env, request: Request, auth: Auth | null, 
   }
   if (r0 === 'promos') { if (m === 'GET') return listPromos(ctx); if (m === 'POST' && !r1) return createPromo(ctx); if (m === 'POST' && r1 && r2 === 'active') return setPromoActive(ctx, r1); }
   if (r0 === 'redemptions') { if (m === 'GET') return listRedemptions(ctx); if (m === 'POST' && r1 && r2 === 'reverse') return reverseRoute(ctx, r1); }
+  if (r0 === 'repasse') return repasseRoute(env, request, a, seg.slice(1), true);
   if (r0 === 'metrics' && m === 'GET') return metrics(ctx);
   if (r0 === 'audit' && m === 'GET') return listAudit(ctx);
   if (r0 === 'settings' && r1 === 'terms' && m === 'POST') return setTermsVersion(ctx);
@@ -690,6 +696,15 @@ export async function adminRoute(env: Env, request: Request, auth: Auth | null, 
   if (r0 === 'settings' && r1 === 'engagement' && m === 'POST') return setEngagementSettings(ctx);
   if (r0 === 'push' && r1 === 'send' && m === 'POST') return sendCityPush(ctx);
   if (r0 === 'suggestions' && r1 === 'archive' && m === 'POST') return archiveSuggestion(ctx);
+  if (r0 === 'clientes') {
+    if (m === 'GET' && !r1) return CL.clientesLista(ctx);
+    if (m === 'GET' && r1 === 'resumo') return CL.clientesResumo(ctx);
+    if (m === 'GET' && r1 === 'historico') return CL.clientesHistorico(ctx);
+    if (m === 'POST' && r1 === 'previa') return CL.clientesPrevia(ctx);
+    if (m === 'POST' && r1 === 'enviar') return CL.clientesEnviar(ctx);
+  }
+  if (r0 === 'modelos') { if (m === 'GET' && !r1) return CL.modelosLista(ctx); if (m === 'POST' && !r1) return CL.modeloSalvar(ctx); if (m === 'PUT' && r1) return CL.modeloSalvar(ctx, r1); if (m === 'DELETE' && r1) return CL.modeloExcluir(ctx, r1); }
+  if (r0 === 'automacoes') { if (m === 'GET') return CL.automacoesGet(ctx); if (m === 'POST') return CL.automacoesSalvar(ctx); }
   if (r0 === 'sale' && m === 'GET' && !r1) return getSaleSettings(ctx);
   if (r0 === 'settings' && r1 === 'sale' && m === 'POST') return setSaleSettings(ctx);
   if (r0 === 'waitlist' && r1 === 'export' && m === 'GET') return exportWaitlist(ctx);

@@ -227,3 +227,11 @@ O clube já funciona em papel. A versão digital precisa receber o que existe, s
 ## 9. Relação com o kit de fundação (PR #1)
 
 O PR #1 (rascunho) traz uma fundação técnica com caixa de entrada de webhook Asaas, sessões e testes. Ele é coerente com esta arquitetura, mas usa numeração própria de documentos (`docs/07-GLOSSARIO.md`, `docs/01-DECISOES.md`). A consolidação final segue a numeração do Prompt Mestre (este arquivo é o 07 oficial) e será feita sem duplicar fonte de verdade quando o PR #1 for revisado.
+
+## Uso da Cloudflare e avisos de limite (DEC-062, 11/12/2026)
+- Painel Tooru › **Uso e limites** (`#/admin/sistema`). Código: `src/worker/lib/infra.ts`, `src/worker/routes/admin-infra.ts`, `src/web/pages/AdminInfra.tsx`, migration `0010_infra`.
+- A rotina de 5 min lê no máximo 1 vez por hora a GraphQL Analytics API (`workersInvocationsAdaptive`, `d1AnalyticsAdaptiveGroups`, `d1StorageAdaptiveGroups`, `r2*AdaptiveGroups`) com token **só de leitura** (Account › Account Analytics › Read) no segredo `CF_ANALYTICS_TOKEN` e o ID da conta em `CF_ACCOUNT_ID`. São 2 chamadas externas por leitura.
+- Sem token, a tela mostra o contador próprio de e-mails (`infra_counters`) e o tamanho do banco (`meta.size_after` do D1).
+- Os limites são da conta: homologação e produção somam. Grátis: diários, zeram 00:00 UTC (20h em MS). Pago: mensais, no dia da assinatura (configurável); passar do incluído gera cobrança, não queda.
+- Avisos: atenção/crítico por percentual (padrão 70/90), projeção acima do limite, acessos que estouraram CPU, erros ≥5% na última hora e 3 falhas seguidas de leitura. Chave única por métrica/nível/período (`infra_alerts.dedupe_key`): um e-mail/notificação por período.
+- Conferência real: o workflow de homologação roda `CF_LIVE=1 npx vitest run tests/live` quando o segredo `HOMOLOG_CF_ANALYTICS_TOKEN` existe.
