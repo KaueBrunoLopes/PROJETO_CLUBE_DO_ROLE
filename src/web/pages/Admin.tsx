@@ -7,6 +7,7 @@ import { Badge, brl, date, dateTime, ErrorBox, Field, go, Loading, useAction, us
 import type { Me } from './Comprar';
 import { Indicadores } from './Indicadores';
 import { AdminVenda } from './AdminVenda';
+import { AdminInfra, InfraAviso } from './AdminInfra';
 import { EscopoBar, EscopoProvider, useEscopo } from '../escopo';
 import { AdminClientes } from './AdminClientes';
 
@@ -14,10 +15,10 @@ type Row = Record<string, unknown>;
 const SECTIONS: Array<[string, string]> = [
   ['metricas', 'Indicadores'], ['edicoes', 'Cidades e edições'], ['catalogo', 'Parceiros e ofertas'], ['importar', 'Importar planilha'],
   ['operadores', 'Atendentes'], ['assinantes', 'Assinantes'], ['clientes', 'Clientes e engajamento'], ['compras', 'Compras'], ['cupons', 'Cupons de desconto'],
-  ['resgates', 'Resgates'], ['venda', 'Página de vendas'], ['engajamento', 'Notificações e sugestões'], ['auditoria', 'Auditoria'], ['config', 'Configurações'],
+  ['resgates', 'Resgates'], ['venda', 'Página de vendas'], ['engajamento', 'Notificações e sugestões'], ['sistema', 'Uso e limites'], ['auditoria', 'Auditoria'], ['config', 'Configurações'],
 ];
 /** Telas que valem para todas as cidades (o filtro global não muda nada nelas). */
-const SEM_FILTRO = new Set(['importar', 'auditoria', 'config']);
+const SEM_FILTRO = new Set(['importar', 'sistema', 'auditoria', 'config']);
 const DAYS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 const hhmm = (m: number | null) => (m === null ? '' : `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
 const toMin = (v: string) => { if (!v) return null; const [h, m] = v.split(':').map(Number); return h! * 60 + m!; };
@@ -32,6 +33,7 @@ export function Admin({ me, section, reloadMe }: { me: Me; section?: string; rel
     <div className="admin">
       <nav className="side" aria-label="Seções do painel">{SECTIONS.map(([k, l]) => <a key={k} href={`#/admin/${k}`} className={s === k ? 'on' : ''}>{l}</a>)}</nav>
       <div className="content">
+        <InfraAviso section={s} />
         <EscopoBar aplica={!SEM_FILTRO.has(s)} />
         {s === 'metricas' && <Indicadores />}
         {s === 'edicoes' && <Edicoes />}
@@ -45,6 +47,7 @@ export function Admin({ me, section, reloadMe }: { me: Me; section?: string; rel
         {s === 'resgates' && <Resgates />}
         {s === 'venda' && <AdminVenda />}
         {s === 'engajamento' && <Engajamento />}
+        {s === 'sistema' && <AdminInfra />}
         {s === 'auditoria' && <Auditoria />}
         {s === 'config' && <Config />}
       </div>
