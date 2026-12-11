@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { get, post } from '../api';
 import { Badge, date, ErrorBox, Field, Loading, useAction, useLoad } from '../ui';
+import { useEscopo } from '../escopo';
 
 /** Painel: página de vendas (DEC-050, 052, 054). Instagram do clube, economia estimada e lista "Avise-me". */
 type Sale = {
@@ -10,6 +11,7 @@ type Sale = {
 
 export function AdminVenda() {
   const l = useLoad(() => get<Sale>('/api/admin/sale'));
+  const scope = useEscopo();
   const [cfg, setCfg] = useState<Sale['settings'] | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const a = useAction();
@@ -54,7 +56,7 @@ export function AdminVenda() {
       <p className="muted">Quem pediu aviso enquanto a venda estava fechada. O aviso é único e, depois do envio, os e-mails são apagados (LGPD). Só é possível enviar com edição à venda.</p>
       {l.data && (
         <table><thead><tr><th>Cidade</th><th>Inscritos</th><th>Desde</th><th /></tr></thead>
-          <tbody>{l.data.waitlist.map(w => (
+          <tbody>{l.data.waitlist.filter(w => !scope.city || w.city_id === scope.city).map(w => (
             <tr key={w.city_id}><td>{w.city}</td><td><Badge>{w.n}</Badge></td><td>{w.first_at ? date(w.first_at) : '—'}</td>
               <td>{w.n > 0 && <><button className="link" onClick={() => exportCsv(w.city_id)}>Exportar CSV</button> <button className="link" onClick={() => notify(w)}>Avisar que abriu</button></>}</td></tr>
           ))}</tbody></table>

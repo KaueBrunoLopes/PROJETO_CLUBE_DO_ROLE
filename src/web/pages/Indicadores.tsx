@@ -1,8 +1,9 @@
 // Painel de indicadores do admin (Tooru). Filtros numa linha no topo valem para tudo abaixo.
 // Fonte: GET /api/admin/metrics (agregado, sem dado pessoal). DEC-008b, DEC-040, DEC-042 (sem comparação com o impresso).
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { get } from '../api';
 import { Badge, ErrorBox, Loading, Tabs, dateTime, useLoad } from '../ui';
+import { useEscopo } from '../escopo';
 import { BarList, Delta, Funnel, Heatmap, Kpi, Panel, TrendChart, downloadCsv, fmtBRL, fmtDay, fmtDuration, fmtInt, fmtMonth, fmtPct } from '../indicadores';
 
 type Group = 'day' | 'week' | 'month';
@@ -27,7 +28,6 @@ export type Metrics = {
   gifts: { issued: number; redeemed: number; waiting: number };
   health: Record<string, number | null>;
 };
-type City = { id: string; name: string };
 type Edition = { id: string; city_id: string; city: string; name: string; validFrom: string; validUntil: string; saleStart: string };
 
 const PRESETS: Array<[string, string]> = [['7', '7 dias'], ['30', '30 dias'], ['90', '90 dias'], ['mes', 'Este mês'], ['edicao', 'Edição inteira'], ['livre', 'Escolher datas']];
@@ -38,16 +38,15 @@ const shift = (d: string, n: number) => { const x = new Date(`${d}T00:00:00Z`); 
 const ratio = (a: number, b: number) => (b ? a / b : 0);
 
 export function Indicadores() {
-  const cities = useLoad(() => get<{ cities: City[] }>('/api/admin/cities'));
-  const eds = useLoad(() => get<{ editions: Edition[] }>('/api/admin/editions'));
-  const [city, setCity] = useState('');
-  const [edition, setEdition] = useState('');
+  // Cidade e campanha vêm do filtro global do painel (barra no topo).
+  const { city, edition, editions } = useEscopo();
   const [preset, setPreset] = useState('30');
   const [custom, setCustom] = useState({ from: shift(todayLocal(), -29), to: todayLocal() });
   const [group, setGroup] = useState<Group>('day');
   const [tab, setTab] = useState<'geral' | 'vendas' | 'uso' | 'parceiros' | 'operacao'>('geral');
+  useEffect(() => { if (!edition && preset === 'edicao') setPreset('30'); }, [edition]);
 
-  const ed = eds.data?.editions.find(e => e.id === edition);
+  const ed = (editions as Edition[]).find(e => e.id === edition);
   const range = useMemo(() => {
     const t = todayLocal();
     if (preset === 'livre') return custom;
@@ -59,7 +58,6 @@ export function Indicadores() {
   const qs = new URLSearchParams({ from: range.from, to: range.to, group, ...(city ? { city } : {}), ...(edition ? { edition } : {}) }).toString();
   const m = useLoad(() => get<Metrics>(`/api/admin/metrics?${qs}`), [qs]);
   const d = m.data;
-  const edOptions = (eds.data?.editions ?? []).filter(e => !city || e.city_id === city);
 
   return (
     <section className="stack indicadores">
@@ -68,13 +66,11 @@ export function Indicadores() {
         {d && <button className="btn quiet small" onClick={() => exportSummary(d)}>Exportar resumo (CSV)</button>}
       </div>
       <div className="filters" role="group" aria-label="Filtros dos indicadores">
-        <label className="field">Período<select value={preset} onChange={e => setPreset(e.target.value)}>{PRESETS.map(([k, l]) => <option key={k} value={k} disabled={k === 'edicao' && !edition}>{l}{k === 'edicao' && !edition ? ' (escolha a edição)' : ''}</option>)}</select></label>
+        <label className="field">Período<select value={preset} onChange={e => setPreset(e.target.value)}>{PRESETS.map(([k, l]) => <option key={k} value={k} disabled={k === 'edicao' && !edition}>{l}{k === 'edicao' && !edition ? ' (escolha a campanha no topo)' : ''}</option>)}</select></label>
         {preset === 'livre' && <>
           <label className="field">De<input type="date" value={custom.from} max={custom.to} onChange={e => setCustom(c => ({ ...c, from: e.target.value }))} /></label>
           <label className="field">Até<input type="date" value={custom.to} min={custom.from} onChange={e => setCustom(c => ({ ...c, to: e.target.value }))} /></label>
         </>}
-        <label className="field">Cidade<select value={city} onChange={e => { setCity(e.target.value); setEdition(''); if (preset === 'edicao') setPreset('30'); }}><option value="">Todas</option>{cities.data?.cities.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-        <label className="field">Edição<select value={edition} onChange={e => { setEdition(e.target.value); if (!e.target.value && preset === 'edicao') setPreset('30'); }}><option value="">Todas</option>{edOptions.map(e => <option key={e.id} value={e.id}>{e.city} · {e.name}</option>)}</select></label>
         <label className="field">Agrupar por<select value={group} onChange={e => setGroup(e.target.value as Group)}><option value="day">Dia</option><option value="week">Semana</option><option value="month">Mês</option></select></label>
       </div>
       <Tabs value={tab} onChange={setTab} items={[['geral', 'Visão geral'], ['vendas', 'Vendas'], ['uso', 'Assinantes e uso'], ['parceiros', 'Parceiros e ofertas'], ['operacao', 'Operação']]} />
