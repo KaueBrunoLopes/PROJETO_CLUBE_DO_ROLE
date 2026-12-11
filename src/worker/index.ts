@@ -10,6 +10,7 @@ import * as P from './routes/app';
 import * as O from './routes/operator';
 import { partnerPhoto } from './routes/catalogo-visual';
 import { adminRoute } from './routes/admin';
+import { partnerRepasseRoute } from './routes/repasse';
 import * as I from './routes/indicadores';
 import { asaasWebhook } from './routes/webhook';
 import * as E from './routes/engajamento';
@@ -125,6 +126,10 @@ export async function handleApi(env: Env, request: Request, ctx: ExecutionContex
     if (!url.pathname.startsWith('/api/webhooks/')) checkOrigin(env, request);
     if (url.pathname.startsWith('/api/admin/')) {
       const r = await adminRoute(env, request, await loadAuth(env, request), url.pathname);
+      return r ?? json({ error: 'NOT_FOUND' }, 404);
+    }
+    if (url.pathname.startsWith('/api/repasse/')) {
+      const r = await partnerRepasseRoute(env, request, await loadAuth(env, request), url.pathname);
       return r ?? json({ error: 'NOT_FOUND' }, 404);
     }
     let methodMismatch = false;

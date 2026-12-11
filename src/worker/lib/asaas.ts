@@ -26,6 +26,15 @@ export const PaymentSchema = z.object({
   externalReference: z.string().optional().nullable(),
   installment: z.string().optional().nullable(),
   deleted: z.boolean().optional(),
+  // Relatório de repasse (DEC-063): líquido real depois da taxa e datas da cobrança.
+  netValue: z.number().optional().nullable(),
+  installmentNumber: z.number().int().optional().nullable(),
+  invoiceNumber: z.union([z.string(), z.number()]).optional().nullable(),
+  confirmedDate: z.string().optional().nullable(),
+  paymentDate: z.string().optional().nullable(),
+  creditDate: z.string().optional().nullable(),
+  estimatedCreditDate: z.string().optional().nullable(),
+  anticipated: z.boolean().optional().nullable(),
 }).passthrough();
 export type AsaasPayment = z.infer<typeof PaymentSchema>;
 
@@ -70,6 +79,24 @@ export async function getPayment(env: Env, id: string): Promise<AsaasPayment> {
 }
 export async function refundPayment(env: Env, id: string, description: string): Promise<void> {
   await call(env, `/payments/${encodeURIComponent(id)}/refund`, { method: 'POST', body: JSON.stringify({ description: description.slice(0, 200) }) });
+}
+
+/** Extrato (GET /financialTransactions, docs.asaas.com "Recuperar extrato", consultado em 11/12/2026). Só leitura. */
+export const StatementItemSchema = z.object({
+  id: z.union([z.string(), z.number()]).optional().nullable(),
+  value: z.number(),
+  balance: z.number().optional().nullable(),
+  type: z.string().optional().nullable(),
+  date: z.string(),
+  description: z.string().optional().nullable(),
+  paymentId: z.string().optional().nullable(),
+}).passthrough();
+export type AsaasStatementItem = z.infer<typeof StatementItemSchema>;
+export async function listFinancialTransactions(env: Env, startDate: string, finishDate: string, offset: number): Promise<{ data: AsaasStatementItem[]; hasMore: boolean }> {
+  const q = new URLSearchParams({ startDate, finishDate, offset: String(offset), limit: '100', order: 'asc' });
+  const res = z.object({ data: z.array(StatementItemSchema), hasMore: z.boolean().optional() }).passthrough()
+    .parse(await call(env, `/financialTransactions?${q}`));
+  return { data: res.data, hasMore: res.hasMore ?? res.data.length === 100 };
 }
 
 export const PAID = new Set(['CONFIRMED', 'RECEIVED', 'RECEIVED_IN_CASH']);
