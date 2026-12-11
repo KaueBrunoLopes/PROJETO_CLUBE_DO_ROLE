@@ -12,6 +12,9 @@ import { adminRoute } from './routes/admin';
 import * as I from './routes/indicadores';
 import { asaasWebhook } from './routes/webhook';
 import * as E from './routes/engajamento';
+import { joinWaitlist } from './routes/venda';
+import { injectSeo, loadSeo, robotsTxt, sitemapXml } from './lib/seo';
+import { appOrigin } from './lib/env';
 import { drainPush, enqueueUserPushStmt, pushSetting } from './lib/push';
 
 const SECURITY_HEADERS: Record<string, string> = {
@@ -41,6 +44,7 @@ on('GET', '/api/public/config', env => P.publicConfig(env));
 on('GET', '/api/public/cities', env => P.publicCities(env));
 on('GET', '/api/public/catalog', (env, r) => P.publicCatalog(env, r));
 on('POST', '/api/public/visit', (env, r) => I.countVisit(env, r));
+on('POST', '/api/public/waitlist', (env, r) => joinWaitlist(env, r));
 
 on('POST', '/api/auth/email/start', (env, r) => A.startEmailLogin(env, r));
 on('POST', '/api/auth/email/verify', (env, r) => A.verifyEmailLogin(env, r));
@@ -139,12 +143,38 @@ export async function cleanup(env: Env) {
   ]);
 }
 
+/** Fora de produção, nada entra no Google (DEC-049 item 7): cabeçalho em todas as respostas. */
+function noindex(env: Env, r: Response): Response {
+  if (env.APP_ENV === 'production') return r;
+  const h = new Headers(r.headers); h.set('X-Robots-Tag', 'noindex, nofollow');
+  return new Response(r.body, { status: r.status, statusText: r.statusText, headers: h });
+}
+
+/** "/" recebe as metatags de compartilhamento/Google; robots.txt e sitemap.xml variam por ambiente. */
+async function serveAsset(env: Env, request: Request, url: URL): Promise<Response> {
+  const production = env.APP_ENV === 'production';
+  const origin = appOrigin(env, request);
+  const text = (body: string, type: string) => new Response(body, { headers: { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'public, max-age=3600' } });
+  if (url.pathname === '/robots.txt') return text(robotsTxt(origin, production), 'text/plain');
+  if (url.pathname === '/sitemap.xml') return production ? text(sitemapXml(origin), 'application/xml') : new Response('Not found', { status: 404 });
+  const res = await env.ASSETS!.fetch(request);
+  if ((url.pathname !== '/' && url.pathname !== '/index.html') || request.method !== 'GET' || !res.ok || !res.headers.get('content-type')?.includes('text/html')) return res;
+  try {
+    const html = injectSeo(await res.text(), await loadSeo(env), origin, production);
+    const h = new Headers(res.headers); h.delete('content-length'); h.delete('etag'); h.set('cache-control', 'no-cache');
+    return new Response(html, { status: res.status, headers: h });
+  } catch (e) {
+    console.error('seo', (e as Error)?.message);
+    return env.ASSETS!.fetch(request);
+  }
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/api/')) return secured(await handleApi(env, request, ctx), true);
     if (!env.ASSETS) return secured(json({ error: 'NOT_FOUND' }, 404), true);
-    return secured(await env.ASSETS.fetch(request), false);
+    return secured(noindex(env, await serveAsset(env, request, url)), false);
   },
   async scheduled(_c: ScheduledController, env: Env, ctx: ExecutionContext) {
     const step = (name: string, f: () => Promise<unknown>) => f().catch(e => console.error('cron', name, (e as Error)?.message));

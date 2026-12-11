@@ -13,6 +13,7 @@ import { isShortMapsLink, isValidLatLng, parseCoordinates, parseRadiusOptions } 
 import { resolveMapsLink, suggestFromAddress } from '../lib/geo';
 import { computeMetrics } from '../lib/metrics';
 import { archiveSuggestion, getEngagement, pushFirstPublished, sendCityPush, setEngagementSettings } from './admin-engajamento';
+import { exportWaitlist, getSaleSettings, notifyWaitlist, setSaleSettings } from './venda';
 
 type Ctx = { env: Env; request: Request; auth: Auth; url: URL };
 const DateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -642,5 +643,9 @@ export async function adminRoute(env: Env, request: Request, auth: Auth | null, 
   if (r0 === 'settings' && r1 === 'engagement' && m === 'POST') return setEngagementSettings(ctx);
   if (r0 === 'push' && r1 === 'send' && m === 'POST') return sendCityPush(ctx);
   if (r0 === 'suggestions' && r1 === 'archive' && m === 'POST') return archiveSuggestion(ctx);
+  if (r0 === 'sale' && m === 'GET' && !r1) return getSaleSettings(ctx);
+  if (r0 === 'settings' && r1 === 'sale' && m === 'POST') return setSaleSettings(ctx);
+  if (r0 === 'waitlist' && r1 === 'export' && m === 'GET') return exportWaitlist(ctx);
+  if (r0 === 'waitlist' && r1 === 'notify' && m === 'POST') return notifyWaitlist(ctx);
   return null;
 }
