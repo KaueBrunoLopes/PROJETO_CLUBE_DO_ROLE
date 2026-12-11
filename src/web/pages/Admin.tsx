@@ -10,7 +10,7 @@ type Row = Record<string, unknown>;
 const SECTIONS: Array<[string, string]> = [
   ['metricas', 'Indicadores'], ['edicoes', 'Cidades e edições'], ['catalogo', 'Parceiros e ofertas'], ['importar', 'Importar planilha'],
   ['operadores', 'Atendentes'], ['assinantes', 'Assinantes'], ['compras', 'Compras'], ['cupons', 'Cupons de desconto'],
-  ['resgates', 'Resgates'], ['auditoria', 'Auditoria'], ['config', 'Configurações'],
+  ['resgates', 'Resgates'], ['engajamento', 'Notificações e sugestões'], ['auditoria', 'Auditoria'], ['config', 'Configurações'],
 ];
 const DAYS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 const hhmm = (m: number | null) => (m === null ? '' : `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
@@ -34,6 +34,7 @@ export function Admin({ me, section, reloadMe }: { me: Me; section?: string; rel
         {s === 'compras' && <Compras />}
         {s === 'cupons' && <Promos />}
         {s === 'resgates' && <Resgates />}
+        {s === 'engajamento' && <Engajamento />}
         {s === 'auditoria' && <Auditoria />}
         {s === 'config' && <Config />}
       </div>
@@ -506,6 +507,70 @@ function Auditoria() {
       <ErrorBox error={l.error} />
       <table><thead><tr><th>Quando</th><th>Quem</th><th>Ação</th><th>Objeto</th></tr></thead>
         <tbody>{l.data?.events.map(e => <tr key={e.id}><td>{dateTime(e.at)}</td><td>{e.actor ?? 'sistema'}</td><td>{e.action}</td><td title={e.data_json ?? ''}>{e.entity} {e.entity_id ?? ''}</td></tr>)}</tbody></table>
+    </section>
+  );
+}
+
+// ---------- Notificações, selo Nova e sugestões (DEC-044, 045, 047) ----------
+type Eng = {
+  settings: { newOfferDays: number; pushNewOffer: boolean; pushExpiry: boolean };
+  push: { devices: number; users: number; activeUsers: number; pending: number };
+  suggestions: Array<{ city_id: string; city: string; normalized: string; name: string; n: number; last_at: number; notes: string | null }>;
+};
+function Engajamento() {
+  const l = useLoad(() => get<Eng>('/api/admin/engagement'));
+  const cities = useLoad(() => get<{ cities: City[] }>('/api/admin/cities'));
+  const [cfg, setCfg] = useState<Eng['settings'] | null>(null);
+  const [msg, setMsg] = useState({ cityId: '', title: '', body: '' });
+  const [sent, setSent] = useState<string | null>(null);
+  const a = useAction();
+  useEffect(() => { if (l.data && !cfg) setCfg(l.data.settings); }, [l.data]);
+  const city = msg.cityId || cities.data?.cities[0]?.id || '';
+  const saveCfg = async (e: React.FormEvent) => { e.preventDefault(); if (await a.run(() => post('/api/admin/settings/engagement', cfg))) l.reload(); };
+  const send = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!window.confirm(`Enviar "${msg.title}" para os assinantes ativos com notificações ligadas?`)) return;
+    const r = await a.run(() => post<{ queued: number }>('/api/admin/push/send', { cityId: city, title: msg.title, body: msg.body }));
+    if (r) { setSent(`Enviado para ${r.queued} ${r.queued === 1 ? 'aparelho' : 'aparelhos'}. A entrega acontece nos próximos minutos.`); setMsg({ cityId: msg.cityId, title: '', body: '' }); l.reload(); }
+  };
+  const archive = async (s: Eng['suggestions'][number]) => { if (await a.run(() => post('/api/admin/suggestions/archive', { cityId: s.city_id, normalized: s.normalized }))) l.reload(); };
+  const p = l.data?.push;
+  return (
+    <section className="stack">
+      <h1 className="h2">Notificações e sugestões</h1>
+      <ErrorBox error={l.error ?? a.error} />
+      {l.loading && !l.data && <Loading />}
+      {p && <p className="muted">{p.devices} {p.devices === 1 ? 'aparelho inscrito' : 'aparelhos inscritos'} ({p.activeUsers} {p.activeUsers === 1 ? 'assinante ativo' : 'assinantes ativos'}){p.pending ? ` · ${p.pending} na fila de envio` : ''}. Notificação é gratuita: usa o serviço do próprio navegador.</p>}
+      {cfg && (
+        <form className="card stack narrow" onSubmit={saveCfg}>
+          <h2 className="h3">Parâmetros</h2>
+          <Field label='Selo "Nova" por quantos dias' help="Conta a partir da primeira publicação da oferta, só depois do início da edição. 0 desliga o selo.">
+            <input type="number" min={0} max={90} value={cfg.newOfferDays} onChange={e => setCfg({ ...cfg, newOfferDays: Math.max(0, Math.min(90, Number(e.target.value) || 0)) })} />
+          </Field>
+          <label className="check"><input type="checkbox" checked={cfg.pushNewOffer} onChange={e => setCfg({ ...cfg, pushNewOffer: e.target.checked })} /> Avisar por notificação quando uma oferta for publicada pela primeira vez</label>
+          <label className="check"><input type="checkbox" checked={cfg.pushExpiry} onChange={e => setCfg({ ...cfg, pushExpiry: e.target.checked })} /> Avisar por notificação 15 dias antes do fim do acesso (além do e-mail)</label>
+          <button className="btn primary" disabled={a.busy}>Salvar parâmetros</button>
+        </form>
+      )}
+      <form className="card stack narrow" onSubmit={send}>
+        <h2 className="h3">Enviar aviso</h2>
+        <p className="muted">Vai para os assinantes ativos da cidade que ligaram as notificações. Use com moderação.</p>
+        {(cities.data?.cities.length ?? 0) > 1 && <Field label="Cidade"><select value={city} onChange={e => setMsg({ ...msg, cityId: e.target.value })}>{cities.data!.cities.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>}
+        <Field label="Título" help={`${msg.title.length}/60`}><input maxLength={60} value={msg.title} placeholder="Ex.: Feriado com rolê garantido" onChange={e => setMsg({ ...msg, title: e.target.value })} /></Field>
+        <Field label="Texto" help={`${msg.body.length}/180`}><input maxLength={180} value={msg.body} placeholder="Ex.: Veja quem abre amanhã e já separa seus cupons." onChange={e => setMsg({ ...msg, body: e.target.value })} /></Field>
+        <button className="btn primary" disabled={!city || msg.title.trim().length < 3 || msg.body.trim().length < 3 || a.busy}>Enviar aviso</button>
+        {sent && <p role="status">{sent}</p>}
+      </form>
+      <h2 className="h3">Lugares sugeridos pelos clientes</h2>
+      <p className="muted">Pedidos iguais são agrupados pelo nome. Arquive quando já tiver tratado.</p>
+      {l.data && !l.data.suggestions.length && <p className="muted">Nenhuma sugestão por enquanto.</p>}
+      {!!l.data?.suggestions.length && (
+        <table><thead><tr><th>Lugar</th><th>Pedidos</th><th>Comentários</th><th>Último</th><th /></tr></thead>
+          <tbody>{l.data.suggestions.map(s => (
+            <tr key={s.city_id + s.normalized}><td>{s.name}{(cities.data?.cities.length ?? 0) > 1 ? ` · ${s.city}` : ''}</td><td><Badge>{s.n}</Badge></td><td>{s.notes ?? ''}</td><td>{date(s.last_at)}</td>
+              <td><button className="link" onClick={() => archive(s)}>Arquivar</button></td></tr>
+          ))}</tbody></table>
+      )}
     </section>
   );
 }

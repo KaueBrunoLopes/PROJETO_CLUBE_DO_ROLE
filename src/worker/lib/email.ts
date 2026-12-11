@@ -49,7 +49,7 @@ export function enqueueEmailStmt(db: D1Database, kind: string, dedupeKey: string
 }
 
 export async function drainOutbox(env: Env, max = 20): Promise<number> {
-  const rows = await env.DB.prepare("SELECT id,payload_json,attempts FROM outbox WHERE status='PENDING' AND next_attempt_at<=? ORDER BY next_attempt_at LIMIT ?")
+  const rows = await env.DB.prepare("SELECT id,payload_json,attempts FROM outbox WHERE kind<>'PUSH' AND status='PENDING' AND next_attempt_at<=? ORDER BY next_attempt_at LIMIT ?")
     .bind(now(), max).all<{ id: string; payload_json: string; attempts: number }>();
   let sent = 0;
   for (const row of rows.results) {

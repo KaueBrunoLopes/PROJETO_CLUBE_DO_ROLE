@@ -10,7 +10,7 @@ import { decryptText } from '../lib/crypto';
 import { editionOnSale, quote, redeemGift, requestRefund, startPurchase, type Edition } from '../lib/billing';
 import { activeEntitlement, issueChallenge, receiptByChallenge } from '../lib/redeem';
 import { describeBenefit, type OfferType } from '../../shared/offers';
-import { describeDays, formatMinutes, isWithinSchedule } from '../../shared/schedule';
+import { describeDays, formatMinutes, isValidToday, isWithinSchedule } from '../../shared/schedule';
 import { DEFAULT_MAP_STYLE, DEFAULT_RADIUS_KM, parseRadiusOptions } from '../../shared/geo';
 
 export async function publicConfig(env: Env) {
@@ -146,20 +146,28 @@ export async function memberOffers(env: Env, request: Request, auth: Auth | null
   const ent = await activeEntitlement(env.DB, a.user.id, city!.id);
   if (!ent) fail(403, 'NO_ACTIVE_ACCESS');
   const offers = await env.DB.prepare(
-    `SELECT o.id,v.title,v.type,v.value,v.cap_cents,v.eligible_items,v.excluded_items,v.days_mask,v.start_min,v.end_min,v.min_people,v.usage_limit,v.ref_value_cents,v.rules_text,
+    `SELECT o.id,v.title,v.type,v.value,v.cap_cents,v.eligible_items,v.excluded_items,v.days_mask,v.start_min,v.end_min,v.min_people,v.usage_limit,v.ref_value_cents,v.rules_text,o.published_at,
+      EXISTS(SELECT 1 FROM favorites f WHERE f.user_id=? AND f.offer_id=o.id) favorite,
       p.id partner_id,p.name partner,p.description partner_description,p.instagram,cat.name category,
       (SELECT COUNT(*) FROM redemptions r WHERE r.user_id=? AND r.offer_id=o.id AND r.edition_id=? AND r.reversed_at IS NULL) used
      FROM offers o JOIN offer_versions v ON v.id=o.current_version_id JOIN partners p ON p.id=o.partner_id JOIN categories cat ON cat.id=p.category_id
      WHERE o.city_id=? AND o.status='PUBLISHED' AND p.active=1 ORDER BY cat.sort,p.name,v.title`)
-    .bind(a.user.id, ent!.edition_id, city!.id).all<Record<string, unknown> & { id: string; type: OfferType; value: number | null; cap_cents: number | null; days_mask: number; start_min: number | null; end_min: number | null; used: number; usage_limit: number }>();
+    .bind(a.user.id, a.user.id, ent!.edition_id, city!.id).all<Record<string, unknown> & { id: string; type: OfferType; value: number | null; cap_cents: number | null; days_mask: number; start_min: number | null; end_min: number | null; used: number; usage_limit: number; published_at: number | null; favorite: number }>();
   const locs = await env.DB.prepare(
     `SELECT ol.offer_id,l.id,l.name,l.address,l.district,l.hours,l.phone,l.lat,l.lng FROM offer_locations ol JOIN locations l ON l.id=ol.location_id JOIN offers o ON o.id=ol.offer_id
      WHERE o.city_id=? AND l.active=1`).bind(city!.id).all<{ offer_id: string; id: string; name: string; address: string; district: string | null; hours: string | null; phone: string | null; lat: number | null; lng: number | null }>();
   const t = now();
+  // DEC-044: "Nova" = publicada nos últimos N dias (painel) e depois do início da edição, para o catálogo de abertura não sair todo como novo.
+  const days = Number((await env.DB.prepare("SELECT value FROM settings WHERE key='new_offer_days'").first<{ value: string }>())?.value ?? 15);
+  const edFrom = (await env.DB.prepare('SELECT valid_from FROM editions WHERE id=?').bind(ent!.edition_id).first<{ valid_from: number }>())?.valid_from ?? 0;
+  const newSince = Math.max(t - Math.max(0, days) * 86400000, edFrom);
   return json({
     city: city!.name, editionId: ent!.edition_id, validUntil: ent!.valid_until,
     offers: offers.results.map(o => ({
       ...o,
+      favorite: !!o.favorite,
+      isNew: days > 0 && o.published_at !== null && o.published_at > newSince,
+      validToday: isValidToday(o, t, city!.timezone),
       benefit: describeBenefit(o.type, o.value, o.cap_cents),
       when: `${describeDays(o.days_mask)}${o.start_min !== null && o.end_min !== null ? `, das ${formatMinutes(o.start_min)} às ${formatMinutes(o.end_min)}` : ''}`,
       availableNow: isWithinSchedule(o, t, city!.timezone),

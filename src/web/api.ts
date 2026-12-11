@@ -38,6 +38,9 @@ const MESSAGES: Record<string, string> = {
   BAD_ORIGIN: 'Recarregue a página e tente de novo.',
   NOT_CONFIGURED: 'Serviço em configuração.',
   INTERNAL: 'Algo deu errado. Tente de novo.',
+  PUSH_ENDPOINT_NOT_ALLOWED: 'Este navegador não é compatível com as notificações do clube.',
+  OFFER_NOT_FOUND: 'Este benefício não está mais disponível.',
+  CITY_NOT_FOUND: 'Cidade não encontrada.',
 };
 export const message = (e: unknown) => {
   if (e instanceof ApiFail) return MESSAGES[e.code] ?? `Não foi possível concluir (${e.code}).`;

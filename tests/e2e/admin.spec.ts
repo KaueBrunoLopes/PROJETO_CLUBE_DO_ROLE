@@ -21,4 +21,13 @@ test('admin passa pelo MFA, cria edição com datas locais e vê indicadores', a
   await page.getByRole('button', { name: 'Salvar' }).click();
   await expect(page.getByRole('cell', { name: /Edição 2027/ })).toBeVisible();
   await expect(page.getByRole('cell', { name: '05/01/2027 a 30/11/2027' })).toBeVisible();
+
+  // Notificações e sugestões (DEC-044, 045, 047): parâmetros e aviso manual.
+  await page.getByRole('link', { name: 'Notificações e sugestões' }).click();
+  await expect(page.getByLabel('Selo "Nova" por quantos dias')).toHaveValue('15');
+  await page.getByLabel('Selo "Nova" por quantos dias').fill('10');
+  await page.getByRole('button', { name: 'Salvar parâmetros' }).click();
+  await expect(page.getByText(/aparelhos? inscritos?/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Enviar aviso' })).toBeDisabled();
+  if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/06-admin-notificacoes.png`, fullPage: true });
 });

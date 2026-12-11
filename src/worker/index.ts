@@ -11,6 +11,8 @@ import * as O from './routes/operator';
 import { adminRoute } from './routes/admin';
 import * as I from './routes/indicadores';
 import { asaasWebhook } from './routes/webhook';
+import * as E from './routes/engajamento';
+import { drainPush, enqueueUserPushStmt, pushSetting } from './lib/push';
 
 const SECURITY_HEADERS: Record<string, string> = {
   'X-Content-Type-Options': 'nosniff',
@@ -60,6 +62,11 @@ on('GET', '/api/offers', withAuth((env, r, a) => P.memberOffers(env, r, a)));
 on('POST', '/api/offers/([A-Za-z0-9_-]+)/challenge', withAuth((env, r, a, m) => P.createChallenge(env, r, a, m[1]!)));
 on('GET', '/api/challenges/([A-Za-z0-9_-]+)', withAuth((env, _r, a, m) => P.challengeStatus(env, a, m[1]!)));
 on('GET', '/api/redemptions', withAuth((env, _r, a) => P.myRedemptions(env, a)));
+on('POST', '/api/favorites/([A-Za-z0-9_-]+)', withAuth((env, r, a, m) => E.setFavorite(env, r, a, m[1]!)));
+on('POST', '/api/suggestions', withAuth((env, r, a) => E.suggestPlace(env, r, a)));
+on('GET', '/api/push/key', withAuth((env, _r, a) => E.pushKey(env, a)));
+on('POST', '/api/push/subscribe', withAuth((env, r, a) => E.pushSubscribe(env, r, a)));
+on('POST', '/api/push/unsubscribe', withAuth((env, r, a) => E.pushUnsubscribe(env, r, a)));
 
 on('GET', '/api/operator/me', withAuth((env, _r, a) => O.operatorMe(env, a)));
 on('POST', '/api/operator/lookup', withAuth((env, r, a) => O.operatorLookup(env, r, a)));
@@ -104,17 +111,20 @@ export async function handleApi(env: Env, request: Request, ctx: ExecutionContex
 export async function queueExpiryNotices(env: Env, days = 15): Promise<number> {
   const t = now();
   const rows = await env.DB.prepare(
-    `SELECT e.id,e.valid_until,u.email,u.name,c.name city,c.timezone FROM entitlements e JOIN users u ON u.id=e.user_id JOIN cities c ON c.id=e.city_id
+    `SELECT e.id,e.user_id,e.valid_until,u.email,u.name,c.name city,c.timezone FROM entitlements e JOIN users u ON u.id=e.user_id JOIN cities c ON c.id=e.city_id
      WHERE e.status='ACTIVE' AND e.valid_until>? AND e.valid_until<=? LIMIT 200`,
-  ).bind(t, t + days * 86400000).all<{ id: string; valid_until: number; email: string; name: string | null; city: string; timezone: string }>();
+  ).bind(t, t + days * 86400000).all<{ id: string; user_id: string; valid_until: number; email: string; name: string | null; city: string; timezone: string }>();
   if (!rows.results.length) return 0;
-  await env.DB.batch(rows.results.map(r => {
+  // DEC-045: também por notificação, se o tipo estiver ligado no painel (a deduplicação evita repetir a cada rodada).
+  const push = await pushSetting(env, 'push_expiry');
+  await env.DB.batch(rows.results.flatMap(r => {
     const m = layout('Seu Clube do Rolê está perto de vencer', [
       `Olá${r.name ? `, ${r.name.split(' ')[0]}` : ''}!`,
       `Seu acesso ao Clube do Rolê ${r.city} vale até ${formatDate(r.valid_until - 1, r.timezone)}.`,
       'Aproveite os benefícios e fique de olho na próxima edição.',
     ]);
-    return enqueueEmailStmt(env.DB, 'EXPIRY_NOTICE', `expiry:${r.id}`, { to: r.email, subject: 'Seu Clube do Rolê está perto de vencer', ...m });
+    const mail = enqueueEmailStmt(env.DB, 'EXPIRY_NOTICE', `expiry:${r.id}`, { to: r.email, subject: 'Seu Clube do Rolê está perto de vencer', ...m });
+    return push ? [mail, enqueueUserPushStmt(env.DB, r.user_id, `pushexp:${r.id}`, { title: 'Seu Clube do Rolê está perto de vencer', body: `Vale até ${formatDate(r.valid_until - 1, r.timezone)}. Aproveite os cupons que faltam!`, url: '/#/conta', tag: 'vencimento' })] : [mail];
   }));
   return rows.results.length;
 }
@@ -143,6 +153,7 @@ export default {
       await step('reconcile', () => reconcile(env, 30));
       await step('expiry', () => queueExpiryNotices(env));
       await step('outbox', () => drainOutbox(env, 50));
+      await step('push', () => drainPush(env, 40));
       await step('cleanup', () => cleanup(env));
     })());
   },

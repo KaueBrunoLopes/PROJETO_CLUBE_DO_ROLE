@@ -30,3 +30,5 @@ INSERT OR IGNORE INTO users(id,email,name,created_at) VALUES('usr_demo_ana','ana
 INSERT OR IGNORE INTO entitlements(id,user_id,edition_id,city_id,source,status,valid_from,valid_until,created_at,updated_at)
   VALUES('ent_demo_ana','usr_demo_ana','edi_demo','cty_tl','COURTESY','ACTIVE',(strftime('%s','now')-86400)*1000,(strftime('%s','now')+86400*90)*1000,0,0);
 INSERT OR IGNORE INTO user_roles(id,user_id,role,location_id,granted_at) VALUES('rol_demo_op','usr_demo_op','OPERATOR','loc_demo1',0),('rol_demo_adm','usr_demo_adm','ADMIN',NULL,0);
+-- Selo "Nova" (DEC-044): uma oferta fictícia publicada há 1 hora, depois do início da edição demo.
+UPDATE offers SET published_at=(strftime('%s','now')-3600)*1000 WHERE id='ofr_demo3';

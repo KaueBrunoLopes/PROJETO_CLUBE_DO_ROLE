@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import QRCode from 'qrcode';
 import { get, post } from '../api';
 import { brl, date, dateTime, go, useAction, useLoad } from '../ui';
@@ -7,20 +8,45 @@ import { Icon } from '../icons';
 import { TermsGate, type Me } from './Comprar';
 import { Bairros, ComoChegar, Mapa, PertoBar, distanceLabel, districtsOf, usePerto, useGeoConfig, type MapPoint, type Perto } from '../perto';
 import { byProximity, distanceKm, isValidLatLng } from '../../shared/geo';
+import { usePush } from '../push';
+import { useInstalar } from '../instalar';
 
 type Offer = {
-  id: string; title: string; type: string; value: number | null; benefit: string; when: string; availableNow: boolean; remaining: number; usage_limit: number; partner: string; partner_description: string | null;
+  id: string; title: string; type: string; value: number | null; benefit: string; when: string; availableNow: boolean; validToday: boolean; isNew: boolean; favorite: boolean; remaining: number; usage_limit: number; partner: string; partner_description: string | null;
   instagram: string | null; category: string; min_people: number | null; eligible_items: string | null; excluded_items: string | null; rules_text: string | null; ref_value_cents: number | null;
   locations: Array<{ id: string; name: string; address: string; district: string | null; hours: string | null; phone: string | null; lat: number | null; lng: number | null }>;
 };
 type Receipt = { receiptCode: string; at: number; offerTitle: string; partner: string; location: string; useNumber: number; usageLimit: number };
 type Ent = Me['entitlements'][number];
 
+/** Favoritos (DEC-046): troca na hora na tela e grava na conta; se falhar, volta como estava. */
+type Favs = { is: (o: Offer) => boolean; toggle: (o: Offer) => void };
+function useFavs(): Favs {
+  const [over, setOver] = useState<Record<string, boolean>>({});
+  const is = useCallback((o: Offer) => over[o.id] ?? o.favorite, [over]);
+  const toggle = useCallback((o: Offer) => {
+    const on = !(over[o.id] ?? o.favorite);
+    setOver(m => ({ ...m, [o.id]: on }));
+    post(`/api/favorites/${o.id}`, { on }).catch(() => setOver(m => ({ ...m, [o.id]: !on })));
+  }, [over]);
+  return { is, toggle };
+}
+function FavButton({ o, favs, big }: { o: Offer; favs: Favs; big?: boolean }) {
+  const on = favs.is(o);
+  return (
+    <button type="button" className={`cr-fav${big ? ' big' : ''}`} aria-pressed={on} aria-label={on ? `Tirar ${o.partner} dos favoritos` : `Favoritar ${o.partner}`}
+      onClick={e => { e.stopPropagation(); favs.toggle(o); }}>
+      <Icon name="heart" size={big ? 22 : 20} />
+    </button>
+  );
+}
+
 /** Área do assinante (V2): Início, Compras, Usar cupom, Histórico e Conta, com navegação flutuante. */
 export function Conta({ me, tab, reloadMe, logout }: { me: Me; tab?: string; reloadMe: () => void; logout: () => void }) {
   const [open, setOpen] = useState<Offer | null>(null);
   // Fica no topo para não perder a localização ao abrir e fechar uma oferta (só em memória, DEC-037).
   const perto = usePerto();
+  const favs = useFavs();
   if (!me.termsAccepted) return <TermsGate me={me} onDone={reloadMe} />;
   const active = me.entitlements.find(e => e.status === 'ACTIVE' && e.valid_from <= me.now && me.now < e.valid_until);
   // Comprou uma edição que ainda não começou: o acesso já é dele, só passa a valer na data da edição (definida no painel).
@@ -30,10 +56,10 @@ export function Conta({ me, tab, reloadMe, logout }: { me: Me; tab?: string; rel
   const on: NavTab = t === 'presente' ? 'perfil' : t;
   const first = me.user.name?.split(' ')[0];
   // Oferta aberta: tela própria, sem a navegação (botão fixo embaixo); o cupom é sempre Noite.
-  if (open) return <Detalhe offer={open} onBack={() => setOpen(null)} perto={perto} />;
+  if (open) return <Detalhe offer={open} onBack={() => setOpen(null)} perto={perto} favs={favs} />;
   return (
     <CrApp nav={<BottomNav on={on} />}>
-      {(t === 'inicio' || t === 'cupons') && <Inicio me={me} first={first} active={active} upcoming={upcoming} suspended={suspended} onOpen={setOpen} lista={t === 'cupons'} perto={perto} />}
+      {(t === 'inicio' || t === 'cupons') && <Inicio me={me} first={first} active={active} upcoming={upcoming} suspended={suspended} onOpen={setOpen} lista={t === 'cupons'} perto={perto} favs={favs} />}
       {t === 'compras' && <><Head title="Compras" lifted /><div className="cr-scroll lift"><Compras /></div></>}
       {t === 'uso' && <Uso />}
       {t === 'perfil' && <Perfil me={me} plan={active ?? upcoming} logout={logout} />}
@@ -42,7 +68,7 @@ export function Conta({ me, tab, reloadMe, logout }: { me: Me; tab?: string; rel
   );
 }
 
-function Inicio({ me, first, active, upcoming, suspended, onOpen, lista, perto }: { me: Me; first?: string; active?: Ent; upcoming?: Ent; suspended: boolean; onOpen: (o: Offer) => void; lista: boolean; perto: Perto }) {
+function Inicio({ me, first, active, upcoming, suspended, onOpen, lista, perto, favs }: { me: Me; first?: string; active?: Ent; upcoming?: Ent; suspended: boolean; onOpen: (o: Offer) => void; lista: boolean; perto: Perto; favs: Favs }) {
   const [q, setQ] = useState('');
   const city = (active ?? upcoming ?? me.entitlements[0])?.city;
   return (
@@ -61,7 +87,8 @@ function Inicio({ me, first, active, upcoming, suspended, onOpen, lista, perto }
             {city && <span className="cidade"><Icon name="pin" size={14} />{city}</span>}
           </label>
         )}
-        {active ? <Catalogo citySlug={active.city_slug} q={q} onOpen={onOpen} until={active.valid_until} edition={active.edition} lista={lista} perto={perto} />
+        {!lista && <Convite />}
+        {active ? <Catalogo citySlug={active.city_slug} q={q} onOpen={onOpen} until={active.valid_until} edition={active.edition} lista={lista} perto={perto} favs={favs} />
           : upcoming ? <>
             <div className="cr-destaque"><div><div className="k">Acesso garantido</div><div className="m" style={{ textAlign: 'left' }}>{upcoming.edition} · {upcoming.city}</div></div><span className="v">{date(upcoming.valid_from)}</span></div>
             <p className="cr-alert">Sua assinatura está confirmada. Os cupons ficam disponíveis a partir de {date(upcoming.valid_from)}. <a className="cr-link" href="#/">Ver parceiros</a></p>
@@ -80,19 +107,21 @@ function Inicio({ me, first, active, upcoming, suspended, onOpen, lista, perto }
 }
 
 const livre = (o: Offer) => o.availableNow && o.remaining > 0;
-function Catalogo({ citySlug, q, onOpen, until, edition, lista, perto }: { citySlug: string; q: string; onOpen: (o: Offer) => void; until: number; edition: string; lista: boolean; perto: Perto }) {
+function Catalogo({ citySlug, q, onOpen, until, edition, lista, perto, favs }: { citySlug: string; q: string; onOpen: (o: Offer) => void; until: number; edition: string; lista: boolean; perto: Perto; favs: Favs }) {
   const l = useLoad(() => get<{ city: string; offers: Offer[] }>(`/api/offers?city=${citySlug}`), [citySlug]);
   const geo = useGeoConfig();
   const [cat, setCat] = useState<string | null>(null);
   const [bairro, setBairro] = useState<string | null>(null);
   const [agora, setAgora] = useState(false);
+  const [hoje, setHoje] = useState(false);
+  const [soFav, setSoFav] = useState(false);
   const [radius, setRadius] = useState<number | null>(null);
   const [view, setView] = useState<'lista' | 'mapa'>('lista');
   const offers = l.data?.offers ?? [];
   const cats = useMemo(() => [...new Set(offers.map(o => o.category))], [offers]);
   const bairros = useMemo(() => districtsOf(offers.flatMap(o => o.locations)), [offers]);
   const filtered = offers.filter(o => (!cat || o.category === cat) && (!q || `${o.title} ${o.partner}`.toLowerCase().includes(q.toLowerCase()))
-    && (!bairro || o.locations.some(x => x.district?.trim() === bairro)) && (!agora || livre(o)));
+    && (!bairro || o.locations.some(x => x.district?.trim() === bairro)) && (!agora || livre(o)) && (!hoje || (o.validToday && o.remaining > 0)) && (!soFav || favs.is(o)));
   // DEC-038: a ordem do admin vale até a pessoa tocar em "Perto de mim"; aí ordena pela unidade mais próxima.
   const near = perto.status === 'on' && perto.origin ? byProximity(filtered, perto.origin, o => o.locations, radius) : null;
   const shown = near ? near.map(n => n.item) : filtered;
@@ -100,29 +129,40 @@ function Catalogo({ citySlug, q, onOpen, until, edition, lista, perto }: { cityS
   const now = offers.filter(livre).length;
   if (l.loading && !l.data) return <CrLoading />;
   if (l.error) return <CrError error={l.error} onRetry={l.reload} />;
-  const filtrando = !!near || agora || !!bairro;
-  // Cada oferta aparece uma vez só: as disponíveis agora em destaque, o resto na lista.
-  const destaque = lista || filtrando ? [] : shown.filter(livre).slice(0, 6);
-  const resto = shown.filter(o => !destaque.includes(o));
+  const filtrando = !!near || agora || hoje || soFav || !!bairro;
+  const temFav = offers.some(o => favs.is(o));
+  // Cada oferta aparece uma vez só: novidades (DEC-044), depois as disponíveis agora em destaque, o resto na lista.
+  const novas = lista || filtrando ? [] : shown.filter(o => o.isNew && o.remaining > 0).slice(0, 8);
+  const destaque = lista || filtrando ? [] : shown.filter(o => livre(o) && !novas.includes(o)).slice(0, 6);
+  const resto = shown.filter(o => !destaque.includes(o) && !novas.includes(o));
   if (!near) resto.sort((a, b) => Number(livre(b)) - Number(livre(a)));
   return (
     <>
       {cats.length > 1 && <Categorias cats={cats} on={cat} set={setCat} />}
-      <PertoBar perto={perto} radii={geo.radiusKm} radius={radius} setRadius={setRadius} agora={agora} setAgora={setAgora} view={view} setView={setView} />
+      <PertoBar perto={perto} radii={geo.radiusKm} radius={radius} setRadius={setRadius} agora={agora} setAgora={setAgora} view={view} setView={setView}
+        extra={<>
+          <button type="button" className="cr-chip" aria-pressed={hoje} onClick={() => setHoje(!hoje)}><Icon name="calendar" size={16} />Vale hoje</button>
+          {(temFav || soFav) && <button type="button" className="cr-chip" aria-pressed={soFav} onClick={() => setSoFav(!soFav)}><Icon name="heart" size={16} />Favoritos</button>}
+        </>} />
       {perto.status !== 'on' && <Bairros all={bairros} on={bairro} set={setBairro} />}
       {view === 'mapa' && <Mapa points={mapPoints(shown, onOpen)} origin={perto.origin} styleUrl={geo.mapStyle} city={l.data?.city} />}
       {lista
         ? <Passos items={['Escolha o benefício', 'Gere o código no balcão', 'O atendente confirma']} />
         : <div className="cr-destaque"><div><div className="k">{now ? 'Pra usar agora' : 'Na sua assinatura'}</div><div className="v">{now || offers.length}</div></div><span className="m">{edition}<br />até {date(until - 1)}</span></div>}
+      {view === 'lista' && novas.length > 0 && <>
+        <div className="cr-sec"><h2>Novidades</h2></div>
+        <div className="cr-carousel">{novas.map(o => <OfferCard key={o.id} o={o} onOpen={onOpen} />)}</div>
+      </>}
       {view === 'lista' && destaque.length > 0 && <>
         <div className="cr-sec"><h2>Em destaque</h2></div>
         <div className="cr-carousel">{destaque.map(o => <OfferCard key={o.id} o={o} onOpen={onOpen} />)}</div>
       </>}
       {view === 'lista' && resto.length > 0 && <>
-        <div className="cr-sec"><h2>{near ? 'Mais perto de você' : lista ? 'Benefícios' : destaque.length ? 'Mais benefícios' : 'Benefícios'}</h2><span className="cr-caption cr-muted">{shown.length} de {offers.length}</span></div>
-        <div className="cr-stack">{resto.map(o => <OfferRow key={o.id} o={o} onOpen={onOpen} km={km.get(o.id)} />)}</div>
+        <div className="cr-sec"><h2>{near ? 'Mais perto de você' : soFav ? 'Seus favoritos' : hoje ? 'Valem hoje' : lista ? 'Benefícios' : destaque.length || novas.length ? 'Mais benefícios' : 'Benefícios'}</h2><span className="cr-caption cr-muted">{shown.length} de {offers.length}</span></div>
+        <div className="cr-stack">{resto.map(o => <OfferRow key={o.id} o={o} onOpen={onOpen} km={km.get(o.id)} fav={favs.is(o)} />)}</div>
       </>}
-      {!shown.length && <p className="cr-muted" style={{ textAlign: 'center' }}>Nenhum benefício encontrado.</p>}
+      {!shown.length && <p className="cr-muted" style={{ textAlign: 'center' }}>{soFav ? 'Toque no coração de um benefício para guardar aqui.' : hoje ? 'Nenhum benefício vale mais hoje.' : 'Nenhum benefício encontrado.'}</p>}
+      {!lista && <SugerirLugar citySlug={citySlug} />}
     </>
   );
 }
@@ -136,6 +176,7 @@ function OfferCard({ o, onOpen }: { o: Offer; onOpen: (o: Offer) => void }) {
       <span className={`arte bg-${cor}`}>
         <span className="cr-grafite" aria-hidden="true">{grafite(o.partner)}</span>
         <span className={`cr-selo ${cor === 'sol' || cor === 'ceu' ? 'bg-brasa' : 'bg-sol'}`} style={{ transform: `rotate(${cor === 'spray' ? 8 : -10}deg)` }}><span className="v">{v}</span>{r && <span className="r">{r}</span>}</span>
+        {o.isNew && <span className="cr-nova">Nova</span>}
       </span>
       <span className="info"><b>{o.partner}</b><span>{o.title}{o.locations[0]?.district ? ` · ${o.locations[0].district}` : ''}</span></span>
     </button>
@@ -155,7 +196,14 @@ function mapPoints(offers: Offer[], onOpen: (o: Offer) => void): MapPoint[] {
   return [...by.values()];
 }
 
-function OfferRow({ o, onOpen, km }: { o: Offer; onOpen: (o: Offer) => void; km?: number | null }) {
+/** Situação do cupom agora (DEC-043): disponível, mais tarde hoje ou fora do horário. */
+function Situacao({ o }: { o: Offer }) {
+  if (o.remaining === 0) return <Tag>Usado</Tag>;
+  if (o.availableNow) return <Tag tone="ok">Disponível</Tag>;
+  if (o.validToday) return <Tag tone="hot">Mais tarde hoje</Tag>;
+  return <Tag>Fora do horário</Tag>;
+}
+function OfferRow({ o, onOpen, km, fav }: { o: Offer; onOpen: (o: Offer) => void; km?: number | null; fav?: boolean }) {
   return (
     <button type="button" className="cr-orow" onClick={() => onOpen(o)} disabled={o.remaining === 0}>
       <span className={`tile bg-${arte(o.partner)}`} aria-hidden="true">{seal(o.type, o.value)[0]}</span>
@@ -164,7 +212,9 @@ function OfferRow({ o, onOpen, km }: { o: Offer; onOpen: (o: Offer) => void; km?
         <span className="meta">{km !== undefined && km !== null && <span className="cr-dist">{distanceLabel(km)} · </span>}{o.title}{o.locations[0]?.district ? ` · ${o.locations[0].district}` : ''}</span>
         <span className="tags">
           <Tag tone="sol">{benefitTag(o.type, o.value)}</Tag>
-          {o.remaining === 0 ? <Tag>Usado</Tag> : o.availableNow ? <Tag tone="ok">Disponível</Tag> : <Tag>Fora do horário</Tag>}
+          {o.isNew && o.remaining > 0 && <Tag tone="spray">Nova</Tag>}
+          <Situacao o={o} />
+          {fav && <span className="cr-fav-mark" role="img" aria-label="Favorito"><Icon name="heart" size={16} /></span>}
         </span>
       </span>
       <Icon name="right" size={20} />
@@ -172,7 +222,7 @@ function OfferRow({ o, onOpen, km }: { o: Offer; onOpen: (o: Offer) => void; km?
   );
 }
 
-function Detalhe({ offer: o, onBack, perto }: { offer: Offer; onBack: () => void; perto: Perto }) {
+function Detalhe({ offer: o, onBack, perto, favs }: { offer: Offer; onBack: () => void; perto: Perto; favs: Favs }) {
   const [coupon, setCoupon] = useState<{ challengeId: string; qr: string; shortCode: string; expiresAt: number } | null>(null);
   const [confirm, setConfirm] = useState(false);
   const a = useAction();
@@ -186,7 +236,7 @@ function Detalhe({ offer: o, onBack, perto }: { offer: Offer; onBack: () => void
   const [v, r] = seal(o.type, o.value);
   return (
     <CrApp cta>
-      <Head tone="sol" back={onBack}>
+      <Head tone="sol" back={onBack} right={<FavButton o={o} favs={favs} big />}>
         <span className="cr-grafite-titulo" aria-hidden="true">{grafite(o.partner)}</span>
         <span className="cr-tagline">{o.category}</span>
         <div className="cr-selo-grande" aria-hidden="true"><span className="v">{v}</span>{r && <span className="r">{r}</span>}</div>
@@ -200,7 +250,8 @@ function Detalhe({ offer: o, onBack, perto }: { offer: Offer; onBack: () => void
         {loc && <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14, fontWeight: 600, marginTop: -8 }}><Icon name="pin" size={16} />{loc.address}{loc.district ? `, ${loc.district}` : ''}{dist(loc) !== null && <span className="cr-dist"> · {distanceLabel(dist(loc))}</span>}</span>}
         {loc && <ComoChegar loc={loc} />}
         <div className="cr-chips">
-          <span className="cr-chip"><Icon name="calendar" size={15} />{o.when}</span>
+          {o.isNew && <span className="cr-chip"><Icon name="sparkles" size={15} />Nova no clube</span>}
+          <span className="cr-chip"><Icon name="calendar" size={15} />{o.when}{!o.availableNow && o.validToday && o.remaining > 0 ? ' · vale mais tarde hoje' : ''}</span>
           <span className="cr-chip"><Icon name="ticket" size={15} />Usos nesta edição: {o.usage_limit - o.remaining} de {o.usage_limit}</span>
           {o.min_people && <span className="cr-chip"><Icon name="users" size={15} />Mínimo de {o.min_people} pessoas</span>}
         </div>
@@ -400,6 +451,7 @@ function Compras() {
 
 function Perfil({ me, plan, logout }: { me: Me; plan?: Ent; logout: () => void }) {
   const started = plan && plan.valid_from <= me.now;
+  const [sugerir, setSugerir] = useState(false);
   const l = useLoad(() => get<Resgates>('/api/redemptions'));
   return (
     <>
@@ -431,6 +483,8 @@ function Perfil({ me, plan, logout }: { me: Me; plan?: Ent; logout: () => void }
         <nav className="cr-list" aria-label="Conta">
           <a className="cr-row" href="#/conta/compras"><Icon name="card" /><div className="grow">Compras e pagamentos</div><Icon name="right" /></a>
           <a className="cr-row" href="#/conta/presente"><Icon name="gift" /><div className="grow">Ativar presente</div><Icon name="right" /></a>
+          {plan && <Notificacoes />}
+          {plan && <button className="cr-row" onClick={() => setSugerir(true)}><Icon name="plus" /><div className="grow">Sugerir um lugar para o clube</div><Icon name="right" /></button>}
           {me.operatorLocations > 0 && <a className="cr-row" href="#/parceiro"><Icon name="scan" /><div className="grow">Validar cupom (parceiro)</div><Icon name="right" /></a>}
           {me.admin && <a className="cr-row" href="#/admin"><Icon name="chart" /><div className="grow">Painel administrativo</div><Icon name="right" /></a>}
           <a className="cr-row" href="#/termos"><Icon name="shield" /><div className="grow">Privacidade e termos</div><Icon name="right" /></a>
@@ -438,7 +492,109 @@ function Perfil({ me, plan, logout }: { me: Me; plan?: Ent; logout: () => void }
         </nav>
         <Foot />
       </div>
+      {sugerir && plan && <SugestaoSheet citySlug={plan.city_slug} onClose={() => setSugerir(false)} />}
     </>
+  );
+}
+
+/** Linha "Notificações" da conta (DEC-045): liga/desliga neste aparelho. */
+function Notificacoes() {
+  const p = usePush();
+  if (p.state === 'unsupported') return null;
+  const sub = p.state === 'on' ? 'Ligadas neste aparelho' : p.state === 'install' ? 'No iPhone, instale o app na tela inicial para receber' : p.state === 'denied' ? 'Bloqueadas nas configurações do navegador' : 'Novidades e aviso de fim da edição';
+  return (
+    <div className="cr-row">
+      <Icon name="bell" />
+      <div className="grow"><span>Notificações</span><span className="sub">{p.error ?? sub}</span></div>
+      {(p.state === 'on' || p.state === 'off' || p.state === 'busy') && (
+        <button type="button" className="cr-switch" role="switch" aria-checked={p.state === 'on'} aria-label="Notificações neste aparelho" disabled={p.state === 'busy'}
+          onClick={() => (p.state === 'on' ? p.disable() : p.enable())}><span /></button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Convite ao entrar (pedido do Kaue, 11/12): primeiro adicionar à tela inicial; depois de instalado, ligar as notificações.
+ * Discreto, só com toque (nunca pede permissão sozinho) e não volta para quem instalou, ligou ou tocou em "Agora não".
+ */
+function Convite() {
+  const inst = useInstalar();
+  const p = usePush();
+  const [fechado, setFechado] = useState(() => ({ instalar: localStorage.getItem('cdr-convite-instalar') === '1', push: localStorage.getItem('cdr-push-convite') === '1' }));
+  const fechar = (k: 'instalar' | 'push') => { localStorage.setItem(k === 'instalar' ? 'cdr-convite-instalar' : 'cdr-push-convite', '1'); setFechado(f => ({ ...f, [k]: true })); };
+  if (inst.needed && !fechado.instalar) {
+    return (
+      <div className="cr-convite" role="region" aria-label="Adicionar à tela inicial">
+        <img src={LOGO} alt="" width={40} height={38} />
+        <div className="grow">
+          <b>Coloque o clube na tela inicial</b>
+          {inst.canPrompt
+            ? <span>Abre como app, num toque, e recebe os avisos de novidades.</span>
+            : inst.ios
+              ? <span>No Safari, toque em <b>Compartilhar</b> <Icon name="share" size={15} /> e depois em <b>Adicionar à Tela de Início</b>. Assim ele abre como app e pode receber notificações.</span>
+              : <span>No menu do navegador <b>⋮</b>, toque em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</span>}
+        </div>
+        <div className="acoes">
+          {inst.canPrompt && <button type="button" className="cr-btn cr-btn-primary" onClick={() => void inst.prompt()}>Instalar</button>}
+          <button type="button" className="cr-link" onClick={() => fechar('instalar')}>{inst.canPrompt ? 'Agora não' : 'Entendi'}</button>
+        </div>
+      </div>
+    );
+  }
+  if (fechado.push || p.state !== 'off') return null;
+  return (
+    <div className="cr-convite" role="region" aria-label="Notificações">
+      <Icon name="bell" size={22} />
+      <div className="grow"><b>Fique sabendo das novidades</b><span>Avisamos quando entra parceiro novo e antes da edição acabar.</span>{p.error && <span role="alert">{p.error}</span>}</div>
+      <div className="acoes">
+        <button type="button" className="cr-btn cr-btn-primary" onClick={() => void p.enable()}>Ativar</button>
+        <button type="button" className="cr-link" onClick={() => fechar('push')}>Agora não</button>
+      </div>
+    </div>
+  );
+}
+
+/** "Sugira um lugar" (DEC-047): fim do catálogo e na conta. */
+function SugerirLugar({ citySlug }: { citySlug: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <div className="cr-card sombra cr-pad cr-stack" style={{ alignItems: 'flex-start' }}>
+        <b className="cr-title" style={{ fontSize: 18 }}>Sentiu falta de algum lugar?</b>
+        <span className="cr-caption cr-muted">Conta pra gente onde você queria ver o clube. As sugestões ajudam a escolher os próximos parceiros.</span>
+        <button type="button" className="cr-btn cr-btn-quiet" onClick={() => setOpen(true)}><Icon name="plus" size={18} />Sugerir um lugar</button>
+      </div>
+      {open && <SugestaoSheet citySlug={citySlug} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+function SugestaoSheet({ citySlug, onClose }: { citySlug: string; onClose: () => void }) {
+  const [name, setName] = useState('');
+  const [note, setNote] = useState('');
+  const [done, setDone] = useState(false);
+  const a = useAction();
+  const send = async (e: React.FormEvent) => { e.preventDefault(); if (await a.run(() => post('/api/suggestions', { city: citySlug, name, note: note || undefined }))) setDone(true); };
+  // Fora da área rolável: senão a navegação flutuante fica por cima da folha.
+  return createPortal(
+    <div className="cr-sheet-back" onClick={onClose}>
+      <form className="cr-sheet" role="dialog" aria-modal="true" aria-label="Sugerir um lugar" onClick={e => e.stopPropagation()} onSubmit={send}>
+        <span className="alca" aria-hidden="true" />
+        {done ? <>
+          <h2 className="cr-h2">Valeu pela dica!</h2>
+          <p className="cr-muted" style={{ margin: 0, fontSize: 15 }}>Sua sugestão chegou para a equipe do clube.</p>
+          <button type="button" className="cr-btn cr-btn-primary cr-btn-block" onClick={onClose}>Fechar</button>
+        </> : <>
+          <h2 className="cr-h2">Sugerir um lugar</h2>
+          <label className="cr-field"><span>Nome do lugar</span><input value={name} maxLength={80} required autoFocus placeholder="Ex.: Pastelaria da Praça" onChange={e => setName(e.target.value)} /></label>
+          <label className="cr-field"><span>Por que ele? (opcional)</span><input value={note} maxLength={300} placeholder="Ex.: melhor pastel da cidade" onChange={e => setNote(e.target.value)} /></label>
+          <CrError error={a.error} />
+          <button className="cr-btn cr-btn-primary cr-btn-block" disabled={name.trim().length < 2 || a.busy}>{a.busy ? 'Enviando…' : 'Enviar sugestão'}</button>
+          <button type="button" className="cr-link" onClick={onClose}>Cancelar</button>
+        </>}
+      </form>
+    </div>,
+    document.body,
   );
 }
 
