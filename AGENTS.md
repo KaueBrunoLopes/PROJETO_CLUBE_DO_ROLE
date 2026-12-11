@@ -1,5 +1,5 @@
 # Instruções permanentes
-Leia docs/00-ESTADO-ATUAL.md, docs/01-DECISOES.md e docs/GUIA-DE-IMPLEMENTACAO.md antes de agir. O registro de decisões é a fonte de verdade; estados PROPOSTA/PENDENTE não equivalem a aprovação.
+Leia docs/00-ESTADO-ATUAL.md, docs/01-DECISOES.md e docs/GUIA-DE-IMPLEMENTACAO.md antes de agir. Publicação em produção segue só docs/14-SUBIDA-EM-PRODUCAO.md; operação e recuperação, docs/12. O registro de decisões é a fonte de verdade; estados PROPOSTA/PENDENTE não equivalem a aprovação.
 - Reutilize padrões, não dependências ou dados de outros projetos. Cloudflare, GitHub (repositório próprio; titularidade definitiva a verificar), domínio e Asaas independentes.
 - Não codificar preços, recorrência, regras de cupom, perfil final, reversões ou identidade antes da entrevista correspondente.
 - Entrevistar em blocos de 4–8 decisões numeradas, com opções, consequência e recomendação. Não repetir respostas. Registrar DEC-ID, evidência e data.
