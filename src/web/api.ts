@@ -44,6 +44,7 @@ const MESSAGES: Record<string, string> = {
   CATEGORY_EXISTS: 'Já existe uma categoria com esse nome.',
   PHOTO_TOO_BIG: 'A foto ficou grande demais. Tente outra imagem.',
   PHOTO_INVALID: 'Arquivo de imagem inválido. Use JPG, PNG ou WebP.',
+  INSTAGRAM_INVALID: 'Instagram inválido. Use o @perfil ou o link do perfil.',
   PHOTO_URL_INVALID: 'Use um link de imagem que comece com https://',
   NO_RECIPIENTS: 'Ninguém recebe esta mensagem com o filtro escolhido.',
   TOO_MANY_RECIPIENTS: 'Mais de 3.000 pessoas de uma vez. Divida por cidade ou filtro.',
