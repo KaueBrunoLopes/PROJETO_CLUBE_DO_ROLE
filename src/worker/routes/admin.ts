@@ -15,6 +15,7 @@ import { computeMetrics } from '../lib/metrics';
 import { catalogoVisualRoute } from './catalogo-visual';
 import { archiveSuggestion, getEngagement, pushFirstPublished, sendCityPush, setEngagementSettings } from './admin-engajamento';
 import { adminInfraRoute } from './admin-infra';
+import * as CL from './admin-clientes';
 import { exportWaitlist, getSaleSettings, notifyWaitlist, setSaleSettings } from './venda';
 
 type Ctx = { env: Env; request: Request; auth: Auth; url: URL };
@@ -692,6 +693,15 @@ export async function adminRoute(env: Env, request: Request, auth: Auth | null, 
   if (r0 === 'settings' && r1 === 'engagement' && m === 'POST') return setEngagementSettings(ctx);
   if (r0 === 'push' && r1 === 'send' && m === 'POST') return sendCityPush(ctx);
   if (r0 === 'suggestions' && r1 === 'archive' && m === 'POST') return archiveSuggestion(ctx);
+  if (r0 === 'clientes') {
+    if (m === 'GET' && !r1) return CL.clientesLista(ctx);
+    if (m === 'GET' && r1 === 'resumo') return CL.clientesResumo(ctx);
+    if (m === 'GET' && r1 === 'historico') return CL.clientesHistorico(ctx);
+    if (m === 'POST' && r1 === 'previa') return CL.clientesPrevia(ctx);
+    if (m === 'POST' && r1 === 'enviar') return CL.clientesEnviar(ctx);
+  }
+  if (r0 === 'modelos') { if (m === 'GET' && !r1) return CL.modelosLista(ctx); if (m === 'POST' && !r1) return CL.modeloSalvar(ctx); if (m === 'PUT' && r1) return CL.modeloSalvar(ctx, r1); if (m === 'DELETE' && r1) return CL.modeloExcluir(ctx, r1); }
+  if (r0 === 'automacoes') { if (m === 'GET') return CL.automacoesGet(ctx); if (m === 'POST') return CL.automacoesSalvar(ctx); }
   if (r0 === 'sale' && m === 'GET' && !r1) return getSaleSettings(ctx);
   if (r0 === 'settings' && r1 === 'sale' && m === 'POST') return setSaleSettings(ctx);
   if (r0 === 'waitlist' && r1 === 'export' && m === 'GET') return exportWaitlist(ctx);
