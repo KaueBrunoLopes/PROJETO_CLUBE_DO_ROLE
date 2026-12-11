@@ -41,6 +41,10 @@ const MESSAGES: Record<string, string> = {
   PUSH_ENDPOINT_NOT_ALLOWED: 'Este navegador não é compatível com as notificações do clube.',
   OFFER_NOT_FOUND: 'Este benefício não está mais disponível.',
   CITY_NOT_FOUND: 'Cidade não encontrada.',
+  CATEGORY_EXISTS: 'Já existe uma categoria com esse nome.',
+  PHOTO_TOO_BIG: 'A foto ficou grande demais. Tente outra imagem.',
+  PHOTO_INVALID: 'Arquivo de imagem inválido. Use JPG, PNG ou WebP.',
+  PHOTO_URL_INVALID: 'Use um link de imagem que comece com https://',
 };
 export const message = (e: unknown) => {
   if (e instanceof ApiFail) return MESSAGES[e.code] ?? `Não foi possível concluir (${e.code}).`;

@@ -1,0 +1,121 @@
+/* Cupom em ticket (DEC-055) e foto do parceiro (DEC-056). Identidade V2: só tokens.
+   O contorno e a sombra vêm de drop-shadow no .tk, então acompanham os recortes (meia-lua e picote rasgado). */
+.tk { --tk-contorno: var(--asfalto); --tk-sombra: var(--asfalto); --tk-canhoto: 92px; --tk-n: 11px;
+  position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; font: inherit; color: var(--asfalto); text-align: left;
+  filter: drop-shadow(2px 0 0 var(--tk-contorno)) drop-shadow(-2px 0 0 var(--tk-contorno)) drop-shadow(0 2px 0 var(--tk-contorno)) drop-shadow(0 -2px 0 var(--tk-contorno)) drop-shadow(4px 4px 0 var(--tk-sombra)); }
+button.tk { cursor: pointer; }
+button.tk:disabled { cursor: default; }
+button.tk:focus-visible { outline: 3px solid var(--ceu); outline-offset: 6px; }
+.noite .tk { --tk-contorno: transparent; --tk-sombra: var(--laranja); }
+.tk-forma { display: flex; position: relative; border-radius: 18px; }
+.tk-corpo { position: relative; flex: 1; min-width: 0; background: var(--papel); }
+.tk-canhoto { position: relative; flex: none; display: flex; align-items: center; justify-content: center; }
+
+/* intacto: uma peça só, com as meias-luas na linha do picote */
+.tk-forma:not(.rasgado) { overflow: hidden;
+  -webkit-mask: radial-gradient(circle var(--tk-n) at var(--tk-x) 0, #0000 calc(var(--tk-n) - .5px), #000 var(--tk-n)), radial-gradient(circle var(--tk-n) at var(--tk-x) 100%, #0000 calc(var(--tk-n) - .5px), #000 var(--tk-n));
+  -webkit-mask-composite: source-in;
+  mask: radial-gradient(circle var(--tk-n) at var(--tk-x) 0, #0000 calc(var(--tk-n) - .5px), #000 var(--tk-n)), radial-gradient(circle var(--tk-n) at var(--tk-x) 100%, #0000 calc(var(--tk-n) - .5px), #000 var(--tk-n));
+  mask-composite: intersect; }
+.tk-forma:not(.rasgado) > .tk-canhoto::before { content: ''; position: absolute; left: -1.5px; top: 16px; bottom: 16px; border-left: 3px dashed var(--asfalto); }
+.tk-forma:not(.rasgado) > .tk-canhoto.cor-asfalto::before { border-left-color: var(--giz-suave); }
+
+/* rasgado: duas peças, borda picotada onde destacou, canhoto torto */
+.tk-forma.rasgado { gap: 10px; }
+.tk-forma.rasgado > .tk-corpo { border-radius: 18px 0 0 18px;
+  -webkit-mask: linear-gradient(#000 0 0) left / calc(100% - 6px) 100% no-repeat, conic-gradient(from 45deg at left, #0000 90deg, #000 0) right / 6px 12px repeat-y;
+  mask: linear-gradient(#000 0 0) left / calc(100% - 6px) 100% no-repeat, conic-gradient(from 45deg at left, #0000 90deg, #000 0) right / 6px 12px repeat-y; }
+.tk-forma.rasgado > .tk-canhoto { border-radius: 0 18px 18px 0; transform: rotate(6deg) translate(2px, 5px); transform-origin: 0 0;
+  -webkit-mask: linear-gradient(#000 0 0) right / calc(100% - 6px) 100% no-repeat, conic-gradient(from 225deg at right, #0000 90deg, #000 0) left / 6px 12px repeat-y;
+  mask: linear-gradient(#000 0 0) right / calc(100% - 6px) 100% no-repeat, conic-gradient(from 225deg at right, #0000 90deg, #000 0) left / 6px 12px repeat-y; }
+
+/* cores do canhoto: tokens V2 lisos ou listrados (o selo creme garante a leitura em qualquer fundo) */
+.cor-sol { background: var(--sol); }
+.cor-laranja { background: var(--laranja); }
+.cor-brasa { background: var(--brasa); }
+.cor-spray { background: var(--spray); }
+.cor-ceu { background: var(--ceu); }
+.cor-asfalto { background: var(--asfalto); }
+.cor-sol-listras { background: repeating-linear-gradient(135deg, var(--sol) 0 12px, var(--laranja) 12px 20px); }
+.cor-ceu-listras { background: repeating-linear-gradient(135deg, var(--ceu) 0 12px, var(--spray) 12px 20px); }
+.cor-brasa-listras { background: repeating-linear-gradient(135deg, var(--brasa) 0 12px, var(--sol) 12px 20px); }
+.cor-spray-listras { background: repeating-linear-gradient(135deg, var(--spray) 0 12px, var(--ceu) 12px 20px); }
+
+.tk-selo { width: 62px; height: 62px; border-radius: 50%; background: var(--giz); border: var(--borda-adesivo); color: var(--asfalto); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: .9; text-align: center; transform: rotate(-10deg); flex: none; }
+.tk-selo .v { font: 400 19px/1 var(--font-numero); }
+.tk-selo .r { font: 800 9px/1.1 var(--font-texto); text-transform: uppercase; }
+.tk-selo.big { width: 84px; height: 84px; }
+.tk-selo.big .v { font-size: 26px; }
+.tk-selo.big .r { font-size: 11px; }
+
+/* mini (listas) */
+.tk.mini { --tk-x: calc(100% - var(--tk-canhoto)); }
+.tk.mini .tk-forma { min-height: 104px; }
+.tk.mini .tk-corpo { display: flex; align-items: center; gap: 12px; padding: 12px 14px 12px 12px; }
+.tk.mini .tk-canhoto { width: var(--tk-canhoto); }
+.tk-foto { width: 56px; height: 56px; border-radius: 14px; border: var(--borda-fina); object-fit: cover; flex: none; display: flex; align-items: center; justify-content: center; font: 400 20px/1 var(--font-numero); background: var(--linha); }
+.tk-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tk-txt b { font: 800 15px/1.25 var(--font-texto); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-txt .t { font: 600 14px/1.3 var(--font-texto); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.tk-txt .meta { font-size: 12px; line-height: 1.35; color: var(--tinta-suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-txt .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.tk-seta { position: absolute; right: calc(var(--tk-canhoto) + 6px); top: 8px; color: var(--tinta-suave); display: none; }
+.tk.mini.rasgado .tk-corpo, button.tk:disabled .tk-corpo { background: var(--giz); }
+
+/* carimbo de usado */
+.tk-carimbo { align-self: flex-start; margin-top: 6px; font: 400 15px/1 var(--font-marker); text-transform: uppercase; color: var(--spray); border: 3px solid currentColor; border-radius: 8px; padding: 4px 8px 3px; transform: rotate(-8deg); background: color-mix(in srgb, var(--papel) 80%, transparent); pointer-events: none; }
+.tk-carimbo.estorno { color: var(--danger); }
+
+/* grande (código e comprovante): canhoto em cima */
+.tk.grande { --tk-h: 112px; --tk-n: 13px; transform: rotate(-1deg); }
+.tk.grande .tk-forma { flex-direction: column; border-radius: 24px; }
+.tk.grande .tk-forma:not(.rasgado) {
+  -webkit-mask: radial-gradient(circle var(--tk-n) at 0 var(--tk-h), #0000 calc(var(--tk-n) - .5px), #000 var(--tk-n)), radial-gradient(circle var(--tk-n) at 100% var(--tk-h), #0000 calc(var(--tk-n) - .5px), #000 var(--tk-n));
+  -webkit-mask-composite: source-in;
+  mask: radial-gradient(circle var(--tk-n) at 0 var(--tk-h), #0000 calc(var(--tk-n) - .5px), #000 var(--tk-n)), radial-gradient(circle var(--tk-n) at 100% var(--tk-h), #0000 calc(var(--tk-n) - .5px), #000 var(--tk-n));
+  mask-composite: intersect; }
+.tk.grande .tk-canhoto { height: var(--tk-h); justify-content: flex-start; gap: 12px; padding: 0 18px; }
+.tk.grande .tk-forma:not(.rasgado) > .tk-canhoto::before { left: 20px; right: 20px; top: auto; bottom: -1.5px; border-left: 0; border-bottom: 3px dashed var(--asfalto); }
+.tk.grande .tk-forma:not(.rasgado) > .tk-canhoto.cor-asfalto::before { border-bottom-color: var(--giz-suave); }
+.tk-logo { width: 46px; height: 44px; object-fit: contain; transform: rotate(-6deg); flex: none; }
+.tk-cat { flex: 0 1 auto; min-width: 0; align-self: center; font: 400 17px/1.2 var(--font-marker); background: var(--asfalto); color: var(--sol); padding: 3px 10px; border-radius: 8px; transform: rotate(-2deg); justify-self: start; width: fit-content; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk.grande .tk-canhoto .tk-selo { margin-left: auto; }
+.tk.grande .tk-corpo { background: var(--giz); padding: 16px 20px 22px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.tk-cab { align-self: stretch; display: flex; flex-direction: column; gap: 2px; text-align: left; }
+.tk-cab b { font: 800 18px/1.25 var(--font-texto); }
+.tk-cab span { font: 600 14px/1.3 var(--font-texto); color: var(--tinta-suave); }
+.tk.grande .tk-forma.rasgado { gap: 12px; }
+.tk.grande .tk-forma.rasgado > .tk-canhoto { border-radius: 24px 24px 0 0; transform: rotate(-4deg) translate(-4px, -4px); transform-origin: 100% 100%;
+  -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 6px) no-repeat, conic-gradient(from 135deg at top, #0000 90deg, #000 0) bottom / 12px 6px repeat-x;
+  mask: linear-gradient(#000 0 0) top / 100% calc(100% - 6px) no-repeat, conic-gradient(from 135deg at top, #0000 90deg, #000 0) bottom / 12px 6px repeat-x; }
+.tk.grande .tk-forma.rasgado > .tk-corpo { border-radius: 0 0 24px 24px; padding-top: 22px;
+  -webkit-mask: linear-gradient(#000 0 0) bottom / 100% calc(100% - 6px) no-repeat, conic-gradient(from -45deg at bottom, #0000 90deg, #000 0) top / 12px 6px repeat-x;
+  mask: linear-gradient(#000 0 0) bottom / 100% calc(100% - 6px) no-repeat, conic-gradient(from -45deg at bottom, #0000 90deg, #000 0) top / 12px 6px repeat-x; }
+.tk.grande .tk-carimbo { align-self: center; font-size: 22px; padding: 6px 14px 5px; margin-top: 4px; }
+.noite .tk.grande .cr-muted { color: var(--tinta-suave); }
+
+/* amostra no painel */
+.tk-amostra { width: 64px; height: 76px; border-radius: 0 12px 12px 0; border: 2px solid var(--asfalto); border-left: 3px dashed var(--asfalto); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.tk-amostra .tk-selo { width: 46px; height: 46px; border-width: 2px; }
+.tk-amostra .tk-selo .v { font-size: 15px; }
+
+/* foto do parceiro nos cards (DEC-056) */
+.cr-ocard .arte .cr-foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cr-orow .tile.com-foto { padding: 0; overflow: hidden; }
+.cr-orow .tile .cr-foto { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cr-head > .cr-head-foto { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 0 0 var(--radius-cabecalho) var(--radius-cabecalho); }
+.cr-head > .cr-head-veu { position: absolute; inset: 0; z-index: 0; border-radius: 0 0 var(--radius-cabecalho) var(--radius-cabecalho); background: linear-gradient(180deg, color-mix(in srgb, var(--asfalto) 55%, transparent) 0%, color-mix(in srgb, var(--asfalto) 10%, transparent) 45%, color-mix(in srgb, var(--asfalto) 70%, transparent) 100%); pointer-events: none; }
+.cr-grafite-titulo.sobre-foto { color: var(--giz); text-shadow: 4px 4px 0 var(--asfalto); }
+
+/* painel: foto e cores (padrão Tooru ao redor; as amostras usam as cores do clube) */
+.admin-foto { width: 220px; aspect-ratio: 16 / 10; object-fit: cover; border-radius: var(--radius-md, 12px); background: var(--surface-sunken, var(--linha)); flex: none; }
+.admin-foto.vazia { display: flex; align-items: center; justify-content: center; padding: 12px; text-align: center; font-size: 13px; }
+.cores-canhoto { width: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+.cor-opcao { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; border-radius: 12px; cursor: pointer; text-align: center; font-size: 12px; font-weight: 600; }
+.cor-opcao input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.cor-opcao:has(input:checked) { box-shadow: inset 0 0 0 3px var(--acao, var(--asfalto)); }
+.cor-opcao:has(input:focus-visible) { outline: 3px solid var(--foco, var(--ceu)); outline-offset: 2px; }
+
+/* bolinhas de categoria com a mesma cor do canhoto */
+.cr-cat .bola[class*="cor-"] { color: var(--asfalto); }
+.cr-cat .bola.cor-spray, .cr-cat .bola.cor-asfalto, .cr-cat .bola.cor-spray-listras, .cr-cat .bola.cor-ceu-listras { color: var(--giz); }
