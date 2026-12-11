@@ -5,8 +5,8 @@ import { Icon, Scene, categoryIcon } from './icons';
 /** Peças da área do assinante, venda e parceiro na identidade V2 "Pôr do Sol" (docs/09, design/v2-por-do-sol). */
 export const LOGO = '/marca/clube-do-role-adesivo-160.png';
 
-export function CrApp({ children, nav, noite, cta }: { children: ReactNode; nav?: ReactNode; noite?: boolean; cta?: boolean }) {
-  return <div className={`cr-app${nav ? ' with-nav' : ''}${noite ? ' noite' : ''}${cta ? ' with-cta' : ''}`}>{noite && <div className="cr-deco-sol" aria-hidden="true" />}{children}{nav}</div>;
+export function CrApp({ children, nav, noite, cta, className }: { children: ReactNode; nav?: ReactNode; noite?: boolean; cta?: boolean; className?: string }) {
+  return <div className={`cr-app${nav ? ' with-nav' : ''}${noite ? ' noite' : ''}${cta ? ' with-cta' : ''}${className ? ` ${className}` : ''}`}>{noite && <div className="cr-deco-sol" aria-hidden="true" />}{children}{nav}</div>;
 }
 
 /** Botão redondo creme de voltar/fechar (44px). */
@@ -91,8 +91,8 @@ export function CrError({ error, onRetry }: { error: unknown; onRetry?: () => vo
 }
 export function CrLoading({ label = 'Carregando…' }: { label?: string }) { return <p className="cr-muted" role="status" style={{ textAlign: 'center', padding: 24, margin: 0 }}>{label}</p>; }
 
-export function Foot() {
-  return <footer className="cr-foot"><a href="#/termos">Termos e privacidade</a> · Clube do Rolê</footer>;
+export function Foot({ instagram }: { instagram?: string | null }) {
+  return <footer className="cr-foot"><a href="#/termos">Termos e privacidade</a>{instagram && <> · <a href={`https://www.instagram.com/${instagram}/`} target="_blank" rel="noreferrer">@{instagram}</a></>} · Clube do Rolê</footer>;
 }
 
 const CORES_CAT = ['sol', 'ceu', 'brasa', 'laranja', 'spray'] as const;
