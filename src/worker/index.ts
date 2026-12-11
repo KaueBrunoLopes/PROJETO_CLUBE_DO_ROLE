@@ -19,6 +19,7 @@ import { injectSeo, loadSeo, robotsTxt, sitemapXml } from './lib/seo';
 import { appOrigin } from './lib/env';
 import { drainPush, enqueueUserPushStmt, pushSetting } from './lib/push';
 import { DEFAULT_MAP_STYLE } from '../shared/geo';
+import { runInfra } from './lib/infra';
 import { getEmailPref, setEmailPref, unsubscribeDo, unsubscribePage } from './routes/email-sair';
 import { runAutomations } from './lib/clientes';
 
@@ -226,6 +227,8 @@ export default {
       await step('inbox', () => drainAsaasInbox(env, 50));
       await step('reconcile', () => reconcile(env, 30));
       await step('expiry', () => queueExpiryNotices(env));
+      // Uso da Cloudflare e avisos (DEC-062): no máximo uma leitura por hora; antes da fila para o aviso sair na mesma rodada.
+      await step('infra', () => runInfra(env));
       await step('automacoes', () => runAutomations(env));
       await step('outbox', () => drainOutbox(env, 50));
       await step('push', () => drainPush(env, 40));
