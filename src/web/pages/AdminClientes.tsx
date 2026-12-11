@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { del, get, post, put } from '../api';
 import { Badge, dateTime, ErrorBox, Field, Loading, Tabs, useAction, useLoad } from '../ui';
 import { Funnel, Kpi, Panel, downloadCsv, fmtBRL, fmtInt, fmtPct } from '../indicadores';
+import { useEscopo } from '../escopo';
 
 /** Clientes e engajamento (pedido do Kaue, 11/12/2026): quem não está usando, pagamentos não finalizados, mensagens e lembretes. */
-type City = { id: string; name: string };
 type Person = {
   userId: string; email: string; name: string | null; city: string | null; optOut: boolean; devices: number;
   since: number | null; validUntil: number | null; uses: number; lastUse: number | null; saved: number; available: number; favs: number; favToday: number;
@@ -52,22 +52,22 @@ const Canais = ({ p }: { p: Person }) => (
 );
 
 export function AdminClientes() {
-  const cities = useLoad(() => get<{ cities: City[] }>('/api/admin/cities'));
+  // Filtro global do painel (cidade e campanha, barra do topo): vale para visão geral, listas e envio.
+  const scope = useEscopo();
   const [tab, setTab] = useState<Tab>('resumo');
-  const [city, setCity] = useState('');
   const [draft, setDraft] = useState<Draft>({ segment: 'nunca_usaram', days: 0, ids: [] });
   const compose = (d: Draft) => { setDraft(d); setTab('enviar'); };
   return (
     <section className="stack clientes">
       <div className="row wrap">
         <div><h1 className="h2">Clientes e engajamento</h1><small className="muted">Quem não está usando, quem não finalizou o pagamento e ferramentas para trazer de volta. Sem custo por envio: notificação e e-mail.</small></div>
-        {(cities.data?.cities.length ?? 0) > 1 && <label className="field cl-city">Cidade<select value={city} onChange={e => setCity(e.target.value)}><option value="">Todas</option>{cities.data!.cities.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
       </div>
       <Tabs value={tab} onChange={setTab} items={[['resumo', 'Visão geral'], ['lista', 'Clientes'], ['checkout', 'Pagamentos não finalizados'], ['enviar', 'Enviar mensagem'], ['auto', 'Lembretes automáticos'], ['modelos', 'Modelos'], ['historico', 'Histórico']]} />
-      {tab === 'resumo' && <Resumo city={city} open={setTab} compose={compose} />}
-      {tab === 'lista' && <Lista city={city} compose={compose} />}
-      {tab === 'checkout' && <Checkouts city={city} compose={compose} />}
-      {tab === 'enviar' && <Enviar city={city} draft={draft} setDraft={setDraft} done={() => setTab('historico')} />}
+      {['auto', 'modelos', 'historico'].includes(tab) && (scope.city || scope.edition) && <p className="muted small">Esta aba vale para todas as cidades; o filtro do topo não muda nada aqui.</p>}
+      {tab === 'resumo' && <Resumo open={setTab} compose={compose} />}
+      {tab === 'lista' && <Lista compose={compose} />}
+      {tab === 'checkout' && <Checkouts compose={compose} />}
+      {tab === 'enviar' && <Enviar draft={draft} setDraft={setDraft} done={() => setTab('historico')} />}
       {tab === 'auto' && <Automaticos />}
       {tab === 'modelos' && <Modelos />}
       {tab === 'historico' && <Historico />}
@@ -80,8 +80,9 @@ type Resumo = {
   subscribers: { total: number; started: number; neverUsed: number; inactive: number; ending: number; favToday: number; withPush: number; emailOk: number; saved: number; uses: number; available: number };
   checkouts: { n: number; value: number }; noPurchase: number; funnel30: { visits: number; signups: number; startedPay: number; paid: number }; params: { inactiveDays: number; endDays: number };
 };
-function Resumo({ city, open, compose }: { city: string; open: (t: Tab) => void; compose: (d: Draft) => void }) {
-  const l = useLoad(() => get<Resumo>(`/api/admin/clientes/resumo${city ? `?city=${city}` : ''}`), [city]);
+function Resumo({ open, compose }: { open: (t: Tab) => void; compose: (d: Draft) => void }) {
+  const scope = useEscopo();
+  const l = useLoad(() => get<Resumo>(scope.url('/api/admin/clientes/resumo')), [scope.qs]);
   const d = l.data;
   if (!d) return <>{l.loading && <Loading />}<ErrorBox error={l.error} onRetry={l.reload} /></>;
   const s = d.subscribers;
@@ -125,13 +126,14 @@ function useSelection() {
   const toggle = (id: string) => setSel(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   return { sel, setSel, toggle };
 }
-function Lista({ city, compose }: { city: string; compose: (d: Draft) => void }) {
+function Lista({ compose }: { compose: (d: Draft) => void }) {
+  const scope = useEscopo();
   const [segment, setSegment] = useState<Segment>('nunca_usaram');
   const [days, setDays] = useState(DEFAULT_DAYS.nunca_usaram);
   const [q, setQ] = useState('');
-  const l = useLoad(() => get<{ total: number; people: Person[] }>(`/api/admin/clientes?segment=${segment}&days=${days}${city ? `&city=${city}` : ''}`), [segment, days, city]);
+  const l = useLoad(() => get<{ total: number; people: Person[] }>(scope.url(`/api/admin/clientes?segment=${segment}&days=${days}`)), [segment, days, scope.qs]);
   const { sel, setSel, toggle } = useSelection();
-  useEffect(() => setSel(new Set()), [segment, days, city]);
+  useEffect(() => setSel(new Set()), [segment, days, scope.qs]);
   const rows = useMemo(() => {
     const k = q.trim().toLowerCase();
     return (l.data?.people ?? []).filter(p => !k || p.email.toLowerCase().includes(k) || (p.name ?? '').toLowerCase().includes(k));
@@ -184,9 +186,10 @@ function Lista({ city, compose }: { city: string; compose: (d: Draft) => void })
 }
 
 // ---------- Pagamentos não finalizados ----------
-function Checkouts({ city, compose }: { city: string; compose: (d: Draft) => void }) {
+function Checkouts({ compose }: { compose: (d: Draft) => void }) {
+  const scope = useEscopo();
   const [days, setDays] = useState(30);
-  const l = useLoad(() => get<{ total: number; people: Person[] }>(`/api/admin/clientes?segment=checkout&days=${days}${city ? `&city=${city}` : ''}`), [days, city]);
+  const l = useLoad(() => get<{ total: number; people: Person[] }>(scope.url(`/api/admin/clientes?segment=checkout&days=${days}`)), [days, scope.qs]);
   const noBuy = useLoad(() => get<{ total: number; people: Person[] }>(`/api/admin/clientes?segment=sem_compra&days=${days}`), [days]);
   const { sel, setSel, toggle } = useSelection();
   const rows = l.data?.people ?? [];
@@ -218,7 +221,7 @@ function Checkouts({ city, compose }: { city: string; compose: (d: Draft) => voi
         </tr>
       ))}</tbody></table></div>}
     <Panel title={`Criaram conta e não começaram a compra (${fmtInt(noBuy.data?.total ?? 0)})`} action={<button className="btn quiet small" disabled={!noBuy.data?.total} onClick={() => compose({ segment: 'sem_compra', days, ids: [], channel: 'EMAIL' })}>Enviar mensagem</button>}
-      note="Entraram no site com e-mail ou Google, mas não abriram o pagamento. Atendentes e administradores não entram nesta lista.">
+      note="Entraram no site com e-mail ou Google, mas não abriram o pagamento. Atendentes e administradores não entram nesta lista. Como ainda não escolheram cidade nem campanha, a lista não muda com o filtro do topo.">
       {noBuy.data && !noBuy.data.people.length && <p className="muted">Ninguém no período.</p>}
       {!!noBuy.data?.people.length && <div className="scroll"><table className="cl-table"><thead><tr><th>Cliente</th><th>Conta criada</th><th>Canais</th></tr></thead>
         <tbody>{noBuy.data.people.slice(0, 100).map(p => <tr key={p.userId}><td>{who(p)}</td><td>{ago(p.createdAt)}</td><td><Canais p={p} /></td></tr>)}</tbody></table></div>}
@@ -228,7 +231,8 @@ function Checkouts({ city, compose }: { city: string; compose: (d: Draft) => voi
 
 // ---------- Enviar mensagem ----------
 type Previa = { people: number; reach: number; push: number; email: number; optOut: number; emailToday: number; emailLimit: number; sample: { name: string; title: string; body: string } | null };
-function Enviar({ city, draft, setDraft, done }: { city: string; draft: Draft; setDraft: (d: Draft) => void; done: () => void }) {
+function Enviar({ draft, setDraft, done }: { draft: Draft; setDraft: (d: Draft) => void; done: () => void }) {
+  const scope = useEscopo();
   const tpls = useLoad(() => get<{ templates: Template[] }>('/api/admin/modelos'));
   const [channel, setChannel] = useState<Channel>(draft.channel ?? 'BOTH');
   const [msg, setMsg] = useState({ title: '', body: '' });
@@ -241,7 +245,7 @@ function Enviar({ city, draft, setDraft, done }: { city: string; draft: Draft; s
     if (t) setMsg({ title: t.title, body: t.body });
     if (draft.channel) setChannel(draft.channel);
   }, [tpls.data, draft.templateId]);
-  const payload = { segment: draft.segment, days: draft.days, cityId: city || null, ids: draft.segment === 'ids' ? draft.ids : undefined, channel, title: msg.title, body: msg.body };
+  const payload = { segment: draft.segment, days: draft.days, cityId: scope.city || null, editionId: scope.edition || null, ids: draft.segment === 'ids' ? draft.ids : undefined, channel, title: msg.title, body: msg.body };
   const ready = msg.title.trim().length >= 3 && msg.body.trim().length >= 3;
   useEffect(() => {
     if (!ready) { setPrev(null); return; }
@@ -265,6 +269,7 @@ function Enviar({ city, draft, setDraft, done }: { city: string; draft: Draft; s
         <h2 className="h3">1. Para quem</h2>
         <Field label="Público"><select value={draft.segment} onChange={e => { const s = e.target.value as Segment; setDraft({ ...draft, segment: s, days: DEFAULT_DAYS[s] }); }}>
           {segOptions.map(s => <option key={s} value={s}>{s === 'ids' ? draft.idsLabel ?? SEG_LABEL.ids : SEG_LABEL[s]}</option>)}</select></Field>
+        {(scope.city || scope.edition) && draft.segment !== 'sem_compra' && <small className="muted">Só {scope.label}, conforme o filtro do topo.</small>}
         {DAYS_LABEL[draft.segment] && <Field label={DAYS_LABEL[draft.segment]!}><input type="number" min={0} max={3650} value={draft.days} onChange={e => setDraft({ ...draft, days: Math.max(0, Number(e.target.value) || 0) })} /></Field>}
         <h2 className="h3">2. Por onde</h2>
         <div className="cl-radios" role="radiogroup" aria-label="Canal">{(['PUSH', 'EMAIL', 'BOTH'] as Channel[]).map(c => (

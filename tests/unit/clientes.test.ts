@@ -244,4 +244,16 @@ describe('lembretes automáticos', () => {
     expect(l.body.total).toBe(2);
     expect((await admin(w, 'GET', 'automacoes')).body.preview.primeiro).toBe(0); // acesso começou há 1 dia; regra pede 7
   });
+
+  it('segue o filtro do topo (cidade e campanha)', async () => {
+    const w = await world();
+    await carla(w);
+    await w.run(`INSERT INTO editions(id,city_id,name,sale_starts_at,sale_ends_at,valid_from,valid_until,price_cents,max_installments,status,created_at,updated_at)
+      VALUES('edi_2','cty_tl','Edição 2028',?,?,?,?,12000,3,'DRAFT',?,?)`, w.t + 300 * DAY, w.t + 330 * DAY, w.t + 300 * DAY, w.t + 600 * DAY, w.t, w.t);
+    expect((await admin(w, 'GET', 'clientes?segment=nunca_usaram&edition=edi_1')).body.total).toBe(2);
+    expect((await admin(w, 'GET', 'clientes?segment=nunca_usaram&edition=edi_2')).body.total).toBe(0);
+    expect((await admin(w, 'GET', 'clientes/resumo?edition=edi_2')).body.subscribers.total).toBe(0);
+    const p = await admin(w, 'POST', 'clientes/previa', { segment: 'ativos', channel: 'EMAIL', title: 'Olá', body: 'Texto', cityId: 'cty_tl', editionId: 'edi_2' });
+    expect(p.body.people).toBe(0);
+  });
 });

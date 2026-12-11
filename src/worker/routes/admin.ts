@@ -30,6 +30,23 @@ async function cityTz(env: Env, cityId: string) {
   return c!.timezone;
 }
 
+/**
+ * Filtro global do painel Tooru: cidade e campanha (edição). A edição manda: quando vem, a cidade é a dela.
+ * Sem filtro = todas as cidades. Telas que não dependem de cidade ignoram os parâmetros.
+ */
+export type Scope = { cityId: string | null; editionId: string | null };
+export async function scopeOf(env: Env, url: URL): Promise<Scope> {
+  const param = (k: string) => { const v = (url.searchParams.get(k) ?? '').trim(); if (v.length > 64) fail(422, 'SCOPE_INVALID'); return v || null; };
+  const editionId = param('edition');
+  let cityId = param('city');
+  if (editionId) {
+    const e = await env.DB.prepare('SELECT city_id FROM editions WHERE id=?').bind(editionId).first<{ city_id: string }>();
+    if (!e) fail(404, 'EDITION_NOT_FOUND');
+    cityId = e!.city_id;
+  }
+  return { cityId, editionId };
+}
+
 // ---------- Cidades e edições ----------
 const CityInput = z.object({ slug: z.string().regex(/^[a-z0-9-]{2,60}$/), name: z.string().trim().min(2).max(80), uf: z.string().length(2).toUpperCase(), timezone: z.string().min(3).max(64), active: z.boolean().default(true) });
 async function listCities({ env }: Ctx) {
@@ -89,9 +106,12 @@ async function saveEdition({ env, request, auth }: Ctx, id?: string) {
 
 // ---------- Parceiros, unidades e ofertas ----------
 async function listCatalog({ env, url }: Ctx) {
-  const cityId = url.searchParams.get('city');
-  const partners = await env.DB.prepare('SELECT p.*,c.name category FROM partners p JOIN categories c ON c.id=p.category_id ORDER BY p.name').all();
-  const locations = await env.DB.prepare('SELECT * FROM locations ORDER BY name').all();
+  // Parceiro não tem cidade própria: aparece na cidade onde tem unidade. Parceiro ainda sem unidade aparece em todas (para não sumir do painel).
+  const { cityId } = await scopeOf(env, url);
+  const partners = await env.DB.prepare(`SELECT p.*,c.name category FROM partners p JOIN categories c ON c.id=p.category_id
+    ${cityId ? 'WHERE EXISTS (SELECT 1 FROM locations l WHERE l.partner_id=p.id AND l.city_id=?) OR NOT EXISTS (SELECT 1 FROM locations l WHERE l.partner_id=p.id)' : ''} ORDER BY p.name`)
+    .bind(...(cityId ? [cityId] : [])).all();
+  const locations = await env.DB.prepare(`SELECT * FROM locations ${cityId ? 'WHERE city_id=?' : ''} ORDER BY name`).bind(...(cityId ? [cityId] : [])).all();
   const offers = await env.DB.prepare(
     `SELECT o.id,o.partner_id,o.city_id,o.status,o.ext_ref,o.replaced_by_offer_id,v.version,v.title,v.type,v.value,v.cap_cents,v.eligible_items,v.excluded_items,v.days_mask,v.start_min,v.end_min,v.min_people,v.usage_limit,v.ref_value_cents,v.rules_text,
       (SELECT group_concat(location_id) FROM offer_locations WHERE offer_id=o.id) location_ids
@@ -445,10 +465,11 @@ async function importCatalog({ env, request, auth }: Ctx) {
 }
 
 // ---------- Operadores ----------
-async function listOperators({ env }: Ctx) {
+async function listOperators({ env, url }: Ctx) {
+  const { cityId } = await scopeOf(env, url);
   const rows = await env.DB.prepare(
-    `SELECT r.id,u.email,l.name location,p.name partner,r.granted_at FROM user_roles r JOIN users u ON u.id=r.user_id JOIN locations l ON l.id=r.location_id JOIN partners p ON p.id=l.partner_id
-     WHERE r.role='OPERATOR' AND r.revoked_at IS NULL ORDER BY p.name,l.name`).all();
+    `SELECT r.id,u.email,l.name location,p.name partner,r.granted_at,l.city_id FROM user_roles r JOIN users u ON u.id=r.user_id JOIN locations l ON l.id=r.location_id JOIN partners p ON p.id=l.partner_id
+     WHERE r.role='OPERATOR' AND r.revoked_at IS NULL ${cityId ? 'AND l.city_id=?' : ''} ORDER BY p.name,l.name`).bind(...(cityId ? [cityId] : [])).all();
   return json({ operators: rows.results });
 }
 async function addOperator({ env, request, auth }: Ctx) {
@@ -472,14 +493,23 @@ async function revokeOperator({ env, auth }: Ctx, roleId: string) {
 }
 
 // ---------- Assinantes, direitos e cortesias ----------
+/** Com filtro de cidade/campanha: só quem tem acesso ou compra nela; sem busca, lista os 50 mais recentes do filtro. */
 async function searchUsers({ env, url }: Ctx) {
   const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
-  if (q.length < 3) return json({ users: [] });
-  const users = await env.DB.prepare('SELECT id,email,name,created_at,blocked_at FROM users WHERE email LIKE ? ORDER BY email LIMIT 20').bind(`%${q.replace(/[%_]/g, '')}%`).all<{ id: string }>();
+  const { cityId, editionId } = await scopeOf(env, url);
+  const scoped = !!(cityId || editionId);
+  if (q.length < 3 && !scoped) return json({ users: [] });
+  const inScope = editionId
+    ? '(EXISTS (SELECT 1 FROM entitlements e WHERE e.user_id=u.id AND e.edition_id=?) OR EXISTS (SELECT 1 FROM purchases p WHERE p.user_id=u.id AND p.edition_id=?))'
+    : '(EXISTS (SELECT 1 FROM entitlements e WHERE e.user_id=u.id AND e.city_id=?) OR EXISTS (SELECT 1 FROM purchases p JOIN editions ed ON ed.id=p.edition_id WHERE p.user_id=u.id AND ed.city_id=?))';
+  const where = [q.length >= 3 ? 'u.email LIKE ?' : null, scoped ? inScope : null].filter(Boolean).join(' AND ');
+  const args = [...(q.length >= 3 ? [`%${q.replace(/[%_]/g, '')}%`] : []), ...(scoped ? [editionId ?? cityId, editionId ?? cityId] : [])];
+  const order = q.length >= 3 ? 'u.email' : 'u.created_at DESC';
+  const users = await env.DB.prepare(`SELECT u.id,u.email,u.name,u.created_at,u.blocked_at FROM users u WHERE ${where} ORDER BY ${order} LIMIT ${q.length >= 3 ? 20 : 50}`).bind(...args).all<{ id: string }>();
   const ids = users.results.map(u => u.id);
   if (!ids.length) return json({ users: [] });
   const marks = ids.map(() => '?').join(',');
-  const ents = await env.DB.prepare(`SELECT e.*,ed.name edition FROM entitlements e JOIN editions ed ON ed.id=e.edition_id WHERE e.user_id IN (${marks})`).bind(...ids).all<{ user_id: string }>();
+  const ents = await env.DB.prepare(`SELECT e.*,ed.name edition,ed.city_id edition_city_id FROM entitlements e JOIN editions ed ON ed.id=e.edition_id WHERE e.user_id IN (${marks})`).bind(...ids).all<{ user_id: string }>();
   const purs = await env.DB.prepare(`SELECT p.id,p.user_id,p.kind,p.status,p.amount_cents,p.created_at,p.confirmed_at,p.cancel_requested_at,p.review_reason,ed.name edition FROM purchases p JOIN editions ed ON ed.id=p.edition_id WHERE p.user_id IN (${marks}) ORDER BY p.created_at DESC`).bind(...ids).all<{ user_id: string }>();
   return json({ users: users.results.map(u => ({ ...u, entitlements: ents.results.filter(e => e.user_id === u.id), purchases: purs.results.filter(p => p.user_id === u.id) })) });
 }
@@ -509,11 +539,15 @@ async function setEntitlementStatus({ env, request, auth }: Ctx, id: string) {
 // ---------- Vendas e conciliação ----------
 async function listPurchases({ env, url }: Ctx) {
   const status = url.searchParams.get('status');
-  const filter = status === 'ATTENTION' ? "WHERE p.status='REVIEW' OR (p.cancel_requested_at IS NOT NULL AND p.status='CONFIRMED')" : status ? 'WHERE p.status=?' : '';
+  const { cityId, editionId } = await scopeOf(env, url);
+  const conds: string[] = [], args: unknown[] = [];
+  if (status === 'ATTENTION') conds.push("(p.status='REVIEW' OR (p.cancel_requested_at IS NOT NULL AND p.status='CONFIRMED'))");
+  else if (status) { conds.push('p.status=?'); args.push(status); }
+  if (editionId) { conds.push('p.edition_id=?'); args.push(editionId); } else if (cityId) { conds.push('ed.city_id=?'); args.push(cityId); }
   const rows = await env.DB.prepare(
-    `SELECT p.id,p.kind,p.status,p.amount_cents,p.discount_cents,p.created_at,p.confirmed_at,p.cancel_requested_at,p.cancel_reason,p.review_reason,p.external_reference,u.email,ed.name edition
-     FROM purchases p JOIN users u ON u.id=p.user_id JOIN editions ed ON ed.id=p.edition_id ${filter} ORDER BY p.created_at DESC LIMIT 200`)
-    .bind(...(status && status !== 'ATTENTION' ? [status] : [])).all();
+    `SELECT p.id,p.kind,p.status,p.amount_cents,p.discount_cents,p.created_at,p.confirmed_at,p.cancel_requested_at,p.cancel_reason,p.review_reason,p.external_reference,u.email,ed.name edition,c.name city
+     FROM purchases p JOIN users u ON u.id=p.user_id JOIN editions ed ON ed.id=p.edition_id JOIN cities c ON c.id=ed.city_id ${conds.length ? `WHERE ${conds.join(' AND ')}` : ''} ORDER BY p.created_at DESC LIMIT 200`)
+    .bind(...args).all();
   const events = await env.DB.prepare("SELECT event_id,event_type,object_id,state,attempts,note,received_at FROM asaas_events WHERE state IN ('REVIEW','RETRY') ORDER BY received_at DESC LIMIT 50").all();
   return json({ purchases: rows.results, eventsNeedingAttention: events.results });
 }
@@ -526,8 +560,13 @@ async function refundPurchaseRoute({ env, request, auth }: Ctx, id: string) {
 }
 
 // ---------- Cupons promocionais ----------
-async function listPromos({ env }: Ctx) {
-  return json({ promos: (await env.DB.prepare('SELECT * FROM promo_codes ORDER BY created_at DESC').all()).results });
+/** Cupom sem edição vale para qualquer uma, então aparece em todos os filtros. */
+async function listPromos({ env, url }: Ctx) {
+  const { cityId, editionId } = await scopeOf(env, url);
+  const filter = editionId ? 'WHERE pc.edition_id IS NULL OR pc.edition_id=?' : cityId ? 'WHERE pc.edition_id IS NULL OR ed.city_id=?' : '';
+  const rows = await env.DB.prepare(`SELECT pc.*,ed.name edition,c.name city FROM promo_codes pc LEFT JOIN editions ed ON ed.id=pc.edition_id LEFT JOIN cities c ON c.id=ed.city_id ${filter} ORDER BY pc.created_at DESC`)
+    .bind(...(editionId ? [editionId] : cityId ? [cityId] : [])).all();
+  return json({ promos: rows.results });
 }
 async function createPromo({ env, request, auth }: Ctx) {
   const i = await body(request, z.object({
@@ -560,11 +599,15 @@ async function setPromoActive({ env, request, auth }: Ctx, id: string) {
 // ---------- Resgates ----------
 async function listRedemptions({ env, url }: Ctx) {
   const q = (url.searchParams.get('q') ?? '').trim();
+  const { cityId, editionId } = await scopeOf(env, url);
+  const conds: string[] = [], args: unknown[] = [];
+  if (q) { conds.push('(r.receipt_code=? OR u.email LIKE ?)'); args.push(q.toUpperCase(), `%${q.toLowerCase().replace(/[%_]/g, '')}%`); }
+  if (editionId) { conds.push('r.edition_id=?'); args.push(editionId); } else if (cityId) { conds.push('l.city_id=?'); args.push(cityId); }
   const rows = await env.DB.prepare(
-    `SELECT r.id,r.receipt_code,r.created_at,r.reversed_at,r.reversal_reason,r.snapshot_json,u.email,l.name location,p.name partner
-     FROM redemptions r JOIN users u ON u.id=r.user_id JOIN locations l ON l.id=r.location_id JOIN partners p ON p.id=l.partner_id
-     ${q ? 'WHERE r.receipt_code=? OR u.email LIKE ?' : ''} ORDER BY r.created_at DESC LIMIT 200`)
-    .bind(...(q ? [q.toUpperCase(), `%${q.toLowerCase().replace(/[%_]/g, '')}%`] : [])).all<{ snapshot_json: string } & Record<string, unknown>>();
+    `SELECT r.id,r.receipt_code,r.created_at,r.reversed_at,r.reversal_reason,r.snapshot_json,u.email,l.name location,p.name partner,ed.name edition
+     FROM redemptions r JOIN users u ON u.id=r.user_id JOIN locations l ON l.id=r.location_id JOIN partners p ON p.id=l.partner_id JOIN editions ed ON ed.id=r.edition_id
+     ${conds.length ? `WHERE ${conds.join(' AND ')}` : ''} ORDER BY r.created_at DESC LIMIT 200`)
+    .bind(...args).all<{ snapshot_json: string } & Record<string, unknown>>();
   return json({ redemptions: rows.results.map(({ snapshot_json, ...r }) => ({ ...r, title: (JSON.parse(snapshot_json) as { title: string }).title })) });
 }
 async function reverseRoute({ env, request, auth }: Ctx, id: string) {

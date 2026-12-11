@@ -33,12 +33,12 @@ async function devicesByUser(env: Env) {
 }
 
 /** Assinantes com acesso ativo (inclusive os que começam no futuro), com uso, economia e cupons restantes. */
-export async function loadSubscribers(env: Env, cityId: string | null, t = now()): Promise<Person[]> {
+export async function loadSubscribers(env: Env, cityId: string | null, t = now(), editionId: string | null = null): Promise<Person[]> {
   const ents = await env.DB.prepare(
     `SELECT e.id ent,e.user_id,e.edition_id,e.city_id,e.valid_from,e.valid_until,e.created_at,e.source,u.email,u.name,u.email_opt_out_at,c.name city,c.timezone
      FROM entitlements e JOIN users u ON u.id=e.user_id JOIN cities c ON c.id=e.city_id
-     WHERE e.status='ACTIVE' AND e.valid_until>? AND u.blocked_at IS NULL ${cityId ? 'AND e.city_id=?' : ''} ORDER BY e.created_at DESC LIMIT 5000`)
-    .bind(t, ...(cityId ? [cityId] : [])).all<Ent>();
+     WHERE e.status='ACTIVE' AND e.valid_until>? AND u.blocked_at IS NULL ${cityId ? 'AND e.city_id=?' : ''} ${editionId ? 'AND e.edition_id=?' : ''} ORDER BY e.created_at DESC LIMIT 5000`)
+    .bind(t, ...(cityId ? [cityId] : []), ...(editionId ? [editionId] : [])).all<Ent>();
   if (!ents.results.length) return [];
   const uses = await env.DB.prepare(
     `SELECT r.entitlement_id ent,r.offer_id,COUNT(*) n,MAX(r.created_at) last,SUM(COALESCE(json_extract(r.snapshot_json,'$.refValueCents'),0)) saved
@@ -87,17 +87,17 @@ export async function loadSubscribers(env: Env, cityId: string | null, t = now()
  * Pagamentos iniciados e não concluídos de quem estava logado (a compra exige conta). Um por pessoa e edição (o mais recente).
  * Fica de fora: quem acabou comprando (direito na edição, ou presente pago), e tentativas com menos de 30 minutos.
  */
-export async function loadCheckouts(env: Env, cityId: string | null, days: number, t = now()): Promise<Person[]> {
+export async function loadCheckouts(env: Env, cityId: string | null, days: number, t = now(), editionId: string | null = null): Promise<Person[]> {
   const rows = await env.DB.prepare(
     `SELECT p.id,p.user_id,p.edition_id,p.kind,p.status,p.amount_cents,p.created_at,u.email,u.name,u.email_opt_out_at,ed.city_id,c.name city,c.timezone,
       (SELECT COUNT(*) FROM purchases p2 WHERE p2.user_id=p.user_id AND p2.edition_id=p.edition_id AND p2.kind=p.kind) attempts
      FROM purchases p JOIN users u ON u.id=p.user_id JOIN editions ed ON ed.id=p.edition_id JOIN cities c ON c.id=ed.city_id
-     WHERE p.status IN ('CREATED','PENDING','EXPIRED','FAILED') AND p.created_at>=? AND p.created_at<=? AND u.blocked_at IS NULL ${cityId ? 'AND ed.city_id=?' : ''}
+     WHERE p.status IN ('CREATED','PENDING','EXPIRED','FAILED') AND p.created_at>=? AND p.created_at<=? AND u.blocked_at IS NULL ${cityId ? 'AND ed.city_id=?' : ''} ${editionId ? 'AND p.edition_id=?' : ''}
       AND p.created_at=(SELECT MAX(p3.created_at) FROM purchases p3 WHERE p3.user_id=p.user_id AND p3.edition_id=p.edition_id AND p3.kind=p.kind)
       AND NOT (p.kind='SELF' AND EXISTS(SELECT 1 FROM entitlements e WHERE e.user_id=p.user_id AND e.edition_id=p.edition_id))
       AND NOT EXISTS(SELECT 1 FROM purchases p4 WHERE p4.user_id=p.user_id AND p4.edition_id=p.edition_id AND p4.kind=p.kind AND p4.status IN ('CONFIRMED','REVIEW','REFUNDED','CANCELLED'))
      ORDER BY p.created_at DESC LIMIT 2000`)
-    .bind(t - Math.max(1, days) * DAY, t - 30 * 60000, ...(cityId ? [cityId] : []))
+    .bind(t - Math.max(1, days) * DAY, t - 30 * 60000, ...(cityId ? [cityId] : []), ...(editionId ? [editionId] : []))
     .all<{ id: string; user_id: string; edition_id: string; kind: string; status: string; amount_cents: number; created_at: number; email: string; name: string | null; email_opt_out_at: number | null; city_id: string; city: string; timezone: string; attempts: number }>();
   const devices = await devicesByUser(env);
   return rows.results.map(r => ({
@@ -135,16 +135,18 @@ export function filterSubscribers(list: Person[], segment: Segment, days: number
   }
 }
 
-export async function loadSegment(env: Env, q: { segment: Segment; days: number; cityId: string | null; ids?: string[] }, t = now()): Promise<Person[]> {
-  if (q.segment === 'checkout') return loadCheckouts(env, q.cityId, q.days || 30, t);
+export async function loadSegment(env: Env, q: { segment: Segment; days: number; cityId: string | null; editionId?: string | null; ids?: string[] }, t = now()): Promise<Person[]> {
+  const ed = q.editionId ?? null;
+  if (q.segment === 'checkout') return loadCheckouts(env, q.cityId, q.days || 30, t, ed);
+  // Conta sem compra não tem cidade nem campanha: a lista é a mesma com qualquer filtro.
   if (q.segment === 'sem_compra') return loadNoPurchase(env, q.days, t);
-  const subs = await loadSubscribers(env, q.cityId, t);
+  const subs = await loadSubscribers(env, q.cityId, t, ed);
   if (q.segment === 'ids') {
     // Seleção manual na lista: pode misturar assinantes, pagamentos não finalizados e cadastros sem compra.
     const want = new Set(q.ids ?? []);
     const found = new Map<string, Person>();
     for (const p of subs) if (want.has(p.userId) && !found.has(p.userId)) found.set(p.userId, p);
-    if (found.size < want.size) for (const p of [...await loadCheckouts(env, q.cityId, 90, t), ...await loadNoPurchase(env, 0, t)]) if (want.has(p.userId) && !found.has(p.userId)) found.set(p.userId, p);
+    if (found.size < want.size) for (const p of [...await loadCheckouts(env, q.cityId, 90, t, ed), ...await loadNoPurchase(env, 0, t)]) if (want.has(p.userId) && !found.has(p.userId)) found.set(p.userId, p);
     return [...found.values()];
   }
   return filterSubscribers(subs, q.segment, q.days, t);

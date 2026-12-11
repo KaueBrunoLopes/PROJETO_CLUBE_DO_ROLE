@@ -6,6 +6,7 @@ import type { Auth } from '../lib/auth';
 import { auditStmt } from '../lib/audit';
 import { newId, now } from '../lib/util';
 import { emailDailyLimit, emailsSentToday } from '../lib/email';
+import { scopeOf } from './admin';
 import {
   AUTO_KEYS, DAY, SEGMENTS, autoTargets, filterSubscribers, loadAutoConfig, loadCheckouts, loadNoPurchase, loadSegment, loadSubscribers,
   rememberOriginStmt, renderText, sendCampaign, type Person, type Segment,
@@ -23,18 +24,18 @@ const row = (p: Person) => ({
 });
 
 export async function clientesResumo({ env, url }: Ctx) {
-  const cityId = url.searchParams.get('city') || null;
+  const { cityId, editionId } = await scopeOf(env, url);
   const inactiveDays = intParam(url, 'inativos', 30), endDays = intParam(url, 'vencendo', 30);
   const t = now();
-  const subs = await loadSubscribers(env, cityId, t);
+  const subs = await loadSubscribers(env, cityId, t, editionId);
   const started = subs.filter(p => (p.validFrom ?? 0) <= t);
-  const checkouts = await loadCheckouts(env, cityId, 30, t);
+  const checkouts = await loadCheckouts(env, cityId, 30, t, editionId);
   const noPurchase = await loadNoPurchase(env, 30, t);
   const since = new Date(t - 30 * DAY).toISOString().slice(0, 10);
   const visits = await env.DB.prepare("SELECT COALESCE(SUM(n),0) n FROM page_visits WHERE page='venda' AND day>=?").bind(since).first<{ n: number }>();
   const signups = await env.DB.prepare('SELECT COUNT(*) n FROM users u WHERE u.created_at>=? AND NOT EXISTS(SELECT 1 FROM user_roles r WHERE r.user_id=u.id AND r.revoked_at IS NULL)').bind(t - 30 * DAY).first<{ n: number }>();
-  const startedPay = await env.DB.prepare(`SELECT COUNT(DISTINCT p.user_id) n FROM purchases p JOIN editions ed ON ed.id=p.edition_id WHERE p.created_at>=? ${cityId ? 'AND ed.city_id=?' : ''}`).bind(t - 30 * DAY, ...(cityId ? [cityId] : [])).first<{ n: number }>();
-  const paid = await env.DB.prepare(`SELECT COUNT(DISTINCT p.user_id) n FROM purchases p JOIN editions ed ON ed.id=p.edition_id WHERE p.status IN ('CONFIRMED','REVIEW') AND p.created_at>=? ${cityId ? 'AND ed.city_id=?' : ''}`).bind(t - 30 * DAY, ...(cityId ? [cityId] : [])).first<{ n: number }>();
+  const startedPay = await env.DB.prepare(`SELECT COUNT(DISTINCT p.user_id) n FROM purchases p JOIN editions ed ON ed.id=p.edition_id WHERE p.created_at>=? ${cityId ? 'AND ed.city_id=?' : ''} ${editionId ? 'AND p.edition_id=?' : ''}`).bind(t - 30 * DAY, ...(cityId ? [cityId] : []), ...(editionId ? [editionId] : [])).first<{ n: number }>();
+  const paid = await env.DB.prepare(`SELECT COUNT(DISTINCT p.user_id) n FROM purchases p JOIN editions ed ON ed.id=p.edition_id WHERE p.status IN ('CONFIRMED','REVIEW') AND p.created_at>=? ${cityId ? 'AND ed.city_id=?' : ''} ${editionId ? 'AND p.edition_id=?' : ''}`).bind(t - 30 * DAY, ...(cityId ? [cityId] : []), ...(editionId ? [editionId] : [])).first<{ n: number }>();
   const usersWith = (l: Person[], f: (p: Person) => boolean) => new Set(l.filter(f).map(p => p.userId)).size;
   return json({
     generatedAt: t, params: { inactiveDays, endDays },
@@ -61,12 +62,12 @@ export async function clientesLista({ env, url }: Ctx) {
   const segment = (url.searchParams.get('segment') ?? 'ativos') as Segment;
   if (!SEGMENTS.includes(segment) || segment === 'ids') fail(422, 'SEGMENT_INVALID');
   const days = intParam(url, 'days', segment === 'inativos' || segment === 'vencendo' || segment === 'checkout' ? 30 : 0);
-  const people = await loadSegment(env, { segment, days, cityId: url.searchParams.get('city') || null });
+  const people = await loadSegment(env, { segment, days, ...(await scopeOf(env, url)) });
   return json({ segment, days, total: people.length, people: people.slice(0, 2000).map(row) });
 }
 
 const Audience = z.object({
-  segment: z.enum(SEGMENTS), days: z.number().int().min(0).max(3650).default(0), cityId: z.string().max(64).nullable().default(null),
+  segment: z.enum(SEGMENTS), days: z.number().int().min(0).max(3650).default(0), cityId: z.string().max(64).nullable().default(null), editionId: z.string().max(64).nullable().default(null),
   ids: z.array(z.string().max(64)).max(1000).optional(),
 });
 const Message = Audience.extend({
