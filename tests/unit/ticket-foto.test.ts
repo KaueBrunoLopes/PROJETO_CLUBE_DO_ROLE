@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { world, type World } from '../helpers/fixtures';
 import { adminRoute } from '../../src/worker/routes/admin';
-import { memberOffers, myRedemptions } from '../../src/worker/routes/app';
+import { memberOffers, myRedemptions, publicCatalog } from '../../src/worker/routes/app';
 import { partnerPhoto, sniffImage } from '../../src/worker/routes/catalogo-visual';
 import { confirmRedemption, issueChallenge } from '../../src/worker/lib/redeem';
 import { handleApi } from '../../src/worker/index';
@@ -115,6 +115,13 @@ describe('foto do parceiro (DEC-056)', () => {
     expect((await admin(w, 'PUT', 'partners/par_1/photo', { url: '/api/img/partners/par_1?v=1' })).body.error).toBe('PHOTO_URL_INVALID');
     expect((await upload(w, 'par_x', WEBP)).status).toBe(404);
     expect(await w.count('SELECT COUNT(*) n FROM partner_photos')).toBe(0);
+  });
+
+  it('a página de vendas recebe a foto do parceiro', async () => {
+    const w = await world();
+    await admin(w, 'PUT', 'partners/par_1/photo', { url: 'https://exemplo.com/a.jpg' });
+    const r = await out(publicCatalog(w.env, req('GET', '/api/public/catalog?city=tres-lagoas')));
+    expect(r.body.partners[0].photo).toBe('https://exemplo.com/a.jpg');
   });
 
   it('editar o parceiro pelo formulário não apaga a foto', async () => {

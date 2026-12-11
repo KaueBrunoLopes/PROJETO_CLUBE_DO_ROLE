@@ -41,11 +41,11 @@ export async function publicCatalog(env: Env, request: Request) {
   const city = await env.DB.prepare('SELECT id,name,uf FROM cities WHERE slug=? AND active=1').bind(slug).first<{ id: string; name: string; uf: string }>();
   if (!city) fail(404, 'CITY_NOT_FOUND');
   const rows = await env.DB.prepare(
-    `SELECT p.id pid,p.name,p.description,p.instagram,c.name category,o.id oid,v.title,v.type,v.ref_value_cents,v.usage_limit,o.published_at
+    `SELECT p.id pid,p.name,p.description,p.instagram,p.photo_url photo,c.name category,o.id oid,v.title,v.type,v.ref_value_cents,v.usage_limit,o.published_at
      FROM partners p JOIN categories c ON c.id=p.category_id
      JOIN offers o ON o.partner_id=p.id AND o.city_id=? AND o.status='PUBLISHED' JOIN offer_versions v ON v.id=o.current_version_id
      WHERE p.active=1 ORDER BY c.sort,p.name`).bind(city!.id)
-    .all<{ pid: string; name: string; description: string | null; instagram: string | null; category: string; oid: string; title: string; type: OfferType; ref_value_cents: number | null; usage_limit: number; published_at: number | null }>();
+    .all<{ pid: string; name: string; description: string | null; instagram: string | null; photo: string | null; category: string; oid: string; title: string; type: OfferType; ref_value_cents: number | null; usage_limit: number; published_at: number | null }>();
   const sale = await saleExtras(env, city!.id);
   // DEC-036: visitante também vê onde ficam as unidades (dado público do estabelecimento) para calcular distância no aparelho.
   const locs = await env.DB.prepare(
@@ -53,9 +53,9 @@ export async function publicCatalog(env: Env, request: Request) {
      JOIN offers o ON o.id=ol.offer_id AND o.status='PUBLISHED' WHERE l.city_id=? AND l.active=1 ORDER BY l.name`).bind(city!.id)
     .all<{ id: string; partner_id: string; name: string; address: string; district: string | null; lat: number | null; lng: number | null }>();
   type PubLoc = { id: string; name: string; address: string; district: string | null; lat: number | null; lng: number | null };
-  const partners = new Map<string, { id: string; name: string; description: string | null; instagram: string | null; category: string; offers: { title: string; kind: string; isNew: boolean }[]; locations: PubLoc[] }>();
+  const partners = new Map<string, { id: string; name: string; description: string | null; instagram: string | null; photo: string | null; category: string; offers: { title: string; kind: string; isNew: boolean }[]; locations: PubLoc[] }>();
   for (const r of rows.results) {
-    if (!partners.has(r.pid)) partners.set(r.pid, { id: r.pid, name: r.name, description: r.description, instagram: r.instagram, category: r.category, offers: [], locations: [] });
+    if (!partners.has(r.pid)) partners.set(r.pid, { id: r.pid, name: r.name, description: r.description, instagram: r.instagram, photo: r.photo, category: r.category, offers: [], locations: [] });
     partners.get(r.pid)!.offers.push({ title: r.title, kind: r.type, isNew: sale.isNew(r.published_at) });
   }
   // DEC-050 (A1): economia estimada = soma de (economia média × usos na edição) das ofertas que têm o valor cadastrado.
