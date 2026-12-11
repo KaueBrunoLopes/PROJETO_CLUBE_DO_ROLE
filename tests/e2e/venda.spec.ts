@@ -43,6 +43,9 @@ test('venda: rodapé com parceria, termos, privacidade, pagamento e Tooru; formu
   await rod.scrollIntoViewIfNeeded();
   await expect(rod.getByRole('link', { name: 'Termos de uso' })).toHaveAttribute('href', '#/termos');
   await expect(rod.getByRole('link', { name: 'Política de privacidade' })).toHaveAttribute('href', '#/privacidade');
+  // Prazo de arrependimento não fica explícito na venda: só nos termos, com link no rodapé.
+  await expect(page.getByText(/7 dias/)).toHaveCount(0);
+  await expect(rod.getByRole('link', { name: 'Cancelamento e reembolso' })).toHaveAttribute('href', '#/cancelamento');
   await expect(rod.getByRole('list', { name: 'Formas de pagamento' })).toContainText('Pix');
   await expect(rod).toContainText('Uma solução');
   await expect(rod).toContainText('TOORU');
@@ -59,4 +62,7 @@ test('venda: rodapé com parceria, termos, privacidade, pagamento e Tooru; formu
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.goto('/#/privacidade');
   await expect(page.getByRole('heading', { name: 'Política de Privacidade' })).toBeInViewport();
+  await page.goto('/#/cancelamento');
+  await expect(page.getByRole('heading', { name: 'Cancelamento e reembolso' })).toBeInViewport();
+  await expect(page.getByText(/até 7 dias da compra/)).toBeVisible();
 });
