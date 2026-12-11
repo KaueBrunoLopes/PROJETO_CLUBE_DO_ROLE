@@ -1,6 +1,6 @@
 -- Rodapé da página de vendas (11/12/2026): botão "Quero ser parceiro".
 -- Estabelecimento interessado deixa um contato; o admin vê a lista no painel e retorna.
--- Migration aditiva. Número 0010 porque a 0009 está reservada por outra frente em andamento.
+-- Migration aditiva. Número 0012: 0009 a 0011 são de outras frentes (clientes, infra, repasse).
 CREATE TABLE partner_leads (
  id TEXT PRIMARY KEY,
  city_id TEXT NOT NULL REFERENCES cities(id),
