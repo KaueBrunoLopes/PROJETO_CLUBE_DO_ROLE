@@ -5,6 +5,9 @@ test('venda: prova ao vivo, preço por mês, economia estimada, motivos, present
   await page.goto('/');
   await expect(page.getByText('3 parceiros · 3 benefícios').first()).toBeVisible();
   await expect(page.getByText(/equivale a R\$/)).toBeVisible();
+  // DEC-058: faixa de destaques com os parceiros marcados no painel (leitor de tela ouve cada um uma vez).
+  await expect(page.getByRole('list', { name: 'Parceiros em destaque' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Parceiros em destaque' }).getByRole('img', { name: 'Bar da Lagoa (fictício)' })).toHaveCount(1);
   // 65 + 30×2 + 30 = R$ 155,00 de economia média cadastrada no seed.
   await expect(page.getByText(/R\$\s155,00/)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Por que assinar' })).toBeVisible();

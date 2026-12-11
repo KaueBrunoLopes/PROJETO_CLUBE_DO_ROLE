@@ -43,6 +43,7 @@ const withAuth = (h: (env: Env, request: Request, auth: Awaited<ReturnType<typeo
 
 on('GET', '/api/health', async env => json({ status: 'ok', env: env.APP_ENV }));
 on('GET', '/api/img/partners/([A-Za-z0-9_-]+)', (env, _r, m) => partnerPhoto(env, m[1]!));
+on('GET', '/api/img/partners/([A-Za-z0-9_-]+)/logo', (env, _r, m) => partnerPhoto(env, m[1]!, 'logo'));
 on('GET', '/api/public/config', env => P.publicConfig(env));
 on('GET', '/api/public/cities', env => P.publicCities(env));
 on('GET', '/api/public/catalog', (env, r) => P.publicCatalog(env, r));

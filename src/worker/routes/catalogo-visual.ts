@@ -44,8 +44,16 @@ async function partnerExists(env: Env, id: string) {
   if (!(await env.DB.prepare('SELECT 1 FROM partners WHERE id=?').bind(id).first())) fail(404, 'NOT_FOUND');
 }
 
+/** Foto do card (DEC-056) ou logo da faixa da venda (DEC-058): mesma regra, tabela e coluna próprias. */
+type Kind = 'photo' | 'logo';
+const KIND: Record<Kind, { table: string; col: string; url: (id: string, t: number) => string; ev: string }> = {
+  photo: { table: 'partner_photos', col: 'photo_url', url: (id, t) => `/api/img/partners/${id}?v=${t}`, ev: 'PARTNER_PHOTO' },
+  logo: { table: 'partner_logos', col: 'logo_url', url: (id, t) => `/api/img/partners/${id}/logo?v=${t}`, ev: 'PARTNER_LOGO' },
+};
+
 /** Envio pelo painel: corpo bruto da imagem (já reduzida no navegador). */
-export async function uploadPartnerPhoto({ env, request, auth }: Ctx, id: string) {
+export async function uploadPartnerPhoto({ env, request, auth }: Ctx, id: string, kind: Kind = 'photo') {
+  const k = KIND[kind];
   await partnerExists(env, id);
   const declared = Number(request.headers.get('content-length') ?? 0);
   if (declared > PHOTO_MAX_BYTES) fail(413, 'PHOTO_TOO_BIG');
@@ -55,32 +63,42 @@ export async function uploadPartnerPhoto({ env, request, auth }: Ctx, id: string
   const mime = sniffImage(buf);
   if (!mime) fail(422, 'PHOTO_INVALID');
   const t = now();
-  const url = `/api/img/partners/${id}?v=${t}`;
+  const url = k.url(id, t);
   await env.DB.batch([
-    env.DB.prepare('INSERT INTO partner_photos(partner_id,mime,data,bytes,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(partner_id) DO UPDATE SET mime=excluded.mime,data=excluded.data,bytes=excluded.bytes,updated_at=excluded.updated_at')
+    env.DB.prepare(`INSERT INTO ${k.table}(partner_id,mime,data,bytes,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(partner_id) DO UPDATE SET mime=excluded.mime,data=excluded.data,bytes=excluded.bytes,updated_at=excluded.updated_at`)
       .bind(id, mime, buf, buf.length, t),
-    env.DB.prepare('UPDATE partners SET photo_url=?,updated_at=? WHERE id=?').bind(url, t, id),
+    env.DB.prepare(`UPDATE partners SET ${k.col}=?,updated_at=? WHERE id=?`).bind(url, t, id),
   ]);
-  await audit(env.DB, auth.user.id, 'PARTNER_PHOTO_UPLOADED', 'partner', id, { bytes: buf.length, mime });
+  await audit(env.DB, auth.user.id, `${k.ev}_UPLOADED`, 'partner', id, { bytes: buf.length, mime });
   return json({ photoUrl: url });
 }
 
 /** Link externo (https) ou remoção (null). Trocar por link apaga a imagem enviada antes. */
-export async function setPartnerPhotoUrl({ env, request, auth }: Ctx, id: string) {
+export async function setPartnerPhotoUrl({ env, request, auth }: Ctx, id: string, kind: Kind = 'photo') {
+  const k = KIND[kind];
   const i = await body(request, z.object({ url: z.string().trim().max(1000).nullable() }));
   await partnerExists(env, id);
   if (i.url !== null && (!isPhotoUrl(i.url) || i.url.startsWith('/'))) fail(422, 'PHOTO_URL_INVALID');
   await env.DB.batch([
-    env.DB.prepare('DELETE FROM partner_photos WHERE partner_id=?').bind(id),
-    env.DB.prepare('UPDATE partners SET photo_url=?,updated_at=? WHERE id=?').bind(i.url, now(), id),
+    env.DB.prepare(`DELETE FROM ${k.table} WHERE partner_id=?`).bind(id),
+    env.DB.prepare(`UPDATE partners SET ${k.col}=?,updated_at=? WHERE id=?`).bind(i.url, now(), id),
   ]);
-  await audit(env.DB, auth.user.id, i.url ? 'PARTNER_PHOTO_LINKED' : 'PARTNER_PHOTO_REMOVED', 'partner', id);
+  await audit(env.DB, auth.user.id, i.url ? `${k.ev}_LINKED` : `${k.ev}_REMOVED`, 'partner', id);
   return json({ photoUrl: i.url });
 }
 
-/** Imagem pública do parceiro (é a fachada/prato do estabelecimento, sem dado pessoal). URL versionada: cache longo. */
-export async function partnerPhoto(env: Env, id: string) {
-  const r = await env.DB.prepare('SELECT mime,data FROM partner_photos WHERE partner_id=?').bind(id).first<{ mime: string; data: ArrayBuffer | Uint8Array | number[] }>();
+/** DEC-058: liga/desliga o parceiro na faixa de logos da página de vendas. */
+export async function setPartnerFeatured({ env, request, auth }: Ctx, id: string) {
+  const i = await body(request, z.object({ on: z.boolean() }));
+  await partnerExists(env, id);
+  await env.DB.prepare('UPDATE partners SET featured=?,updated_at=? WHERE id=?').bind(i.on ? 1 : 0, now(), id).run();
+  await audit(env.DB, auth.user.id, i.on ? 'PARTNER_FEATURED' : 'PARTNER_UNFEATURED', 'partner', id);
+  return json({ featured: i.on });
+}
+
+/** Imagem pública do parceiro (fachada/prato ou logo do estabelecimento, sem dado pessoal). URL versionada: cache longo. */
+export async function partnerPhoto(env: Env, id: string, kind: Kind = 'photo') {
+  const r = await env.DB.prepare(`SELECT mime,data FROM ${KIND[kind].table} WHERE partner_id=?`).bind(id).first<{ mime: string; data: ArrayBuffer | Uint8Array | number[] }>();
   if (!r) return json({ error: 'NOT_FOUND' }, 404);
   const bytes = r.data instanceof Uint8Array ? r.data : Array.isArray(r.data) ? new Uint8Array(r.data) : new Uint8Array(r.data);
   return new Response(new Uint8Array(bytes).buffer as ArrayBuffer, {
@@ -91,5 +109,7 @@ export async function partnerPhoto(env: Env, id: string) {
 export function catalogoVisualRoute(ctx: Ctx, m: string, r0?: string, r1?: string, r2?: string): Promise<Response> | null {
   if (r0 === 'categories') { if (m === 'POST' && !r1) return saveCategory(ctx); if (m === 'PUT' && r1) return saveCategory(ctx, r1); }
   if (r0 === 'partners' && r1 && r2 === 'photo') { if (m === 'POST') return uploadPartnerPhoto(ctx, r1); if (m === 'PUT') return setPartnerPhotoUrl(ctx, r1); }
+  if (r0 === 'partners' && r1 && r2 === 'logo') { if (m === 'POST') return uploadPartnerPhoto(ctx, r1, 'logo'); if (m === 'PUT') return setPartnerPhotoUrl(ctx, r1, 'logo'); }
+  if (r0 === 'partners' && r1 && r2 === 'featured' && m === 'POST') return setPartnerFeatured(ctx, r1);
   return null;
 }

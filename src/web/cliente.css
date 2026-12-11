@@ -358,3 +358,29 @@ a.cr-chip { text-decoration: none; min-height: var(--toque-minimo); padding: 0 1
   .vd-barra { display: none; }
   .cr-app.venda.with-cta { padding-bottom: 0; }
 }
+
+/* Faixa de logos dos parceiros em destaque (DEC-058): fina, lenta, bordas que somem. Só tokens V2. */
+.vd-faixa { margin: 4px calc(-1 * var(--margem-tela)) 0; padding: 10px 0 12px; background: var(--asfalto); border-top: 1px solid color-mix(in srgb, var(--giz) 18%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--giz) 18%, transparent); display: flex; flex-direction: column; gap: 8px; }
+.vd-faixa-rotulo { padding: 0 var(--margem-tela); font: 700 11px/1 var(--font-texto); letter-spacing: .14em; text-transform: uppercase; color: var(--giz-suave); }
+.vd-faixa-trilho { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
+.vd-faixa-lista { list-style: none; margin: 0; padding: 2px 0; display: flex; gap: 16px; width: max-content; animation: vd-faixa var(--vd-faixa-dur, 40s) linear infinite; }
+.vd-faixa:hover .vd-faixa-lista, .vd-faixa:active .vd-faixa-lista { animation-play-state: paused; }
+.vd-faixa-item { flex: none; }
+.vd-faixa-lista > .vd-faixa-item:last-child { margin-right: 16px; }
+.vd-logo { display: flex; align-items: center; justify-content: center; width: 46px; height: 46px; border-radius: 50%; background: var(--papel); border: 1.5px solid var(--giz-suave); object-fit: contain; padding: 6px; box-sizing: border-box; }
+.vd-logo.foto { object-fit: cover; padding: 0; }
+.vd-logo.ini { font: 400 18px/1 var(--font-numero); color: var(--asfalto); padding: 0; }
+.vd-logo.ini.bg-spray { color: var(--giz); }
+.vd-faixa-item:nth-child(3n+1) .vd-logo { transform: rotate(-4deg); }
+.vd-faixa-item:nth-child(3n+2) .vd-logo { transform: rotate(3deg); }
+@keyframes vd-faixa { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) {
+  .vd-faixa-trilho { overflow-x: auto; -webkit-mask-image: none; mask-image: none; padding: 0 var(--margem-tela); }
+  .vd-faixa-lista { animation: none; }
+  .vd-faixa-item[aria-hidden="true"] { display: none; }
+}
+@media (min-width: 960px) {
+  .vd-faixa { margin-left: -48px; margin-right: -48px; }
+  .vd-faixa-rotulo { padding: 0 48px; }
+  .vd-logo { width: 54px; height: 54px; }
+}

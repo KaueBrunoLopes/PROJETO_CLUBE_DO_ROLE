@@ -122,3 +122,40 @@ describe('Preço por mês (DEC-053)', () => {
     expect(editionMonths({ validFrom: from, validUntil: until })).toBe(11);
   });
 });
+
+describe('Faixa de logos da venda (DEC-058)', () => {
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+  it('parceiro marcado aparece como destaque na vitrine; desmarcado some', async () => {
+    const w = await world();
+    expect((await catalog(w)).partners[0].featured).toBe(false);
+    expect((await admin(w, 'POST', 'partners/par_1/featured', { on: true })).body.featured).toBe(true);
+    expect((await catalog(w)).partners[0].featured).toBe(true);
+    await admin(w, 'POST', 'partners/par_1/featured', { on: false });
+    expect((await catalog(w)).partners[0].featured).toBe(false);
+    expect((await admin(w, 'POST', 'partners/nao_existe/featured', { on: true })).status).toBe(404);
+  });
+  it('logo enviado fica separado da foto do card e é servido com cache longo', async () => {
+    const w = await world();
+    const up = await adminRoute(w.env, new Request('https://app.test/api/admin/partners/par_1/logo', { method: 'POST', headers: { 'content-type': 'image/png' }, body: PNG }), adm, '/api/admin/partners/par_1/logo');
+    const url = ((await up!.json()) as { photoUrl: string }).photoUrl;
+    expect(url).toMatch(/^\/api\/img\/partners\/par_1\/logo\?v=\d+$/);
+    const p = (await catalog(w)).partners[0];
+    expect(p.logo).toBe(url);
+    expect(p.photo).toBeNull();
+    expect(await w.count('SELECT COUNT(*) n FROM partner_logos')).toBe(1);
+    expect(await w.count('SELECT COUNT(*) n FROM partner_photos')).toBe(0);
+    const { partnerPhoto } = await import('../../src/worker/routes/catalogo-visual');
+    const img = await partnerPhoto(w.env, 'par_1', 'logo');
+    expect(img.headers.get('content-type')).toBe('image/png');
+    expect(img.headers.get('cache-control')).toContain('immutable');
+    expect((await admin(w, 'PUT', 'partners/par_1/logo', { url: null })).status).toBe(200);
+    expect(await w.count('SELECT COUNT(*) n FROM partner_logos')).toBe(0);
+    expect((await catalog(w)).partners[0].logo).toBeNull();
+  });
+  it('recusa arquivo que não é imagem e link sem https', async () => {
+    const w = await world();
+    const bad = await adminRoute(w.env, new Request('https://app.test/api/admin/partners/par_1/logo', { method: 'POST', headers: { 'content-type': 'image/png' }, body: new Uint8Array([1, 2, 3, 4]) }), adm, '/api/admin/partners/par_1/logo').catch(e => e);
+    expect((bad as ApiError).code).toBe('PHOTO_INVALID');
+    expect((await admin(w, 'PUT', 'partners/par_1/logo', { url: 'http://x.test/a.png' })).status).toBe(422);
+  });
+});
