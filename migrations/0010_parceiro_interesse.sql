@@ -17,3 +17,6 @@ CREATE TABLE partner_leads (
  updated_at INTEGER NOT NULL
 );
 CREATE INDEX partner_leads_city ON partner_leads(city_id, status, created_at);
+
+-- Card de preço (11/12/2026): frase de apoio ao lado das parcelas. Editável no painel (Página de vendas); vazio = não mostra.
+INSERT OR IGNORE INTO settings(key,value,updated_at) VALUES ('sale_price_hook','menos que um café por mês',0);

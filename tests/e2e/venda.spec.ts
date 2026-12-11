@@ -1,10 +1,13 @@
 import { expect, test } from '@playwright/test';
 
 // Página de vendas (DEC-049..053): dados fictícios do seed local.
-test('venda: prova ao vivo, preço por mês, economia estimada, motivos, presente e barra fixa', async ({ page }) => {
+test('venda: prova ao vivo, parcelas, se paga em N usos, economia estimada, motivos, presente e barra fixa', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText('3 parceiros · 3 benefícios').first()).toBeVisible();
-  await expect(page.getByText(/equivale a R\$/)).toBeVisible();
+  // Card de preço: parcelas com a frase do painel e "se paga em N usos" (99,00 ÷ média 41,67 = 3 usos).
+  await expect(page.getByText(/ou 3x de R\$\s33,00/).first()).toBeVisible();
+  await expect(page.getByText('(menos que um café por mês)')).toBeVisible();
+  await expect(page.getByText('Se paga em 3 usos')).toBeVisible();
   // DEC-058: faixa de destaques com os parceiros marcados no painel (leitor de tela ouve cada um uma vez).
   await expect(page.getByRole('list', { name: 'Parceiros em destaque' })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Parceiros em destaque' }).getByRole('img', { name: 'Bar da Lagoa (fictício)' })).toHaveCount(1);

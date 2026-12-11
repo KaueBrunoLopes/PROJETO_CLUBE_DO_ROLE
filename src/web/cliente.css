@@ -426,3 +426,12 @@ a.cr-chip { text-decoration: none; min-height: var(--toque-minimo); padding: 0 1
 }
 .vd-rod-parceiro { align-items: start; }
 .vd-rod-cols { align-items: start; }
+
+/* Card de preço: "Assine por", parcelas com frase de apoio e "se paga em N usos". */
+.vd-assine { font: 700 13px/1 var(--font-texto); letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-suave); margin-bottom: -4px; }
+.vd-mes b { font-weight: 800; }
+.vd-hook { white-space: nowrap; color: var(--tinta-suave); }
+.vd-payback { display: flex; align-items: center; gap: 12px; background: var(--sol); border: var(--borda-fina); border-radius: var(--radius-card-lista); padding: 10px 12px; box-shadow: 3px 3px 0 var(--asfalto); }
+.vd-payback .n { flex: none; width: 48px; height: 48px; border-radius: 50%; background: var(--asfalto); color: var(--sol); display: grid; place-items: center; font: 400 28px/1 var(--font-numero); transform: rotate(-6deg); }
+.vd-payback > span:last-child { display: flex; flex-direction: column; gap: 2px; font-size: 13px; line-height: 1.35; }
+.vd-payback b { font: 400 20px/1.1 var(--font-numero); letter-spacing: .01em; text-transform: uppercase; }
