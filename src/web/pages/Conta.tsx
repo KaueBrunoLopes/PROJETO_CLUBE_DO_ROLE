@@ -494,6 +494,7 @@ function Perfil({ me, plan, logout }: { me: Me; plan?: Ent; logout: () => void }
           <a className="cr-row" href="#/conta/compras"><Icon name="card" /><div className="grow">Compras e pagamentos</div><Icon name="right" /></a>
           <a className="cr-row" href="#/conta/presente"><Icon name="gift" /><div className="grow">Ativar presente</div><Icon name="right" /></a>
           {plan && <Notificacoes />}
+          <EmailNovidades />
           {plan && <button className="cr-row" onClick={() => setSugerir(true)}><Icon name="plus" /><div className="grow">Sugerir um lugar para o clube</div><Icon name="right" /></button>}
           {me.operatorLocations > 0 && <a className="cr-row" href="#/parceiro"><Icon name="scan" /><div className="grow">Validar cupom (parceiro)</div><Icon name="right" /></a>}
           {me.admin && <a className="cr-row" href="#/admin"><Icon name="chart" /><div className="grow">Painel administrativo</div><Icon name="right" /></a>}
@@ -504,6 +505,23 @@ function Perfil({ me, plan, logout }: { me: Me; plan?: Ent; logout: () => void }
       </div>
       {sugerir && plan && <SugestaoSheet citySlug={plan.city_slug} onClose={() => setSugerir(false)} />}
     </>
+  );
+}
+
+/** Novidades e lembretes por e-mail: a pessoa liga/desliga a qualquer momento (o mesmo vale pelo link do rodapé do e-mail). */
+function EmailNovidades() {
+  const l = useLoad(() => get<{ marketing: boolean }>('/api/me/email'));
+  const a = useAction();
+  const [on, setOn] = useState<boolean | null>(null);
+  const v = on ?? l.data?.marketing;
+  if (v === undefined) return null;
+  const toggle = async () => { const r = await a.run(() => post<{ marketing: boolean }>('/api/me/email', { marketing: !v })); if (r) setOn(r.marketing); };
+  return (
+    <div className="cr-row">
+      <Icon name="mail" />
+      <div className="grow"><span>Novidades por e-mail</span><span className="sub">{a.error ?? (v ? 'Lembretes e novidades do clube' : 'Desligado. Recibos e avisos importantes continuam')}</span></div>
+      <button type="button" className="cr-switch" role="switch" aria-checked={v} aria-label="Novidades por e-mail" disabled={a.busy} onClick={toggle}><span /></button>
+    </div>
   );
 }
 

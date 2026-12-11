@@ -169,3 +169,44 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
 @media (max-width: 440px) { .logo span { display: none; } .topnav { gap: 10px; } }
+
+/* Clientes e engajamento (painel Tooru). Só tokens/apelidos do tema. */
+.clientes .cl-city { min-width: 160px; }
+.cl-filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.cl-filters .field { min-width: 180px; flex: 0 1 240px; }
+.cl-filters .field.grow { flex: 1 1 220px; max-width: 360px; }
+.cl-acoes { align-items: end; }
+.cl-table td { vertical-align: middle; }
+.cl-table tr.on td { background: var(--acao-suave); }
+.cl-table input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--acao); }
+.cl-canais { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.cl-nota { line-height: 1.5; }
+.cl-ideias { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.cl-ideias li { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.cl-ideias li:last-child { border-bottom: 0; }
+.cl-ideias li div { display: flex; flex-direction: column; gap: 2px; }
+.cl-n { font: 800 22px/1 var(--font-display); color: var(--acao-ink); min-width: 40px; }
+.cl-enviar { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .cl-enviar { grid-template-columns: 1fr; } }
+.cl-radios { display: flex; flex-wrap: wrap; gap: 8px; }
+.cl-radios .check { border: 1px solid var(--line); border-radius: var(--radius-pill); padding: 8px 14px; align-items: center; }
+.cl-radios .check.on { border-color: var(--acao); background: var(--acao-suave); color: var(--acao-ink); font-weight: 600; }
+.cl-radios .check input { margin: 0; width: 16px; height: 16px; min-height: 0; padding: 0; box-shadow: none; accent-color: var(--acao); }
+.cl-vars { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chip { border: 1px solid var(--line); background: var(--surface-page); color: var(--ink); border-radius: var(--radius-pill); padding: 4px 10px; font-size: 13px; cursor: pointer; font-family: inherit; }
+.chip:hover { border-color: var(--acao); color: var(--acao-ink); }
+.cl-kpis { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+.cl-kpis .kpi { box-shadow: none; background: var(--surface-page); }
+.cl-push { display: flex; gap: 10px; align-items: flex-start; background: var(--surface-page); border-radius: var(--radius-md); padding: 12px; border: 1px solid var(--line); }
+.cl-push p { margin: 2px 0 0; font-size: 14px; color: var(--ink-muted-strong); }
+.cl-push-ico { flex: none; width: 32px; height: 32px; border-radius: 8px; background: var(--palco); color: var(--on-palco); display: grid; place-items: center; font-weight: 800; font-size: 12px; }
+.cl-mail { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--line); border-radius: var(--radius-md); padding: 16px; background: var(--surface-page); }
+.cl-mail p { margin: 0; font-size: 14px; }
+.cl-mail-t { font-size: 17px; }
+.cl-mail-btn { align-self: flex-start; background: var(--acao); color: var(--on-acao); border-radius: var(--radius-pill); padding: 8px 16px; font-weight: 700; font-size: 14px; }
+.cl-autos { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
+.cl-auto.on { outline: 2px solid var(--acao); }
+.cl-auto .row { align-items: flex-start; }
+.cl-switch { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; white-space: nowrap; cursor: pointer; }
+.cl-switch input { width: 20px; height: 20px; accent-color: var(--acao); }
+.cl-modelos { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
