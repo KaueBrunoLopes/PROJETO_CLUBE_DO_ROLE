@@ -39,3 +39,30 @@
   --radius-xl: 24px;
   --radius-pill: 999px;
 }
+
+/* Uso e limites (DEC-062): estado "atenção" em âmbar, contraste AA sobre o bege. */
+.tooru { --warning: #7a4d00; --warning-soft: #fbefd5; }
+.infra-status { display: flex; flex-direction: column; gap: 4px; padding: 14px 18px; border-radius: var(--radius-lg); background: var(--success-soft); color: var(--success); }
+.infra-status span { color: var(--ink); font-size: 14px; }
+.infra-status.warn { background: var(--warning-soft); color: var(--warning); }
+.infra-status.crit { background: var(--danger-soft); color: var(--danger); }
+.meters { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px 24px; }
+.meter { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.meter-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.meter-track { position: relative; height: 14px; background: var(--surface-sunken); border-radius: 7px; overflow: hidden; }
+.meter-track span { display: block; height: 100%; background: var(--success); border-radius: 7px; }
+.meter.warn .meter-track span { background: var(--warning); }
+.meter.crit .meter-track span { background: var(--danger); }
+.meter-track i { position: absolute; top: 0; bottom: 0; width: 2px; background: color-mix(in srgb, var(--ink) 35%, transparent); }
+.meter-nums { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.meter .proj { font-size: 13px; color: var(--ink-muted); }
+.meter .proj.over { color: var(--warning); font-weight: 700; }
+.meter.crit .proj.over { color: var(--danger); }
+.infra-alerts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.infra-alerts li { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-page); }
+.infra-alerts li.crit { background: var(--danger-soft); }
+.infra-alerts li.warn { background: var(--warning-soft); }
+.infra-alerts.past li { background: none; padding: 4px 0; }
+.infra-banner { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; padding: 12px 16px; margin-bottom: 16px; border-radius: var(--radius-md); text-decoration: none; font-size: 14px; background: var(--warning-soft); color: var(--warning) !important; }
+.infra-banner.crit { background: var(--danger-soft); color: var(--danger) !important; }
+.infra-banner span { color: var(--ink); }

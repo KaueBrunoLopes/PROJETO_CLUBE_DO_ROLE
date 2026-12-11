@@ -7,12 +7,13 @@ import { Badge, brl, date, dateTime, ErrorBox, Field, go, Loading, useAction, us
 import type { Me } from './Comprar';
 import { Indicadores } from './Indicadores';
 import { AdminVenda } from './AdminVenda';
+import { AdminInfra, InfraAviso } from './AdminInfra';
 
 type Row = Record<string, unknown>;
 const SECTIONS: Array<[string, string]> = [
   ['metricas', 'Indicadores'], ['edicoes', 'Cidades e edições'], ['catalogo', 'Parceiros e ofertas'], ['importar', 'Importar planilha'],
   ['operadores', 'Atendentes'], ['assinantes', 'Assinantes'], ['compras', 'Compras'], ['cupons', 'Cupons de desconto'],
-  ['resgates', 'Resgates'], ['venda', 'Página de vendas'], ['engajamento', 'Notificações e sugestões'], ['auditoria', 'Auditoria'], ['config', 'Configurações'],
+  ['resgates', 'Resgates'], ['venda', 'Página de vendas'], ['engajamento', 'Notificações e sugestões'], ['sistema', 'Uso e limites'], ['auditoria', 'Auditoria'], ['config', 'Configurações'],
 ];
 const DAYS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 const hhmm = (m: number | null) => (m === null ? '' : `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
@@ -27,6 +28,7 @@ export function Admin({ me, section, reloadMe }: { me: Me; section?: string; rel
     <div className="admin">
       <nav className="side" aria-label="Seções do painel">{SECTIONS.map(([k, l]) => <a key={k} href={`#/admin/${k}`} className={s === k ? 'on' : ''}>{l}</a>)}</nav>
       <div className="content">
+        <InfraAviso section={s} />
         {s === 'metricas' && <Indicadores />}
         {s === 'edicoes' && <Edicoes />}
         {s === 'catalogo' && <Catalogo />}
@@ -38,6 +40,7 @@ export function Admin({ me, section, reloadMe }: { me: Me; section?: string; rel
         {s === 'resgates' && <Resgates />}
         {s === 'venda' && <AdminVenda />}
         {s === 'engajamento' && <Engajamento />}
+        {s === 'sistema' && <AdminInfra />}
         {s === 'auditoria' && <Auditoria />}
         {s === 'config' && <Config />}
       </div>

@@ -30,4 +30,16 @@ test('admin passa pelo MFA, cria edição com datas locais e vê indicadores', a
   await expect(page.getByText(/aparelhos? inscritos?/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Enviar aviso' })).toBeDisabled();
   if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/06-admin-notificacoes.png`, fullPage: true });
+
+  // Uso e limites (DEC-062): sem token da Cloudflare a tela explica o que falta e já mostra e-mails e tamanho do banco.
+  await page.getByRole('link', { name: 'Uso e limites' }).click();
+  await expect(page.getByRole('heading', { name: 'Uso e limites' })).toBeVisible();
+  await expect(page.getByText('Métricas da Cloudflare ainda não ligadas.')).toBeVisible();
+  await page.getByRole('button', { name: 'Atualizar agora' }).click();
+  await expect(page.getByText('E-mails enviados hoje')).toBeVisible();
+  await expect(page.getByText('Tamanho do banco')).toBeVisible();
+  await page.getByLabel('Aviso de atenção a partir de (%)').fill('60');
+  await page.getByRole('button', { name: 'Salvar' }).click();
+  await page.reload();
+  await expect(page.getByLabel('Aviso de atenção a partir de (%)')).toHaveValue('60');
 });

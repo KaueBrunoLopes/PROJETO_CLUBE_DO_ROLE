@@ -18,6 +18,9 @@ export type Env = {
   EMAIL_FROM?: string;
   DATA_ENC_KEY?: string;
   ADMIN_BOOTSTRAP_EMAILS?: string;
+  /** Métricas da Cloudflare no painel (DEC-062): token SÓ de leitura (Account Analytics: Read) e o ID da conta. */
+  CF_ANALYTICS_TOKEN?: string;
+  CF_ACCOUNT_ID?: string;
 };
 export function asaasBaseUrl(env: Env): string {
   if (env.ASAAS_BASE_URL) return env.ASAAS_BASE_URL.replace(/\/$/, '');

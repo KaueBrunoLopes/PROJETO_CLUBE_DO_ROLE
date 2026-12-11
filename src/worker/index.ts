@@ -18,6 +18,7 @@ import { injectSeo, loadSeo, robotsTxt, sitemapXml } from './lib/seo';
 import { appOrigin } from './lib/env';
 import { drainPush, enqueueUserPushStmt, pushSetting } from './lib/push';
 import { DEFAULT_MAP_STYLE } from '../shared/geo';
+import { runInfra } from './lib/infra';
 
 const SECURITY_HEADERS: Record<string, string> = {
   'X-Content-Type-Options': 'nosniff',
@@ -213,6 +214,8 @@ export default {
       await step('inbox', () => drainAsaasInbox(env, 50));
       await step('reconcile', () => reconcile(env, 30));
       await step('expiry', () => queueExpiryNotices(env));
+      // Uso da Cloudflare e avisos (DEC-062): no máximo uma leitura por hora; antes da fila para o aviso sair na mesma rodada.
+      await step('infra', () => runInfra(env));
       await step('outbox', () => drainOutbox(env, 50));
       await step('push', () => drainPush(env, 40));
       await step('cleanup', () => cleanup(env));

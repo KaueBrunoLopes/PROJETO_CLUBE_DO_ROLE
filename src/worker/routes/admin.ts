@@ -14,6 +14,7 @@ import { resolveMapsLink, suggestFromAddress } from '../lib/geo';
 import { computeMetrics } from '../lib/metrics';
 import { catalogoVisualRoute } from './catalogo-visual';
 import { archiveSuggestion, getEngagement, pushFirstPublished, sendCityPush, setEngagementSettings } from './admin-engajamento';
+import { adminInfraRoute } from './admin-infra';
 import { exportWaitlist, getSaleSettings, notifyWaitlist, setSaleSettings } from './venda';
 
 type Ctx = { env: Env; request: Request; auth: Auth; url: URL };
@@ -614,6 +615,8 @@ export async function adminRoute(env: Env, request: Request, auth: Auth | null, 
   if (r0 === 'catalog' && m === 'GET') return listCatalog(ctx);
   const visual = catalogoVisualRoute(ctx, m, r0, r1, r2);
   if (visual) return visual;
+  const infra = adminInfraRoute(ctx, m, r0, r1);
+  if (infra) return infra;
   if (r0 === 'partners') { if (m === 'POST' && !r1) return savePartner(ctx); if (m === 'PUT' && r1) return savePartner(ctx, r1); }
   if (r0 === 'locations') {
     if (m === 'POST' && !r1) return saveLocation(ctx); if (m === 'PUT' && r1 && !r2) return saveLocation(ctx, r1);

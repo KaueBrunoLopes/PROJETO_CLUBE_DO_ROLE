@@ -14,6 +14,11 @@ export function cleanFrom(v: string): string {
   return v.trim().replace(/^["']|["']$/g, '').replace(/(>|[a-z0-9])[\s.,;]+$/i, '$1');
 }
 
+/** Contador próprio de e-mails enviados por dia UTC (cota do provedor; painel Uso e limites, DEC-062). */
+export function countEmailStmt(db: D1Database, t = now()) {
+  return db.prepare("INSERT INTO infra_counters(day,key,n) VALUES(?,'email',1) ON CONFLICT(day,key) DO UPDATE SET n=n+1").bind(new Date(t).toISOString().slice(0, 10));
+}
+
 /** Envio direto. Provedores: "dev" (só local, guarda na outbox para inspeção) e "resend" (HTTP). */
 export async function sendEmail(env: Env, msg: Email): Promise<void> {
   const provider = env.EMAIL_PROVIDER ?? (env.APP_ENV === 'local' ? 'dev' : undefined);
@@ -37,6 +42,8 @@ export async function sendEmail(env: Env, msg: Email): Promise<void> {
       console.error('email_send_failed', r.status, detail);
       throw new Error(`EMAIL_SEND_FAILED_${r.status}`);
     }
+    // Conta para a cota do provedor (painel Uso e limites); falha aqui não desfaz o envio.
+    await countEmailStmt(env.DB).run().catch(() => undefined);
     return;
   }
   throw new Error('EMAIL_NOT_CONFIGURED');
