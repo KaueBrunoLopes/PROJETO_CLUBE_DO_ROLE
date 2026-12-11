@@ -115,6 +115,17 @@ D1 não oferece transação interativa (BEGIN … COMMIT com lógica no meio). E
 - **API admin:** `POST /api/admin/geo/resolve` (link → ponto, sem gravar), `POST /api/admin/locations/:id/geo-suggest` (sugestão pelo endereço, sem gravar), `POST /api/admin/locations/:id/geo-confirm`, `POST /api/admin/geo/fill-pending` (lote após a importação: links curtos e sugestões, até 8 por chamada), `POST /api/admin/settings/geo` (raios). `PUT /api/admin/locations/:id` aceita o bloco opcional `geo`; sem ele, o ponto gravado é mantido.
 - **Fora de escopo:** notificação por proximidade, rota desenhada dentro do app, histórico de onde o cliente esteve, mapa de calor com localização de clientes.
 
+### 2.6 Engajamento: "Vale hoje", selo "Nova", favoritos, "Sugira um lugar" e notificações (DEC-043 a DEC-047, 10/12/2026)
+
+- **Vale hoje (DEC-043):** `isValidToday` (`src/shared/schedule.ts`) diz se o cupom ainda pode ser usado entre agora e o fim do dia local, a partir dos dias e horários da oferta no fuso da cidade. O catálogo do assinante devolve `validToday`; a tela tem o filtro "Vale hoje" e o selo "Mais tarde hoje". Convive com "Válido agora".
+- **Nova (DEC-044):** `offers.published_at` guarda a primeira publicação (gatilhos no banco; pausar e voltar não renova). Nova = publicada nos últimos N dias **e** depois do início da edição, para o catálogo de abertura não sair todo como novo. N fica em `settings.new_offer_days` (padrão 15, 0 desliga), editável em "Notificações e sugestões".
+- **Favoritos (DEC-046):** tabela `favorites` (conta × oferta), `POST /api/favorites/:offerId {on}`. Coração no detalhe da oferta e filtro "Favoritos" no catálogo. Não há aba nova na navegação.
+- **Sugira um lugar (DEC-047):** tabela `place_suggestions`, `POST /api/suggestions` (logado, até 10 por dia, repetição da mesma pessoa não conta). O admin vê os pedidos agrupados por nome normalizado, com contagem e comentários, e arquiva.
+- **Notificações (DEC-045):** Web Push padrão (VAPID RFC 8292 + cifra aes128gcm RFC 8291) implementado com WebCrypto, sem dependência e sem custo por envio (`src/worker/lib/webpush.ts`). As chaves VAPID são geradas uma vez e guardadas em `settings.vapid_keys`, com a parte privada cifrada pela `DATA_ENC_KEY`: não pedem segredo novo e não mudam entre publicações. `push_subscriptions` guarda um registro por aparelho (endpoint do serviço de push e chaves públicas do aparelho). Só endpoints de serviços conhecidos (Google, Mozilla, Apple, Microsoft) são aceitos. Os envios entram na `outbox` como `PUSH`, um por aparelho, e saem pelo cron em lotes de 40 (cabe no plano grátis; no Workers Paid pode subir). Aparelho que cancelou (404/410) é apagado.
+  - Gatilhos: primeira publicação de oferta (uma oferta: o nome dela; várias de uma vez: um resumo), aviso de vencimento junto com o e-mail, e aviso manual do admin para a cidade. Os automáticos podem ser desligados no painel. Só recebe quem tem acesso ativo na cidade e ligou neste aparelho.
+  - No iPhone exige iOS 16.4+ e o app instalado na tela inicial. A permissão só é pedida depois de um toque.
+- **Convite ao entrar (pedido do proprietário, 11/12/2026):** no Início, no celular, um aviso discreto convida a adicionar o site à tela inicial (botão "Instalar" no Android/Chrome; instrução Compartilhar › Adicionar à Tela de Início no iPhone). Depois de instalado, ou dispensado, o convite passa a ser o das notificações. Não volta para quem instalou, ligou ou tocou em "Agora não"/"Entendi".
+
 ## 3. Fluxos críticos
 
 ### 3.1 Contratação e pagamento

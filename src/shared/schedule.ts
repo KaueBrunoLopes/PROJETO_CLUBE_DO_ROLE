@@ -48,6 +48,19 @@ export function isWithinSchedule(s: Schedule, nowMs: number, timeZone: string): 
   return minutes < s.end_min && has(prev);
 }
 
+/**
+ * "Vale hoje" (DEC-043): dá para usar em algum momento entre agora e o fim do dia local.
+ * Oferta de dia certo cujo horário já acabou hoje não conta; a que começa mais tarde, sim.
+ */
+export function isValidToday(s: Schedule, nowMs: number, timeZone: string): boolean {
+  if (isWithinSchedule(s, nowMs, timeZone)) return true;
+  const { day, minutes } = localParts(nowMs, timeZone);
+  if ((s.days_mask & (1 << day)) === 0) return false;
+  if (s.start_min === null || s.end_min === null) return true;
+  if (s.start_min < s.end_min) return minutes < s.end_min;
+  return true; // janela que cruza a meia-noite: se não está nela agora, começa mais tarde hoje
+}
+
 /** Offset (ms) do fuso em relação ao UTC num instante. */
 function tzOffsetMs(utcMs: number, timeZone: string): number {
   const p = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(utcMs));

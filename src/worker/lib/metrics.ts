@@ -137,8 +137,8 @@ export async function computeMetrics(db: D1Database, q: MetricsQuery, nowMs = Da
       (SELECT min(received_at) FROM asaas_events WHERE state IN ('PENDING','RETRY','REVIEW')) events_oldest,
       (SELECT COUNT(*) FROM purchases WHERE status='REVIEW') purchases_review,
       (SELECT COUNT(*) FROM purchases WHERE status IN ('CREATED','PENDING') AND created_at<?1) purchases_stuck,
-      (SELECT COUNT(*) FROM outbox WHERE status='FAILED') emails_failed,
-      (SELECT COUNT(*) FROM outbox WHERE status='PENDING' AND next_attempt_at<?2) emails_late,
+      (SELECT COUNT(*) FROM outbox WHERE kind<>'PUSH' AND status='FAILED') emails_failed,
+      (SELECT COUNT(*) FROM outbox WHERE kind<>'PUSH' AND status='PENDING' AND next_attempt_at<?2) emails_late,
       (SELECT COUNT(*) FROM locations WHERE active=1 AND (lat IS NULL OR geo_checked_at IS NULL)) geo_pending`, nowMs - DAY_MS, nowMs - 3600000);
 
   const res = await db.batch(stmts);

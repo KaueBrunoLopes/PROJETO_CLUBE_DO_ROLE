@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { get } from './api';
 import { Icon } from './icons';
 import { DEFAULT_MAP_STYLE, DEFAULT_RADIUS_KM, directionsLinks, formatDistance, isValidLatLng, type LatLng } from '../shared/geo';
@@ -38,9 +38,9 @@ export function useGeoConfig(): GeoConfig {
 }
 
 /** Botão "Perto de mim", raios e (opcional) "Válido agora". Sem localização, oferece filtro por bairro. */
-export function PertoBar({ perto, radii, radius, setRadius, agora, setAgora, view, setView }: {
+export function PertoBar({ perto, radii, radius, setRadius, agora, setAgora, view, setView, extra }: {
   perto: Perto; radii: number[]; radius: number | null; setRadius: (r: number | null) => void;
-  agora?: boolean; setAgora?: (v: boolean) => void; view: 'lista' | 'mapa'; setView: (v: 'lista' | 'mapa') => void;
+  agora?: boolean; setAgora?: (v: boolean) => void; view: 'lista' | 'mapa'; setView: (v: 'lista' | 'mapa') => void; extra?: ReactNode;
 }) {
   const on = perto.status === 'on';
   return (
@@ -53,6 +53,7 @@ export function PertoBar({ perto, radii, radius, setRadius, agora, setAgora, vie
           <button key={r ?? 'cidade'} type="button" className="cr-chip" aria-pressed={radius === r} onClick={() => setRadius(r)}>{r === null ? 'Cidade toda' : `Até ${r} km`}</button>
         ))}
         {setAgora && <button type="button" className="cr-chip" aria-pressed={!!agora} onClick={() => setAgora(!agora)}><Icon name="clock" size={16} />Válido agora</button>}
+        {extra}
         <button type="button" className="cr-chip" aria-pressed={view === 'mapa'} onClick={() => setView(view === 'mapa' ? 'lista' : 'mapa')}>
           <Icon name={view === 'mapa' ? 'list' : 'map'} size={16} />{view === 'mapa' ? 'Ver lista' : 'Ver mapa'}
         </button>

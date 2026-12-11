@@ -12,6 +12,7 @@ import { OFFER_TYPES } from '../../shared/offers';
 import { isShortMapsLink, isValidLatLng, parseCoordinates, parseRadiusOptions } from '../../shared/geo';
 import { resolveMapsLink, suggestFromAddress } from '../lib/geo';
 import { computeMetrics } from '../lib/metrics';
+import { archiveSuggestion, getEngagement, pushFirstPublished, sendCityPush, setEngagementSettings } from './admin-engajamento';
 
 type Ctx = { env: Env; request: Request; auth: Auth; url: URL };
 const DateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -251,13 +252,14 @@ async function locationsCity(env: Env, partnerId: string, locationIds: string[])
 async function createOffer({ env, request, auth }: Ctx) {
   const i = await body(request, z.object({ partnerId: z.string(), locationIds: z.array(z.string()).min(1).max(50), publish: z.boolean(), content: OfferContent, extRef: z.string().trim().max(40).nullable().optional() }));
   const cityId = await locationsCity(env, i.partnerId, i.locationIds);
-  const oid = newId('ofr'), vid = newId('ofv');
+  const oid = newId('ofr'), vid = newId('ofv'), t0 = now();
   await env.DB.batch([
     env.DB.prepare('INSERT INTO offers(id,partner_id,city_id,ext_ref,status,current_version_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)').bind(oid, i.partnerId, cityId, i.extRef || null, i.publish ? 'PUBLISHED' : 'DRAFT', vid, now(), now()),
     versionStmt(env.DB, vid, oid, 1, i.content, auth.user.id),
     ...i.locationIds.map(l => env.DB.prepare('INSERT INTO offer_locations(offer_id,location_id) VALUES(?,?)').bind(oid, l)),
     auditStmt(env.DB, auth.user.id, 'OFFER_CREATED', 'offer', oid, { publish: i.publish }),
   ]);
+  if (i.publish) await pushFirstPublished(env, t0);
   return json({ id: oid });
 }
 /** Editar oferta = nova versão imutável. O limite de uso pertence à família, então nada é "resetado". */
@@ -281,12 +283,14 @@ async function newOfferVersion({ env, request, auth }: Ctx, offerId: string) {
 }
 async function setOfferStatus({ env, request, auth }: Ctx, offerId: string) {
   const i = await body(request, z.object({ status: z.enum(['DRAFT', 'PUBLISHED', 'PAUSED', 'ENDED']), replacedByOfferId: z.string().nullable().optional() }));
+  const t0 = now();
   const stmts = [
     env.DB.prepare('UPDATE offers SET status=?,replaced_by_offer_id=coalesce(?,replaced_by_offer_id),updated_at=? WHERE id=?').bind(i.status, i.replacedByOfferId ?? null, now(), offerId),
     auditStmt(env.DB, auth.user.id, 'OFFER_STATUS', 'offer', offerId, i),
   ];
   if (i.status !== 'PUBLISHED') stmts.push(env.DB.prepare("UPDATE redemption_challenges SET status='INVALIDATED' WHERE offer_id=? AND status='ISSUED'").bind(offerId));
   await env.DB.batch(stmts);
+  if (i.status === 'PUBLISHED') await pushFirstPublished(env, t0);
   return json({ ok: true });
 }
 
@@ -433,6 +437,7 @@ async function importCatalog({ env, request, auth }: Ctx) {
   stmts.push(env.DB.prepare('INSERT INTO import_batches(id,created_by,created_at,summary_json) VALUES(?,?,?,?)').bind(batchId, auth.user.id, t, JSON.stringify(summary)));
   stmts.push(auditStmt(env.DB, auth.user.id, 'CATALOG_IMPORTED', 'import', batchId, summary));
   await chunkedBatch(env.DB, stmts);
+  await pushFirstPublished(env, t);
   return json({ ok: true, committed: true, summary, batchId });
 }
 
@@ -633,5 +638,9 @@ export async function adminRoute(env: Env, request: Request, auth: Auth | null, 
   if (r0 === 'audit' && m === 'GET') return listAudit(ctx);
   if (r0 === 'settings' && r1 === 'terms' && m === 'POST') return setTermsVersion(ctx);
   if (r0 === 'settings' && r1 === 'geo' && m === 'POST') return setGeoSettings(ctx);
+  if (r0 === 'engagement' && m === 'GET' && !r1) return getEngagement(ctx);
+  if (r0 === 'settings' && r1 === 'engagement' && m === 'POST') return setEngagementSettings(ctx);
+  if (r0 === 'push' && r1 === 'send' && m === 'POST') return sendCityPush(ctx);
+  if (r0 === 'suggestions' && r1 === 'archive' && m === 'POST') return archiveSuggestion(ctx);
   return null;
 }

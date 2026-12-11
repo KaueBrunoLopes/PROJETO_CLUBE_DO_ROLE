@@ -213,7 +213,7 @@ a.cr-row, button.cr-row { cursor: pointer; }
 .noite > *:not(.cr-deco-sol):not(.cr-nav):not(.cr-sheet-back) { position: relative; z-index: 1; }
 
 /* bottom sheet */
-.cr-sheet-back { position: fixed; inset: 0; background: color-mix(in srgb, var(--asfalto) 55%, transparent); z-index: 30; display: flex; align-items: flex-end; justify-content: center; }
+.cr-sheet-back { font-family: var(--font-texto); color: var(--asfalto); position: fixed; inset: 0; background: color-mix(in srgb, var(--asfalto) 55%, transparent); z-index: 30; display: flex; align-items: flex-end; justify-content: center; }
 .cr-sheet { width: 100%; max-width: 480px; background: var(--giz); color: var(--asfalto); border-top: var(--borda-adesivo); border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; padding: 10px var(--margem-tela) calc(20px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }
 .cr-sheet .alca { align-self: center; width: 44px; height: 5px; border-radius: 3px; background: var(--asfalto); }
 
@@ -274,3 +274,24 @@ a.cr-chip { text-decoration: none; min-height: var(--toque-minimo); padding: 0 1
 .pn-bars li > span:first-child { overflow: hidden; text-overflow: ellipsis; }
 .pn-track { height: 10px; background: var(--giz-suave); border-radius: 4px; overflow: hidden; }
 .pn-track span { display: block; height: 100%; background: var(--laranja); }
+
+/* ---- Engajamento (DEC-043..047): favoritos, selo Nova, notificações e sugestão de lugar ---- */
+.cr-fav { width: var(--toque-minimo); height: var(--toque-minimo); border-radius: 50%; background: var(--giz); border: var(--borda-adesivo); color: var(--asfalto); display: inline-flex; align-items: center; justify-content: center; flex: none; cursor: pointer; padding: 0; }
+.cr-fav[aria-pressed="true"] { background: var(--brasa); }
+.cr-fav[aria-pressed="true"] .cr-ic { fill: currentColor; }
+.cr-fav:focus-visible { outline: 3px solid var(--ceu); outline-offset: 3px; }
+.cr-fav-mark { display: inline-flex; align-items: center; color: var(--brasa); }
+.cr-fav-mark .cr-ic { fill: currentColor; }
+.cr-nova { position: absolute; left: 10px; top: 10px; font: 400 15px/1 var(--font-marker); background: var(--spray); color: var(--giz); border: var(--borda-fina); border-radius: 8px; padding: 4px 8px; transform: rotate(-6deg); box-shadow: 2px 2px 0 var(--asfalto); }
+.cr-switch { width: 56px; height: var(--toque-minimo); border: 0; background: none; padding: 0; cursor: pointer; display: inline-flex; align-items: center; flex: none; }
+.cr-switch span { position: relative; width: 52px; height: 30px; border-radius: var(--radius-pilula); background: var(--linha); border: var(--borda-fina); transition: background .15s; }
+.cr-switch span::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--papel); border: var(--borda-fina); box-sizing: border-box; transition: transform .15s; }
+.cr-switch[aria-checked="true"] span { background: var(--sol); }
+.cr-switch[aria-checked="true"] span::after { transform: translateX(22px); }
+.cr-switch:focus-visible span { outline: 3px solid var(--ceu); outline-offset: 3px; }
+.cr-switch:disabled { opacity: .6; cursor: wait; }
+.cr-convite { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; background: var(--papel); border: var(--borda-adesivo); border-radius: var(--radius-card-lista); box-shadow: var(--sombra-adesivo); padding: 14px 16px; color: var(--asfalto); }
+.cr-convite .grow { flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: 2px; }
+.cr-convite .grow span { font-size: 14px; color: var(--tinta-suave); }
+.cr-convite .acoes { display: flex; align-items: center; gap: 8px; width: 100%; }
+.cr-convite .acoes .cr-btn { min-height: var(--toque-minimo); padding: 0 22px; }
