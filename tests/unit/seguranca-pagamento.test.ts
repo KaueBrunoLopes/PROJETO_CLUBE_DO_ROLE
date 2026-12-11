@@ -4,6 +4,7 @@ import { checkoutPaymentsFor, redeemGift, requestRefund, startPurchase, verifyPu
 import { decryptText } from '../../src/worker/lib/crypto';
 import { ApiError } from '../../src/worker/lib/http';
 import { contentSecurityPolicy } from '../../src/worker/index';
+import { confirmRedemption, issueChallenge } from '../../src/worker/lib/redeem';
 
 // Auditoria de segurança (11/12/2026): nenhum acesso sem pagamento confirmado pelo Asaas.
 const code = async (p: Promise<unknown>) => { try { await p; return 'OK'; } catch (e) { if (e instanceof ApiError) return e.code; throw e; } };
@@ -93,6 +94,22 @@ describe('cancelamento de compra alheia', () => {
     fakeAsaas([]);
     const { purchaseId } = await startPurchase(w.env, 'https://app', bob, 'edi_1', 'SELF');
     expect(await code(requestRefund(w.env, purchaseId, 'usr_ana', 'teste', false))).toBe('NOT_FOUND');
+  });
+});
+
+describe('cancelamento em 7 dias com cupom usado (DEC-059)', () => {
+  it('vai para análise do admin, sem estorno automático nem corte de acesso', async () => {
+    const w = await world();
+    const payments = [{ id: 'pay_1', status: 'CONFIRMED', value: 120 }];
+    fakeAsaas(payments);
+    const { purchaseId } = await startPurchase(w.env, 'https://app', bob, 'edi_1', 'SELF');
+    await verifyPurchase(w.env, purchaseId);
+    const ch = await issueChallenge(w.env, 'usr_bob', 'off_1');
+    await confirmRedemption(w.env, 'usr_op', ['loc_a'], { challengeId: ch.challengeId, locationId: 'loc_a', idempotencyKey: 'idem-0123456789abcdef' });
+    expect((await requestRefund(w.env, purchaseId, 'usr_bob', 'desisti', false)).status).toBe('EM_ANALISE');
+    expect(payments[0]!.status).toBe('CONFIRMED');
+    expect(await w.count("SELECT COUNT(*) n FROM entitlements WHERE purchase_id=? AND status='ACTIVE'", purchaseId)).toBe(1);
+    expect(await w.count('SELECT COUNT(*) n FROM purchases WHERE id=? AND cancel_requested_at IS NOT NULL', purchaseId)).toBe(1);
   });
 });
 

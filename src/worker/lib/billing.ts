@@ -298,6 +298,15 @@ export async function requestRefund(env: Env, purchaseId: string, actor: string,
       ]);
       return { status: 'EM_ANALISE' };
     }
+    // DEC-059: com cupom já usado, o cancelamento dentro dos 7 dias vai para análise do admin (sem estorno automático).
+    const used = await env.DB.prepare('SELECT 1 FROM redemptions r JOIN entitlements e ON e.id=r.entitlement_id WHERE e.purchase_id=? AND r.reversed_at IS NULL LIMIT 1').bind(p!.id).first();
+    if (used) {
+      await env.DB.batch([
+        env.DB.prepare('UPDATE purchases SET cancel_requested_at=?,cancel_reason=?,updated_at=? WHERE id=? AND cancel_requested_at IS NULL').bind(now(), reason.slice(0, 500), now(), p!.id),
+        auditStmt(env.DB, actor, 'CANCEL_REQUESTED', 'purchase', p!.id, { withinWindow, couponsUsed: true }),
+      ]);
+      return { status: 'EM_ANALISE' };
+    }
     if (p!.kind === 'GIFT') {
       const g = await env.DB.prepare('SELECT status FROM gift_codes WHERE purchase_id=?').bind(p!.id).first<{ status: string }>();
       if (g?.status === 'REDEEMED') {
