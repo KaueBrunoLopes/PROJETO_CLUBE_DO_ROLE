@@ -5,7 +5,7 @@ import { useEscopo } from '../escopo';
 
 /** Painel: página de vendas (DEC-050, 052, 054). Instagram do clube, economia estimada e lista "Avise-me". */
 type Sale = {
-  settings: { instagram: string; showTotal: boolean };
+  settings: { instagram: string; showTotal: boolean; priceHook: string };
   waitlist: Array<{ city_id: string; city: string; n: number; first_at: number | null }>;
 };
 
@@ -47,7 +47,10 @@ export function AdminVenda() {
           <Field label="Instagram do clube" help="Perfil oficial, sem @. Aparece na página de vendas, nas dúvidas e no rodapé. Vazio = não mostra.">
             <input value={cfg.instagram} maxLength={60} placeholder="ex.: clubedorole" onChange={e => setCfg({ ...cfg, instagram: e.target.value })} />
           </Field>
-          <label className="check"><input type="checkbox" checked={cfg.showTotal} onChange={e => setCfg({ ...cfg, showTotal: e.target.checked })} /> Mostrar a economia estimada (soma da "Economia média" das ofertas × usos na edição). Só aparece se alguma oferta tiver o valor.</label>
+          <Field label="Frase ao lado das parcelas" help={'Aparece depois de "ou 12x de R$ …" no card de preço, por exemplo "menos que um café por mês". Confira se continua verdadeira quando mudar o preço. Vazio = não mostra.'}>
+            <input value={cfg.priceHook} maxLength={60} placeholder="ex.: menos que um café por mês" onChange={e => setCfg({ ...cfg, priceHook: e.target.value })} />
+          </Field>
+          <label className="check"><input type="checkbox" checked={cfg.showTotal} onChange={e => setCfg({ ...cfg, showTotal: e.target.checked })} /> Mostrar a economia estimada (soma da "Economia média" das ofertas × usos na edição) e o "se paga em N usos" (preço ÷ economia média de um uso). Só aparece se alguma oferta tiver o valor.</label>
           <button className="btn primary" disabled={a.busy}>Salvar</button>
           {done && <p role="status">{done}</p>}
         </form>

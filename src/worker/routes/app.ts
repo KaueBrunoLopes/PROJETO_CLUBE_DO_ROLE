@@ -62,8 +62,10 @@ export async function publicCatalog(env: Env, request: Request) {
   // DEC-050 (A1): economia estimada = soma de (economia média × usos na edição) das ofertas que têm o valor cadastrado.
   const priced = rows.results.filter(r => r.ref_value_cents);
   const estimatedCents = sale.showTotal && priced.length ? priced.reduce((n, r) => n + r.ref_value_cents! * r.usage_limit, 0) : null;
+  // "Se paga em N usos": economia média de UM uso (média simples do valor de referência das ofertas que o têm).
+  const avgUseCents = sale.showTotal && priced.length ? Math.round(priced.reduce((n, r) => n + r.ref_value_cents!, 0) / priced.length) : null;
   for (const { partner_id, ...l } of locs.results) partners.get(partner_id)?.locations.push(l);
-  return json({ city, partners: [...partners.values()], estimatedCents, estimatedOffers: priced.length, instagram: sale.instagram });
+  return json({ city, partners: [...partners.values()], estimatedCents, estimatedOffers: priced.length, avgUseCents, priceHook: sale.priceHook, instagram: sale.instagram });
 }
 
 async function setting(env: Env, key: string, fallback: string) {
@@ -80,6 +82,8 @@ async function saleExtras(env: Env, cityId: string) {
     isNew: (publishedAt: number | null) => days > 0 && publishedAt !== null && publishedAt > newSince,
     showTotal: (await setting(env, 'sale_show_total', '1')) === '1',
     instagram: (await setting(env, 'club_instagram', '')).replace(/^@/, '') || null,
+    // Frase ao lado das parcelas (ex.: "menos que um café por mês"). Editável no painel; vazio = não mostra.
+    priceHook: (await setting(env, 'sale_price_hook', '')).trim() || null,
   };
 }
 

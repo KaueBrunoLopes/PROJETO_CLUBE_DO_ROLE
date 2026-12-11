@@ -40,7 +40,7 @@ export async function getSaleSettings({ env }: Ctx) {
   const lists = await env.DB.prepare('SELECT c.id city_id,c.name city,COUNT(w.id) n,MIN(w.created_at) first_at FROM cities c LEFT JOIN sale_waitlist w ON w.city_id=c.id GROUP BY c.id ORDER BY c.name')
     .all<{ city_id: string; city: string; n: number; first_at: number | null }>();
   return json({
-    settings: { instagram: await setting(env, 'club_instagram', ''), showTotal: (await setting(env, 'sale_show_total', '1')) === '1' },
+    settings: { instagram: await setting(env, 'club_instagram', ''), showTotal: (await setting(env, 'sale_show_total', '1')) === '1', priceHook: await setting(env, 'sale_price_hook', '') },
     waitlist: lists.results,
   });
 }
@@ -51,9 +51,10 @@ export async function setSaleSettings({ env, request, auth }: Ctx) {
   const i = await body(request, z.object({
     instagram: z.string().trim().max(60).transform(v => v.replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/^@/, '').replace(/\/.*$/, '')).refine(v => v === '' || INSTAGRAM.test(v), 'Perfil inválido'),
     showTotal: z.boolean(),
+    priceHook: z.string().trim().max(60).optional().default(''),
   }));
   const up = (k: string, v: string) => env.DB.prepare('INSERT INTO settings(key,value,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at').bind(k, v, now());
-  await env.DB.batch([up('club_instagram', i.instagram), up('sale_show_total', i.showTotal ? '1' : '0'), auditStmt(env.DB, auth.user.id, 'SALE_SETTINGS', 'settings', 'sale', i)]);
+  await env.DB.batch([up('club_instagram', i.instagram), up('sale_show_total', i.showTotal ? '1' : '0'), up('sale_price_hook', i.priceHook), auditStmt(env.DB, auth.user.id, 'SALE_SETTINGS', 'settings', 'sale', i)]);
   return json({ ok: true, settings: i });
 }
 

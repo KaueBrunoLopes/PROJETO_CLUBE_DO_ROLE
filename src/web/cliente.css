@@ -386,3 +386,52 @@ a.cr-chip { text-decoration: none; min-height: var(--toque-minimo); padding: 0 1
   .vd-logo { width: 62px; height: 62px; }
 }
 .venda .vd-ver-todos { align-self: center; font-size: 13px; color: var(--asfalto); opacity: .85; }
+
+/* Rodapé da página de vendas: parceria, institucional, pagamento e "uma solução Tooru". */
+.vd-rodape { background: var(--asfalto); color: var(--giz); margin-top: 28px; padding: 32px var(--margem-tela) calc(120px + env(safe-area-inset-bottom)); border-top: 3px solid var(--sol); }
+.vd-rod-in { display: flex; flex-direction: column; gap: 28px; max-width: 1180px; margin: 0 auto; }
+.vd-rodape a { color: var(--giz); }
+.vd-rodape :focus-visible { outline: 3px solid var(--sol); outline-offset: 3px; }
+.vd-rod-parceiro { display: grid; grid-template-columns: auto 1fr; gap: 12px 14px; align-items: center; padding: 20px; border-radius: var(--radius-card, 20px); border: 2px solid var(--giz); background: color-mix(in srgb, var(--giz) 6%, transparent); }
+.vd-rod-parceiro .bola { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; color: var(--asfalto); border: 2px solid var(--giz); transform: rotate(-6deg); }
+.vd-rod-parceiro h2 { margin: 0; font: 400 22px/1.1 var(--font-marker); }
+.vd-rod-parceiro p { margin: 4px 0 0; font-size: 14px; line-height: 1.4; color: var(--giz-suave); }
+.vd-rodape .vd-rod-btn { grid-column: 1 / -1; background: var(--giz); color: var(--asfalto); border: 2px solid var(--giz); min-height: 52px; font-weight: 700; gap: 6px; }
+.vd-rod-cols { display: grid; grid-template-columns: 1fr; gap: 24px; }
+.vd-rod-marca { display: flex; align-items: center; gap: 12px; }
+.vd-rod-marca img { transform: rotate(-6deg); }
+.vd-rod-marca div { display: flex; flex-direction: column; gap: 2px; }
+.vd-rod-marca b { font: 400 20px/1 var(--font-numero); letter-spacing: .02em; text-transform: uppercase; }
+.vd-rod-marca span, .vd-rod-seguro { font-size: 13px; color: var(--giz-suave); }
+.vd-rod-links, .vd-rod-pag { display: flex; flex-direction: column; gap: 2px; }
+.vd-rod-links > b, .vd-rod-pag > b { font: 700 12px/1 var(--font-texto); letter-spacing: .12em; text-transform: uppercase; color: var(--sol); margin-bottom: 6px; }
+.vd-rod-links a { min-height: var(--toque-minimo); display: inline-flex; align-items: center; gap: 6px; font-size: 15px; text-decoration: none; }
+.vd-rod-links a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.vd-rod-pag ul { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.vd-rod-pag li { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border: 1.5px solid var(--giz-suave); border-radius: 999px; font: 700 13px/1 var(--font-texto); }
+.vd-rod-seguro { display: flex; gap: 6px; align-items: flex-start; line-height: 1.4; }
+.vd-rod-seguro svg { flex: none; margin-top: 1px; }
+.vd-rod-base { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding-top: 18px; border-top: 1px solid color-mix(in srgb, var(--giz) 18%, transparent); font-size: 13px; color: var(--giz-suave); }
+.vd-tooru { display: inline-flex; align-items: center; gap: 6px; }
+.vd-tooru b { color: var(--giz); font: 800 13px/1 var(--font-texto); letter-spacing: .18em; }
+.vd-parceiro-form textarea { border-radius: 20px; background: var(--papel); border: var(--borda-adesivo); padding: 14px 18px; font: 400 16px/1.4 var(--font-texto); color: var(--asfalto); width: 100%; resize: vertical; }
+.vd-parceiro-form textarea:focus { outline: 3px solid var(--ceu); outline-offset: 3px; }
+.vd-parceiro-form .cr-field small { font-weight: 400; }
+.vd-parceiro-form .bola { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--asfalto); }
+@media (min-width: 960px) {
+  .vd-rodape { padding: 40px 48px 32px; }
+  .vd-rod-parceiro { grid-template-columns: auto 1fr auto; padding: 22px 28px; }
+  .vd-rodape .vd-rod-btn { grid-column: auto; padding: 0 28px; }
+  .vd-rod-cols { grid-template-columns: 1.3fr 1fr 1.2fr; gap: 40px; }
+}
+.vd-rod-parceiro { align-items: start; }
+.vd-rod-cols { align-items: start; }
+
+/* Card de preço: "Assine por", parcelas com frase de apoio e "se paga em N usos". */
+.vd-assine { font: 700 13px/1 var(--font-texto); letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-suave); margin-bottom: -4px; }
+.vd-mes b { font-weight: 800; }
+.vd-hook { white-space: nowrap; color: var(--tinta-suave); }
+.vd-payback { display: flex; align-items: center; gap: 12px; background: var(--sol); border: var(--borda-fina); border-radius: var(--radius-card-lista); padding: 10px 12px; box-shadow: 3px 3px 0 var(--asfalto); }
+.vd-payback .n { flex: none; width: 48px; height: 48px; border-radius: 50%; background: var(--asfalto); color: var(--sol); display: grid; place-items: center; font: 400 28px/1 var(--font-numero); transform: rotate(-6deg); }
+.vd-payback > span:last-child { display: flex; flex-direction: column; gap: 2px; font-size: 13px; line-height: 1.35; }
+.vd-payback b { font: 400 20px/1.1 var(--font-numero); letter-spacing: .01em; text-transform: uppercase; }

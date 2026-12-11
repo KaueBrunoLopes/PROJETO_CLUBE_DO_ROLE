@@ -30,8 +30,12 @@ describe('Economia estimada na venda (DEC-050, A1)', () => {
     const c = await catalog(w);
     expect(c.estimatedCents).toBe(5000);
     expect(c.estimatedOffers).toBe(1);
-    expect((await admin(w, 'POST', 'settings/sale', { instagram: '', showTotal: false })).status).toBe(200);
+    expect(c.avgUseCents).toBe(2500);
+    expect((await admin(w, 'POST', 'settings/sale', { instagram: '', showTotal: false, priceHook: '  menos que um café por mês ' })).status).toBe(200);
     expect((await catalog(w)).estimatedCents).toBeNull();
+    expect((await catalog(w)).avgUseCents).toBeNull();
+    expect((await catalog(w)).priceHook).toBe('menos que um café por mês');
+    expect((await admin(w, 'POST', 'settings/sale', { instagram: '', showTotal: false, priceHook: 'x'.repeat(61) })).status).toBe(422);
   });
 });
 

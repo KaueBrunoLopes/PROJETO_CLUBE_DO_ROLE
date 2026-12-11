@@ -18,6 +18,7 @@ import { repasseRoute } from './repasse';
 import { adminInfraRoute } from './admin-infra';
 import * as CL from './admin-clientes';
 import { exportWaitlist, getSaleSettings, notifyWaitlist, setSaleSettings } from './venda';
+import { deletePartnerLead, exportPartnerLeads, listPartnerLeads, setPartnerLeadStatus } from './parceria';
 
 type Ctx = { env: Env; request: Request; auth: Auth; url: URL };
 const DateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -708,5 +709,11 @@ export async function adminRoute(env: Env, request: Request, auth: Auth | null, 
   if (r0 === 'settings' && r1 === 'sale' && m === 'POST') return setSaleSettings(ctx);
   if (r0 === 'waitlist' && r1 === 'export' && m === 'GET') return exportWaitlist(ctx);
   if (r0 === 'waitlist' && r1 === 'notify' && m === 'POST') return notifyWaitlist(ctx);
+  if (r0 === 'partner-leads') {
+    if (m === 'GET' && !r1) return listPartnerLeads(ctx);
+    if (m === 'GET' && r1 === 'export') return exportPartnerLeads(ctx);
+    if (m === 'POST' && r1 && r2 === 'status') return setPartnerLeadStatus(ctx, r1);
+    if (m === 'DELETE' && r1) return deletePartnerLead(ctx, r1);
+  }
   return null;
 }
