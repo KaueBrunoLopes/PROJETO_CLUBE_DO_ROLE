@@ -179,7 +179,7 @@ export function Venda({ loggedIn }: { loggedIn?: boolean }) {
                 <details><summary>Quem pode usar?</summary><p>O titular da conta, maior de 18 anos. O acompanhante aproveita junto quando a regra do benefício permitir (por exemplo, 2 por 1), mas só o titular gera o código.</p></details>
                 <details><summary>Quantas vezes posso usar cada benefício?</summary><p>Cada benefício mostra o limite de usos na edição. Em geral, uma vez por benefício.</p></details>
                 <details><summary>Posso dar de presente?</summary><p>Pode. Em "Dar de presente" você paga e recebe um código de ativação por e-mail. Quem ganhar ativa o código na própria conta.</p></details>
-                <details><summary>E se eu me arrepender?</summary><p>Você pode cancelar em até 7 dias da compra e recebe o valor de volta, pela própria conta.</p></details>
+                <details><summary>E se eu me arrepender?</summary><p>Você pode cancelar em até 7 dias da compra, pela própria conta. Se ainda não usou nenhum cupom, o valor volta automaticamente; se já usou, a equipe analisa o pedido e responde por e-mail.</p></details>
                 <details><summary>Já tenho uma conta. Como entro?</summary><p><a href="#/conta">Acesse sua conta</a> com um código enviado ao seu e-mail.</p></details>
                 {instagram && <details><summary>Como falo com vocês?</summary><p>Mande uma mensagem no nosso Instagram: <a href={igUrl(instagram)} target="_blank" rel="noreferrer">@{instagram}</a>.</p></details>}
               </div>
