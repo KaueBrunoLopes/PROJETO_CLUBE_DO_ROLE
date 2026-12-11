@@ -172,17 +172,27 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
 
 /* Clientes e engajamento (painel Tooru). Só tokens/apelidos do tema. */
 .clientes .cl-city { min-width: 160px; }
+.clientes > .tabs { flex-wrap: wrap; border-radius: var(--radius-lg); }
+.clientes > .tabs button { flex: 0 1 auto; }
+.cl-resumo { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+@media (max-width: 1000px) { .cl-resumo { grid-template-columns: 1fr; } }
 .cl-filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
 .cl-filters .field { min-width: 180px; flex: 0 1 240px; }
 .cl-filters .field.grow { flex: 1 1 220px; max-width: 360px; }
 .cl-acoes { align-items: end; }
+.cl-table { font-size: 13px; }
 .cl-table td { vertical-align: middle; }
+.cl-table th, .cl-table td { padding: 10px 8px; }
+.cl-table .badge { height: 22px; padding: 0 8px; font-size: 11px; }
+.cl-canais { flex-direction: column; align-items: flex-start; }
 .cl-table tr.on td { background: var(--acao-suave); }
 .cl-table input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--acao); }
-.cl-canais { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.cl-canais { display: inline-flex; gap: 4px; }
 .cl-nota { line-height: 1.5; }
 .cl-ideias { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.cl-ideias li { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.cl-ideias li { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.cl-ideias li > div { flex: 1 1 auto; min-width: 0; }
+.cl-ideias li > .btn { flex: none; }
 .cl-ideias li:last-child { border-bottom: 0; }
 .cl-ideias li div { display: flex; flex-direction: column; gap: 2px; }
 .cl-n { font: 800 22px/1 var(--font-display); color: var(--acao-ink); min-width: 40px; }
@@ -191,7 +201,8 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
 .cl-radios { display: flex; flex-wrap: wrap; gap: 8px; }
 .cl-radios .check { border: 1px solid var(--line); border-radius: var(--radius-pill); padding: 8px 14px; align-items: center; }
 .cl-radios .check.on { border-color: var(--acao); background: var(--acao-suave); color: var(--acao-ink); font-weight: 600; }
-.cl-radios .check input { margin: 0; width: 16px; height: 16px; min-height: 0; padding: 0; box-shadow: none; accent-color: var(--acao); }
+.tooru .cl-radios .check input[type=radio] { margin: 0; width: 16px; height: 16px; min-height: 0; padding: 0; box-shadow: none; background: none; accent-color: var(--acao); flex: none; }
+.cl-radios .check { white-space: nowrap; }
 .cl-vars { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .chip { border: 1px solid var(--line); background: var(--surface-page); color: var(--ink); border-radius: var(--radius-pill); padding: 4px 10px; font-size: 13px; cursor: pointer; font-family: inherit; }
 .chip:hover { border-color: var(--acao); color: var(--acao-ink); }

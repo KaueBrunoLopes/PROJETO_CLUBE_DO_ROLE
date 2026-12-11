@@ -46,8 +46,8 @@ const left = (ms: number | null) => (ms ? `${Math.max(0, Math.ceil((ms - Date.no
 const who = (p: Person) => <><b>{p.name || p.email.split('@')[0]}</b><br /><small className="muted">{p.email}</small></>;
 const Canais = ({ p }: { p: Person }) => (
   <span className="cl-canais">
-    <Badge tone={p.devices ? 'ok' : 'neutral'}>{p.devices ? 'Notificação' : 'Sem notificação'}</Badge>
-    <Badge tone={p.optOut ? 'bad' : 'ok'}>{p.optOut ? 'Saiu do e-mail' : 'E-mail'}</Badge>
+    <Badge tone={p.devices ? 'ok' : 'neutral'}>{p.devices ? 'Notificação' : 'Sem notif.'}</Badge>
+    <Badge tone={p.optOut ? 'bad' : 'ok'}>{p.optOut ? 'Sem e-mail' : 'E-mail'}</Badge>
   </span>
 );
 
@@ -104,7 +104,7 @@ function Resumo({ city, open, compose }: { city: string; open: (t: Tab) => void;
       <Kpi label="Com notificação ligada" value={fmtInt(s.withPush)} hint={s.total ? `${fmtPct(s.withPush / s.total)} dos assinantes` : '—'} />
       <Kpi label="Economia estimada dos clientes" value={fmtBRL(s.saved)} hint={`${fmtInt(s.available)} cupons ainda disponíveis`} />
     </div>
-    <div className="charts">
+    <div className="cl-resumo">
       <Panel title="Ideias para motivar agora" note="Cada botão abre o envio já com o público e um modelo de mensagem. Você revisa o texto antes de enviar.">
         <ul className="cl-ideias">{ideas.map(i => (
           <li key={i.t}><div><b>{i.t}</b><small className="muted">{i.why}</small></div><span className="num cl-n">{fmtInt(i.n)}</span>
@@ -163,13 +163,13 @@ function Lista({ city, compose }: { city: string; compose: (d: Draft) => void })
     {l.data && !rows.length && <p className="muted card">Ninguém neste filtro. {segment === 'nunca_usaram' ? 'Ótimo sinal!' : ''}</p>}
     {!!rows.length && <div className="scroll"><table className="cl-table">
       <thead><tr><th><input type="checkbox" aria-label="Selecionar todos" checked={all} onChange={() => setSel(all ? new Set() : new Set(rows.map(p => p.userId)))} /></th><th>Cliente</th>
-        {sub ? <><th>Assinante</th><th className="num">Usos</th><th>Último uso</th><th className="num">Economia</th><th className="num">Cupons restantes</th><th className="num">Favoritos</th></> : <th>Conta criada</th>}<th>Canais</th></tr></thead>
+        {sub ? <><th>Assinante</th><th className="num">Usos</th><th>Último uso</th><th className="num">Economia</th><th className="num">Restam</th><th className="num">Favoritos</th></> : <th>Conta criada</th>}<th>Canais</th></tr></thead>
       <tbody>{rows.slice(0, 500).map(p => (
         <tr key={p.userId + (p.since ?? '')} className={sel.has(p.userId) ? 'on' : ''}>
           <td><input type="checkbox" aria-label={`Selecionar ${p.email}`} checked={sel.has(p.userId)} onChange={() => toggle(p.userId)} /></td>
           <td>{who(p)}{p.city && <><br /><small className="muted">{p.city}</small></>}</td>
           {sub ? <>
-            <td>{ago(p.since)}<br /><small className="muted">acaba em {left(p.validUntil)}</small></td>
+            <td style={{ whiteSpace: 'nowrap' }}>{ago(p.since)}<br /><small className="muted">acaba em {left(p.validUntil)}</small></td>
             <td className="num">{p.uses}</td><td>{p.lastUse ? ago(p.lastUse) : <Badge tone="bad">nunca</Badge>}</td>
             <td className="num">{p.saved ? fmtBRL(p.saved) : '—'}</td><td className="num">{p.available}</td>
             <td className="num">{p.favs}{p.favToday ? <><br /><small className="muted">{p.favToday} hoje</small></> : null}</td>
@@ -286,7 +286,7 @@ function Enviar({ city, draft, setDraft, done }: { city: string; draft: Draft; s
             <div className="kpis cl-kpis">
               <Kpi label="Recebem" value={fmtInt(prev.reach)} hint={`de ${fmtInt(prev.people)} no público`} />
               {channel !== 'EMAIL' && <Kpi label="Por notificação" value={fmtInt(prev.push)} />}
-              {channel !== 'PUSH' && <Kpi label="Por e-mail" value={fmtInt(prev.email)} hint={prev.optOut ? `${prev.optOut} saíram do e-mail` : undefined} />}
+              {channel !== 'PUSH' && <Kpi label="Por e-mail" value={fmtInt(prev.email)} hint={prev.optOut ? `${prev.optOut} ${prev.optOut === 1 ? 'pediu' : 'pediram'} para não receber` : undefined} />}
             </div>
             {channel !== 'PUSH' && prev.email > Math.max(0, prev.emailLimit - prev.emailToday) && <p className="alert">Limite de e-mail: {prev.emailToday} de {prev.emailLimit} já usados hoje. O que passar sai nos próximos dias, automaticamente.</p>}
             {prev.sample && <>
