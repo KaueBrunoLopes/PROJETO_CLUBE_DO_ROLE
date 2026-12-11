@@ -1,6 +1,6 @@
 import type { Env } from './env';
 import { newId, now } from './util';
-export type Email = { to: string; subject: string; text: string; html?: string };
+export type Email = { to: string; subject: string; text: string; html?: string; headers?: Record<string, string> };
 
 const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 export function layout(title: string, paragraphs: string[]): { text: string; html: string } {
@@ -28,7 +28,7 @@ export async function sendEmail(env: Env, msg: Email): Promise<void> {
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { authorization: `Bearer ${env.EMAIL_API_KEY}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ from: cleanFrom(env.EMAIL_FROM), to: [msg.to], subject: msg.subject, text: msg.text, html: msg.html }),
+      body: JSON.stringify({ from: cleanFrom(env.EMAIL_FROM), to: [msg.to], subject: msg.subject, text: msg.text, html: msg.html, ...(msg.headers ? { headers: msg.headers } : {}) }),
       signal: AbortSignal.timeout(10000),
     });
     if (!r.ok) {
@@ -48,15 +48,32 @@ export function enqueueEmailStmt(db: D1Database, kind: string, dedupeKey: string
     .bind(newId('out'), kind, dedupeKey, JSON.stringify(msg), now(), now());
 }
 
+/** E-mails de novidades/lembretes (campanhas) respeitam o limite diário do painel; os necessários (recibo, vencimento) saem sempre e primeiro. */
+export const CAMPAIGN_KIND = 'CAMPAIGN_EMAIL';
+export async function emailsSentToday(env: Env, t = now()): Promise<number> {
+  const day = t - (t % 86400000); // dia UTC, como a cota do provedor
+  const r = await env.DB.prepare("SELECT COUNT(*) n FROM outbox WHERE kind NOT IN ('PUSH','DEV_MAIL') AND status='SENT' AND sent_at>=?").bind(day).first<{ n: number }>();
+  return r?.n ?? 0;
+}
+export async function emailDailyLimit(env: Env): Promise<number> {
+  const r = await env.DB.prepare("SELECT value FROM settings WHERE key='email_daily_limit'").first<{ value: string }>();
+  const n = Number(r?.value ?? 80);
+  return Number.isFinite(n) && n >= 0 ? n : 80;
+}
+
 export async function drainOutbox(env: Env, max = 20): Promise<number> {
-  const rows = await env.DB.prepare("SELECT id,payload_json,attempts FROM outbox WHERE kind<>'PUSH' AND status='PENDING' AND next_attempt_at<=? ORDER BY next_attempt_at LIMIT ?")
-    .bind(now(), max).all<{ id: string; payload_json: string; attempts: number }>();
-  let sent = 0;
+  const room = Math.max(0, (await emailDailyLimit(env)) - (await emailsSentToday(env)));
+  const rows = await env.DB.prepare(
+    `SELECT id,kind,payload_json,attempts FROM outbox WHERE kind<>'PUSH' AND status='PENDING' AND next_attempt_at<=? AND (kind<>'${CAMPAIGN_KIND}' OR ?>0)
+     ORDER BY CASE WHEN kind='${CAMPAIGN_KIND}' THEN 1 ELSE 0 END,next_attempt_at LIMIT ?`)
+    .bind(now(), room, max).all<{ id: string; kind: string; payload_json: string; attempts: number }>();
+  let sent = 0, budget = room;
   for (const row of rows.results) {
+    if (row.kind === CAMPAIGN_KIND && budget <= 0) break;
     try {
       await sendEmail(env, JSON.parse(row.payload_json) as Email);
       await env.DB.prepare("UPDATE outbox SET status='SENT',sent_at=?,attempts=attempts+1 WHERE id=?").bind(now(), row.id).run();
-      sent++;
+      sent++; budget--;
     } catch (e) {
       const attempts = row.attempts + 1;
       const status = attempts >= 8 ? 'FAILED' : 'PENDING';
