@@ -18,6 +18,8 @@ import { injectSeo, loadSeo, robotsTxt, sitemapXml } from './lib/seo';
 import { appOrigin } from './lib/env';
 import { drainPush, enqueueUserPushStmt, pushSetting } from './lib/push';
 import { DEFAULT_MAP_STYLE } from '../shared/geo';
+import { getEmailPref, setEmailPref, unsubscribeDo, unsubscribePage } from './routes/email-sair';
+import { runAutomations } from './lib/clientes';
 
 const SECURITY_HEADERS: Record<string, string> = {
   'X-Content-Type-Options': 'nosniff',
@@ -109,6 +111,11 @@ on('POST', '/api/operator/confirm', withAuth((env, r, a) => O.operatorConfirm(en
 on('GET', '/api/operator/history', withAuth((env, r, a) => O.operatorHistory(env, r, a)));
 on('GET', '/api/operator/stats', withAuth((env, r, a) => I.operatorStats(env, r, a)));
 
+on('GET', '/api/me/email', withAuth((env, _r, a) => getEmailPref(env, a)));
+on('POST', '/api/me/email', withAuth((env, r, a) => setEmailPref(env, r, a)));
+on('GET', '/api/email/sair', (env, r) => unsubscribePage(env, r));
+on('POST', '/api/email/sair', (env, r) => unsubscribeDo(env, r));
+
 on('POST', '/api/webhooks/asaas', (env, r, _m, ctx) => asaasWebhook(env, r, ctx, () => drainAsaasInbox(env, 5)));
 
 // Só local: caixa de e-mails de desenvolvimento (códigos de login nos testes E2E).
@@ -122,7 +129,8 @@ export async function handleApi(env: Env, request: Request, ctx: ExecutionContex
   const url = new URL(request.url);
   try {
     if (env.APP_ENV !== 'local' && !env.DATA_ENC_KEY) return json({ error: 'NOT_CONFIGURED' }, 503);
-    if (!url.pathname.startsWith('/api/webhooks/')) checkOrigin(env, request);
+    // Descadastro em um clique vem do provedor de e-mail (sem Origin); a autorização é o token assinado do link.
+    if (!url.pathname.startsWith('/api/webhooks/') && url.pathname !== '/api/email/sair') checkOrigin(env, request);
     if (url.pathname.startsWith('/api/admin/')) {
       const r = await adminRoute(env, request, await loadAuth(env, request), url.pathname);
       return r ?? json({ error: 'NOT_FOUND' }, 404);
@@ -213,6 +221,7 @@ export default {
       await step('inbox', () => drainAsaasInbox(env, 50));
       await step('reconcile', () => reconcile(env, 30));
       await step('expiry', () => queueExpiryNotices(env));
+      await step('automacoes', () => runAutomations(env));
       await step('outbox', () => drainOutbox(env, 50));
       await step('push', () => drainPush(env, 40));
       await step('cleanup', () => cleanup(env));
