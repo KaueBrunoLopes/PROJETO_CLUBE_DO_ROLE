@@ -7,6 +7,7 @@ import { Badge, brl, date, dateTime, ErrorBox, Field, go, Loading, useAction, us
 import type { Me } from './Comprar';
 import { Indicadores } from './Indicadores';
 import { AdminVenda } from './AdminVenda';
+import { EscopoBar, EscopoProvider, useEscopo } from '../escopo';
 
 type Row = Record<string, unknown>;
 const SECTIONS: Array<[string, string]> = [
@@ -14,6 +15,8 @@ const SECTIONS: Array<[string, string]> = [
   ['operadores', 'Atendentes'], ['assinantes', 'Assinantes'], ['compras', 'Compras'], ['cupons', 'Cupons de desconto'],
   ['resgates', 'Resgates'], ['venda', 'Página de vendas'], ['engajamento', 'Notificações e sugestões'], ['auditoria', 'Auditoria'], ['config', 'Configurações'],
 ];
+/** Telas que valem para todas as cidades (o filtro global não muda nada nelas). */
+const SEM_FILTRO = new Set(['importar', 'auditoria', 'config']);
 const DAYS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 const hhmm = (m: number | null) => (m === null ? '' : `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
 const toMin = (v: string) => { if (!v) return null; const [h, m] = v.split(':').map(Number); return h! * 60 + m!; };
@@ -24,9 +27,11 @@ export function Admin({ me, section, reloadMe }: { me: Me; section?: string; rel
   if (!me.admin?.mfaOk) return <Mfa enabled={!!me.admin?.mfaEnabled} onDone={reloadMe} />;
   const s = section ?? 'metricas';
   return (
+    <EscopoProvider>
     <div className="admin">
       <nav className="side" aria-label="Seções do painel">{SECTIONS.map(([k, l]) => <a key={k} href={`#/admin/${k}`} className={s === k ? 'on' : ''}>{l}</a>)}</nav>
       <div className="content">
+        <EscopoBar aplica={!SEM_FILTRO.has(s)} />
         {s === 'metricas' && <Indicadores />}
         {s === 'edicoes' && <Edicoes />}
         {s === 'catalogo' && <Catalogo />}
@@ -42,6 +47,7 @@ export function Admin({ me, section, reloadMe }: { me: Me; section?: string; rel
         {s === 'config' && <Config />}
       </div>
     </div>
+    </EscopoProvider>
   );
 }
 
@@ -73,19 +79,20 @@ type Edition = { id: string; city_id: string; city: string; name: string; saleSt
 function Edicoes() {
   const cities = useLoad(() => get<{ cities: City[] }>('/api/admin/cities'));
   const eds = useLoad(() => get<{ editions: Edition[] }>('/api/admin/editions'));
+  const scope = useEscopo();
   const [editC, setEditC] = useState<Partial<City> | null>(null);
   const [editE, setEditE] = useState<Partial<Edition> | null>(null);
   const a = useAction();
   const saveCity = async (e: React.FormEvent) => {
     e.preventDefault();
     const b = { slug: editC!.slug, name: editC!.name, uf: editC!.uf, timezone: editC!.timezone || 'America/Campo_Grande', active: editC!.active !== 0 };
-    if (await a.run(() => (editC!.id ? put(`/api/admin/cities/${editC!.id}`, b) : post('/api/admin/cities', b)))) { setEditC(null); cities.reload(); }
+    if (await a.run(() => (editC!.id ? put(`/api/admin/cities/${editC!.id}`, b) : post('/api/admin/cities', b)))) { setEditC(null); cities.reload(); scope.reload(); }
   };
   const saveEd = async (e: React.FormEvent) => {
     e.preventDefault();
     const x = editE!;
     const b = { cityId: x.city_id, name: x.name, saleStart: x.saleStart, saleEnd: x.saleEnd, validFrom: x.validFrom, validUntil: x.validUntil, priceCents: x.price_cents, maxInstallments: x.max_installments, status: x.status };
-    if (await a.run(() => (x.id ? put(`/api/admin/editions/${x.id}`, b) : post('/api/admin/editions', b)))) { setEditE(null); eds.reload(); }
+    if (await a.run(() => (x.id ? put(`/api/admin/editions/${x.id}`, b) : post('/api/admin/editions', b)))) { setEditE(null); eds.reload(); scope.reload(); }
   };
   return (
     <section className="stack">
@@ -101,9 +108,9 @@ function Edicoes() {
         </form>
       )}
       <table><thead><tr><th>Cidade</th><th>URL</th><th>Fuso</th><th /></tr></thead>
-        <tbody>{cities.data?.cities.map(c => <tr key={c.id}><td>{c.name}-{c.uf} {!c.active && <Badge>inativa</Badge>}</td><td>{c.slug}</td><td>{c.timezone}</td><td><button className="link" onClick={() => setEditC(c)}>Editar</button></td></tr>)}</tbody></table>
+        <tbody>{cities.data?.cities.map(c => <tr key={c.id} className={c.id === scope.city ? 'sel' : ''}><td>{c.name}-{c.uf} {!c.active && <Badge>inativa</Badge>}</td><td>{c.slug}</td><td>{c.timezone}</td><td><button className="link" onClick={() => setEditC(c)}>Editar</button></td></tr>)}</tbody></table>
 
-      <div className="row wrap"><h1 className="h2">Edições</h1><button className="btn quiet" disabled={!cities.data?.cities.length} onClick={() => setEditE({ city_id: cities.data!.cities[0]!.id, status: 'DRAFT', max_installments: 1, price_cents: 0 })}>Nova edição</button></div>
+      <div className="row wrap"><h1 className="h2">Edições</h1><button className="btn quiet" disabled={!cities.data?.cities.length} onClick={() => setEditE({ city_id: scope.city || cities.data!.cities[0]!.id, status: 'DRAFT', max_installments: 1, price_cents: 0 })}>Nova edição</button></div>
       <p className="muted">Datas são dias da cidade e incluem o último dia. Mudar a validade de uma edição muda também a de quem já comprou.</p>
       {editE && (
         <form className="card form-grid" onSubmit={saveEd}>
@@ -121,7 +128,7 @@ function Edicoes() {
       )}
       <ErrorBox error={a.error} />
       <table><thead><tr><th>Edição</th><th>Vendas</th><th>Validade</th><th className="num">Preço</th><th>Situação</th><th /></tr></thead>
-        <tbody>{eds.data?.editions.map(e => <tr key={e.id}><td>{e.city} · {e.name}</td><td>{e.saleStart.split('-').reverse().join('/')} a {e.saleEnd.split('-').reverse().join('/')}</td><td>{e.validFrom.split('-').reverse().join('/')} a {e.validUntil.split('-').reverse().join('/')}</td><td className="num">{brl(e.price_cents)} · {e.max_installments}x</td><td>{e.status === 'PUBLISHED' ? <Badge tone="ok">Publicada</Badge> : <Badge>{e.status === 'DRAFT' ? 'Rascunho' : 'Arquivada'}</Badge>}</td><td><button className="link" onClick={() => setEditE(e)}>Editar</button></td></tr>)}</tbody></table>
+        <tbody>{eds.data?.editions.filter(e => !scope.city || e.city_id === scope.city).map(e => <tr key={e.id} className={e.id === scope.edition ? 'sel' : ''}><td>{e.city} · {e.name}</td><td>{e.saleStart.split('-').reverse().join('/')} a {e.saleEnd.split('-').reverse().join('/')}</td><td>{e.validFrom.split('-').reverse().join('/')} a {e.validUntil.split('-').reverse().join('/')}</td><td className="num">{brl(e.price_cents)} · {e.max_installments}x</td><td>{e.status === 'PUBLISHED' ? <Badge tone="ok">Publicada</Badge> : <Badge>{e.status === 'DRAFT' ? 'Rascunho' : 'Arquivada'}</Badge>}</td><td><button className="link" onClick={() => setEditE(e)}>Editar</button></td></tr>)}</tbody></table>
     </section>
   );
 }
@@ -135,8 +142,9 @@ type Offer = { id: string; partner_id: string; city_id: string; status: string; 
 const OFFER_STATUS: Record<string, string> = { DRAFT: 'Rascunho', PUBLISHED: 'Publicada', PAUSED: 'Pausada', ENDED: 'Encerrada' };
 
 function Catalogo() {
-  const c = useLoad(() => get<{ partners: Partner[]; locations: Loc[]; offers: Offer[]; categories: Array<{ id: string; name: string; sort: number; color: string | null }> }>('/api/admin/catalog'));
-  const cities = useLoad(() => get<{ cities: City[] }>('/api/admin/cities'));
+  const scope = useEscopo();
+  const c = useLoad(() => get<{ partners: Partner[]; locations: Loc[]; offers: Offer[]; categories: Array<{ id: string; name: string; sort: number; color: string | null }> }>(scope.url('/api/admin/catalog')), [scope.qs]);
+  const cities = { data: { cities: scope.cities } };
   const [q, setQ] = useState('');
   const [editP, setEditP] = useState<Partial<Partner> | null>(null);
   const [editL, setEditL] = useState<Partial<Loc> | null>(null);
@@ -271,7 +279,11 @@ function Catalogo() {
     <section className="stack">
       <div className="row wrap"><h1 className="h2">Parceiros e ofertas</h1><button className="btn quiet" onClick={() => setEditP({ active: 1 })}>Novo parceiro</button></div>
       <CategoriasCupom categories={d.categories} onSaved={c.reload} />
-      <input className="search" type="search" placeholder="Buscar parceiro" value={q} onChange={e => setQ(e.target.value)} />
+      <div className="row wrap">
+        <input className="search grow" type="search" placeholder="Buscar parceiro" value={q} onChange={e => setQ(e.target.value)} />
+        <small className="muted">{partners.length} {partners.length === 1 ? 'parceiro' : 'parceiros'} · {d.offers.filter(o => o.status === 'PUBLISHED').length} {d.offers.filter(o => o.status === 'PUBLISHED').length === 1 ? 'oferta publicada' : 'ofertas publicadas'}{scope.city ? ` em ${scope.cities.find(x => x.id === scope.city)?.name ?? ''}` : ''}</small>
+      </div>
+      {scope.city && <p className="muted small">Parceiros com unidade nesta cidade. Parceiro ainda sem unidade aparece em todas as cidades, marcado como “sem unidade”. As ofertas são da cidade e valem para a campanha vigente dela.</p>}
       {(() => {
         const pend = d.locations.filter(l => l.active && geoState(l));
         return pend.length > 0 && (
@@ -285,8 +297,8 @@ function Catalogo() {
       <ErrorBox error={a.error} />
       {partners.map(p => (
         <article key={p.id} className="card stack">
-          <div className="row wrap"><div><b>{p.name}</b> <Badge tone="member">{p.category}</Badge> {!p.active && <Badge tone="bad">inativo</Badge>}</div>
-            <div className="row"><button className="link" onClick={() => setEditP(p)}>Editar</button><button className="link" onClick={() => setEditL({ partner_id: p.id, city_id: cities.data?.cities[0]?.id, active: 1 })}>+ Unidade</button><button className="link" onClick={() => setEditO({ partner_id: p.id, type: '2POR1', days_mask: 127, usage_limit: 1, status: 'PUBLISHED', locs: d.locations.filter(l => l.partner_id === p.id).map(l => l.id) })}>+ Oferta</button></div></div>
+          <div className="row wrap"><div><b>{p.name}</b> <Badge tone="member">{p.category}</Badge> {!p.active && <Badge tone="bad">inativo</Badge>} {!d.locations.some(l => l.partner_id === p.id) && <Badge>sem unidade</Badge>}</div>
+            <div className="row"><button className="link" onClick={() => setEditP(p)}>Editar</button><button className="link" onClick={() => setEditL({ partner_id: p.id, city_id: scope.city || cities.data?.cities[0]?.id, active: 1 })}>+ Unidade</button><button className="link" onClick={() => setEditO({ partner_id: p.id, type: '2POR1', days_mask: 127, usage_limit: 1, status: 'PUBLISHED', locs: d.locations.filter(l => l.partner_id === p.id).map(l => l.id) })}>+ Oferta</button></div></div>
           <small className="muted">Unidades: {d.locations.filter(l => l.partner_id === p.id).map(l => <button key={l.id} className="link" onClick={() => setEditL({ ...l, checked: !!l.geo_checked_at })}>{l.name}{l.active ? '' : ' (inativa)'}{geoState(l) ? ` (${geoState(l)})` : ''}</button>)}</small>
           {d.offers.filter(o => o.partner_id === p.id).map(o => (
             <div key={o.id} className="item">
@@ -365,8 +377,9 @@ function Importar() {
 
 // ---------- Atendentes ----------
 function Operadores() {
-  const ops = useLoad(() => get<{ operators: Array<{ id: string; email: string; location: string; partner: string; granted_at: number }> }>('/api/admin/operators'));
-  const cat = useLoad(() => get<{ partners: Partner[]; locations: Loc[] }>('/api/admin/catalog'));
+  const scope = useEscopo();
+  const ops = useLoad(() => get<{ operators: Array<{ id: string; email: string; location: string; partner: string; granted_at: number }> }>(scope.url('/api/admin/operators')), [scope.qs]);
+  const cat = useLoad(() => get<{ partners: Partner[]; locations: Loc[] }>(scope.url('/api/admin/catalog')), [scope.qs]);
   const [email, setEmail] = useState('');
   const [loc, setLoc] = useState('');
   const a = useAction();
@@ -393,11 +406,14 @@ type UserRow = { id: string; email: string; name: string | null; created_at: num
 function Assinantes() {
   const [q, setQ] = useState('');
   const [users, setUsers] = useState<UserRow[] | null>(null);
-  const eds = useLoad(() => get<{ editions: Edition[] }>('/api/admin/editions'));
+  const scope = useEscopo();
+  const scoped = !!(scope.city || scope.edition);
   const [court, setCourt] = useState({ email: '', editionId: '', reason: '' });
   const a = useAction();
-  const search = async (e?: React.FormEvent) => { e?.preventDefault(); const r = await a.run(() => get<{ users: UserRow[] }>(`/api/admin/users?q=${encodeURIComponent(q)}`)); if (r) setUsers(r.users); };
-  const grant = async (e: React.FormEvent) => { e.preventDefault(); if (await a.run(() => post('/api/admin/courtesies', court))) { setCourt({ email: '', editionId: '', reason: '' }); setQ(court.email); } };
+  const search = async (e?: React.FormEvent) => { e?.preventDefault(); const r = await a.run(() => get<{ users: UserRow[] }>(scope.url(`/api/admin/users?q=${encodeURIComponent(q)}`))); if (r) setUsers(r.users); };
+  // Com cidade ou campanha escolhida, a lista aparece sem precisar buscar.
+  useEffect(() => { if (scoped || q.length >= 3) void search(); else setUsers(null); }, [scope.qs]);
+  const grant = async (e: React.FormEvent) => { e.preventDefault(); if (await a.run(() => post('/api/admin/courtesies', { ...court, editionId: court.editionId || scope.edition }))) { setCourt({ email: '', editionId: '', reason: '' }); setQ(court.email); } };
   const setEnt = async (id: string, status: string) => {
     const reason = window.prompt('Motivo (fica na auditoria):');
     if (reason && reason.trim().length >= 3 && (await a.run(() => post(`/api/admin/entitlements/${id}/status`, { status, reason })))) void search();
@@ -405,7 +421,8 @@ function Assinantes() {
   return (
     <section className="stack">
       <h1 className="h2">Assinantes</h1>
-      <form className="inline" onSubmit={search}><input type="search" placeholder="Buscar por e-mail" value={q} onChange={e => setQ(e.target.value)} /><button className="btn quiet" disabled={q.length < 3}>Buscar</button></form>
+      <form className="inline" onSubmit={search}><input type="search" placeholder="Buscar por e-mail" value={q} onChange={e => setQ(e.target.value)} /><button className="btn quiet" disabled={q.length < 3 && !scoped}>{q.length < 3 && scoped ? 'Listar' : 'Buscar'}</button></form>
+      {scoped && users && <p className="muted small">{q.length >= 3 ? `Resultado da busca em ${scope.label}.` : `${users.length === 50 ? 'Os 50 cadastros mais recentes' : `${users.length} ${users.length === 1 ? 'pessoa' : 'pessoas'}`} com acesso ou compra em ${scope.label}.`} Para buscar em todas as cidades, limpe o filtro.</p>}
       <ErrorBox error={a.error} />
       {users?.map(u => (
         <article key={u.id} className="card stack">
@@ -421,7 +438,7 @@ function Assinantes() {
       <form className="card form-grid" onSubmit={grant}>
         <h2 className="h3 span">Dar cortesia</h2>
         <Field label="E-mail"><input type="email" required value={court.email} onChange={e => setCourt({ ...court, email: e.target.value })} /></Field>
-        <Field label="Edição"><select required value={court.editionId} onChange={e => setCourt({ ...court, editionId: e.target.value })}><option value="">Escolha</option>{eds.data?.editions.map(e => <option key={e.id} value={e.id}>{e.city} · {e.name}</option>)}</select></Field>
+        <Field label="Campanha"><select required value={court.editionId || scope.edition} onChange={e => setCourt({ ...court, editionId: e.target.value })}><option value="">Escolha</option>{scope.cityEditions.map(e => <option key={e.id} value={e.id}>{e.city} · {e.name}</option>)}</select></Field>
         <Field label="Motivo"><input required minLength={3} value={court.reason} onChange={e => setCourt({ ...court, reason: e.target.value })} /></Field>
         <button className="btn primary" disabled={a.busy}>Liberar acesso</button>
       </form>
@@ -431,8 +448,9 @@ function Assinantes() {
 
 // ---------- Compras ----------
 function Compras() {
+  const scope = useEscopo();
   const [filter, setFilter] = useState('ATTENTION');
-  const l = useLoad(() => get<{ purchases: Array<Row & { id: string; status: string; amount_cents: number; email: string; edition: string; kind: string; created_at: number; cancel_requested_at: number | null; cancel_reason: string | null; review_reason: string | null }>; eventsNeedingAttention: Row[] }>(`/api/admin/purchases${filter ? `?status=${filter}` : ''}`), [filter]);
+  const l = useLoad(() => get<{ purchases: Array<Row & { id: string; status: string; amount_cents: number; email: string; edition: string; city: string; kind: string; created_at: number; cancel_requested_at: number | null; cancel_reason: string | null; review_reason: string | null }>; eventsNeedingAttention: Row[] }>(scope.url(`/api/admin/purchases${filter ? `?status=${filter}` : ''}`)), [filter, scope.qs]);
   const a = useAction();
   const verify = async (id: string) => { const r = await a.run(() => post<{ result: string }>(`/api/admin/purchases/${id}/verify`)); if (r) { a.setError(`Situação no Asaas: ${r.result}`); l.reload(); } };
   const refund = async (id: string) => {
@@ -445,8 +463,8 @@ function Compras() {
         <select value={filter} onChange={e => setFilter(e.target.value)} aria-label="Filtro"><option value="ATTENTION">Precisam de atenção</option><option value="">Todas</option><option value="CONFIRMED">Confirmadas</option><option value="PENDING">Aguardando pagamento</option><option value="REFUNDED">Reembolsadas</option><option value="REVIEW">Em análise</option></select></div>
       <ErrorBox error={a.error || l.error} />
       {(l.data?.eventsNeedingAttention.length ?? 0) > 0 && <p className="alert">{l.data!.eventsNeedingAttention.length} aviso(s) do Asaas com falha de processamento. A conciliação tenta de novo sozinha.</p>}
-      <table><thead><tr><th>Data</th><th>Cliente</th><th>Edição</th><th className="num">Valor</th><th>Situação</th><th /></tr></thead>
-        <tbody>{l.data?.purchases.map(p => <tr key={p.id}><td>{dateTime(p.created_at)}</td><td>{p.email}</td><td>{p.edition}{p.kind === 'GIFT' ? ' (presente)' : ''}</td><td className="num">{brl(p.amount_cents)}</td>
+      <table><thead><tr><th>Data</th><th>Cliente</th><th>Campanha</th><th className="num">Valor</th><th>Situação</th><th /></tr></thead>
+        <tbody>{l.data?.purchases.map(p => <tr key={p.id}><td>{dateTime(p.created_at)}</td><td>{p.email}</td><td>{scope.city ? '' : `${p.city} · `}{p.edition}{p.kind === 'GIFT' ? ' (presente)' : ''}</td><td className="num">{brl(p.amount_cents)}</td>
           <td>{p.status}{p.review_reason ? ` · ${p.review_reason}` : ''}{p.cancel_requested_at ? ` · pediu cancelamento: ${p.cancel_reason ?? ''}` : ''}</td>
           <td><button className="link" onClick={() => verify(p.id)}>Conferir no Asaas</button>{['CONFIRMED', 'REVIEW'].includes(p.status) && <button className="link" onClick={() => refund(p.id)}>Reembolsar</button>}</td></tr>)}</tbody></table>
     </section>
@@ -455,9 +473,10 @@ function Compras() {
 
 // ---------- Cupons de desconto ----------
 function Promos() {
-  const l = useLoad(() => get<{ promos: Array<Row & { id: string; code: string; kind: string; value: number; valid_from: number; valid_until: number; max_uses: number; used_count: number; active: number }> }>('/api/admin/promos'));
-  const eds = useLoad(() => get<{ editions: Edition[] }>('/api/admin/editions'));
-  const [f, setF] = useState({ code: '', kind: 'PERCENT', value: '', editionId: '', validFrom: '', validUntil: '', maxUses: '100' });
+  const scope = useEscopo();
+  const l = useLoad(() => get<{ promos: Array<Row & { id: string; code: string; kind: string; value: number; valid_from: number; valid_until: number; max_uses: number; used_count: number; active: number; edition: string | null; city: string | null }> }>(scope.url('/api/admin/promos')), [scope.qs]);
+  const [f, setF] = useState({ code: '', kind: 'PERCENT', value: '', editionId: scope.edition, validFrom: '', validUntil: '', maxUses: '100' });
+  useEffect(() => setF(x => ({ ...x, editionId: scope.edition })), [scope.edition]);
   const a = useAction();
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -471,15 +490,15 @@ function Promos() {
         <Field label="Código"><input required pattern="[A-Za-z0-9_-]{3,32}" value={f.code} onChange={e => setF({ ...f, code: e.target.value.toUpperCase() })} /></Field>
         <Field label="Tipo"><select value={f.kind} onChange={e => setF({ ...f, kind: e.target.value })}><option value="PERCENT">Percentual</option><option value="FIXED">Valor (R$)</option></select></Field>
         <Field label={f.kind === 'PERCENT' ? 'Percentual' : 'Valor (R$)'}><input required inputMode="decimal" value={f.value} onChange={e => setF({ ...f, value: e.target.value })} /></Field>
-        <Field label="Edição"><select value={f.editionId} onChange={e => setF({ ...f, editionId: e.target.value })}><option value="">Qualquer</option>{eds.data?.editions.map(e => <option key={e.id} value={e.id}>{e.city} · {e.name}</option>)}</select></Field>
+        <Field label="Campanha"><select value={f.editionId} onChange={e => setF({ ...f, editionId: e.target.value })}><option value="">Qualquer</option>{scope.cityEditions.map(e => <option key={e.id} value={e.id}>{e.city} · {e.name}</option>)}</select></Field>
         <Field label="Válido de"><input type="date" required value={f.validFrom} onChange={e => setF({ ...f, validFrom: e.target.value })} /></Field>
         <Field label="Até"><input type="date" required value={f.validUntil} onChange={e => setF({ ...f, validUntil: e.target.value })} /></Field>
         <Field label="Limite de usos"><input type="number" min={1} required value={f.maxUses} onChange={e => setF({ ...f, maxUses: e.target.value })} /></Field>
         <button className="btn primary" disabled={a.busy}>Criar cupom</button>
       </form>
       <ErrorBox error={a.error} />
-      <table><thead><tr><th>Código</th><th>Desconto</th><th>Validade</th><th className="num">Usos</th><th /></tr></thead>
-        <tbody>{l.data?.promos.map(p => <tr key={p.id}><td>{p.code} {!p.active && <Badge>inativo</Badge>}</td><td>{p.kind === 'PERCENT' ? `${p.value}%` : brl(p.value)}</td><td>{date(p.valid_from)} a {date(p.valid_until - 1)}</td><td className="num">{p.used_count}/{p.max_uses}</td>
+      <table><thead><tr><th>Código</th><th>Desconto</th><th>Campanha</th><th>Validade</th><th className="num">Usos</th><th /></tr></thead>
+        <tbody>{l.data?.promos.map(p => <tr key={p.id}><td>{p.code} {!p.active && <Badge>inativo</Badge>}</td><td>{p.kind === 'PERCENT' ? `${p.value}%` : brl(p.value)}</td><td>{p.edition ? `${p.city} · ${p.edition}` : 'Qualquer'}</td><td>{date(p.valid_from)} a {date(p.valid_until - 1)}</td><td className="num">{p.used_count}/{p.max_uses}</td>
           <td><button className="link" onClick={async () => { if (await a.run(() => post(`/api/admin/promos/${p.id}/active`, { active: !p.active }))) l.reload(); }}>{p.active ? 'Desativar' : 'Ativar'}</button></td></tr>)}</tbody></table>
     </section>
   );
@@ -487,9 +506,10 @@ function Promos() {
 
 // ---------- Resgates ----------
 function Resgates() {
+  const scope = useEscopo();
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
-  const l = useLoad(() => get<{ redemptions: Array<{ id: string; receipt_code: string; created_at: number; reversed_at: number | null; reversal_reason: string | null; email: string; location: string; partner: string; title: string }> }>(`/api/admin/redemptions${query ? `?q=${encodeURIComponent(query)}` : ''}`), [query]);
+  const l = useLoad(() => get<{ redemptions: Array<{ id: string; receipt_code: string; created_at: number; reversed_at: number | null; reversal_reason: string | null; email: string; location: string; partner: string; title: string; edition: string }> }>(scope.url(`/api/admin/redemptions${query ? `?q=${encodeURIComponent(query)}` : ''}`)), [query, scope.qs]);
   const a = useAction();
   const reverse = async (id: string) => {
     const reason = window.prompt('Motivo do estorno (mín. 5 letras). O cliente poderá usar o benefício de novo:');
@@ -500,8 +520,8 @@ function Resgates() {
       <h1 className="h2">Resgates</h1>
       <form className="inline" onSubmit={e => { e.preventDefault(); setQuery(q); }}><input type="search" placeholder="Comprovante ou e-mail" value={q} onChange={e => setQ(e.target.value)} /><button className="btn quiet">Buscar</button></form>
       <ErrorBox error={a.error || l.error} />
-      <table><thead><tr><th>Quando</th><th>Cliente</th><th>Benefício</th><th>Local</th><th>Comprovante</th><th /></tr></thead>
-        <tbody>{l.data?.redemptions.map(r => <tr key={r.id}><td>{dateTime(r.created_at)}</td><td>{r.email}</td><td>{r.title}</td><td>{r.partner} · {r.location}</td><td>{r.receipt_code}</td>
+      <table><thead><tr><th>Quando</th><th>Cliente</th><th>Benefício</th><th>Local</th><th>Campanha</th><th>Comprovante</th><th /></tr></thead>
+        <tbody>{l.data?.redemptions.map(r => <tr key={r.id}><td>{dateTime(r.created_at)}</td><td>{r.email}</td><td>{r.title}</td><td>{r.partner} · {r.location}</td><td>{r.edition}</td><td>{r.receipt_code}</td>
           <td>{r.reversed_at ? <Badge tone="bad" >Estornado</Badge> : <button className="link" onClick={() => reverse(r.id)}>Estornar</button>}</td></tr>)}</tbody></table>
     </section>
   );
@@ -527,14 +547,15 @@ type Eng = {
   suggestions: Array<{ city_id: string; city: string; normalized: string; name: string; n: number; last_at: number; notes: string | null }>;
 };
 function Engajamento() {
-  const l = useLoad(() => get<Eng>('/api/admin/engagement'));
-  const cities = useLoad(() => get<{ cities: City[] }>('/api/admin/cities'));
+  const scope = useEscopo();
+  const l = useLoad(() => get<Eng>(`/api/admin/engagement${scope.city ? `?city=${encodeURIComponent(scope.city)}` : ''}`), [scope.city]);
+  const cities = { data: { cities: scope.cities } };
   const [cfg, setCfg] = useState<Eng['settings'] | null>(null);
   const [msg, setMsg] = useState({ cityId: '', title: '', body: '' });
   const [sent, setSent] = useState<string | null>(null);
   const a = useAction();
   useEffect(() => { if (l.data && !cfg) setCfg(l.data.settings); }, [l.data]);
-  const city = msg.cityId || cities.data?.cities[0]?.id || '';
+  const city = msg.cityId || scope.city || cities.data?.cities[0]?.id || '';
   const saveCfg = async (e: React.FormEvent) => { e.preventDefault(); if (await a.run(() => post('/api/admin/settings/engagement', cfg))) l.reload(); };
   const send = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -103,6 +103,12 @@ legend { font-weight: 600; font-size: 14px; margin-bottom: 6px; }
 .side a { padding: 10px 14px; border-radius: var(--radius-md); text-decoration: none; color: var(--ink); font-weight: 600; font-size: 14px; }
 .side a.on { background: var(--palco); color: var(--on-palco); }
 .content { min-width: 0; overflow-x: auto; }
+/* Filtro global do painel (cidade e campanha), destacado quando há filtro ativo. */
+.escopo { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; margin-bottom: 20px; padding: 10px 14px; background: var(--surface-card); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-card); }
+.escopo.on { border-color: var(--acao); box-shadow: inset 4px 0 0 var(--acao), var(--shadow-card); }
+.escopo .field { min-width: 150px; flex: 0 1 220px; }
+.escopo small { flex: 1 1 220px; align-self: center; }
+tr.sel td { background: var(--acao-suave); }
 .kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
 .kpi { background: var(--surface-card); border-radius: var(--radius-lg); padding: 16px; display: flex; flex-direction: column; gap: 2px; box-shadow: var(--shadow-card); }
 .kpi span, .kpi small { color: var(--ink-muted); font-size: 13px; }
