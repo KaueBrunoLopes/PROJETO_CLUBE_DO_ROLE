@@ -119,3 +119,11 @@ button.tk:focus-visible { outline: 3px solid var(--ceu); outline-offset: 6px; }
 /* bolinhas de categoria com a mesma cor do canhoto */
 .cr-cat .bola[class*="cor-"] { color: var(--asfalto); }
 .cr-cat .bola.cor-spray, .cr-cat .bola.cor-asfalto, .cr-cat .bola.cor-spray-listras, .cr-cat .bola.cor-ceu-listras { color: var(--giz); }
+
+/* foto grande: ocupa todo o lado esquerdo do ticket, de cima a baixo (pedido do Kaue, 11/12) */
+.tk.mini .tk-corpo { padding: 0 14px 0 0; align-items: stretch; overflow: hidden; }
+.tk.mini .tk-foto { width: 108px; height: auto; min-height: 104px; align-self: stretch; border: 0; border-right: var(--borda-fina); border-radius: 0; font-size: 28px; }
+.tk.mini .tk-txt { padding: 12px 0; justify-content: center; }
+@media (max-width: 359px) { .tk.mini .tk-foto { width: 84px; } }
+.tk.mini .tk-txt .meta { white-space: normal; overflow-wrap: anywhere; }
+.tk.mini .tk-foto { width: 100px; }
