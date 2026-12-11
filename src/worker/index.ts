@@ -8,11 +8,11 @@ import { formatDate } from '../shared/schedule';
 import * as A from './routes/auth';
 import * as P from './routes/app';
 import * as O from './routes/operator';
+import { partnerPhoto } from './routes/catalogo-visual';
 import { adminRoute } from './routes/admin';
 import * as I from './routes/indicadores';
 import { asaasWebhook } from './routes/webhook';
 import * as E from './routes/engajamento';
-import { partnerPhoto } from './routes/catalogo-visual';
 import { drainPush, enqueueUserPushStmt, pushSetting } from './lib/push';
 
 const SECURITY_HEADERS: Record<string, string> = {
@@ -39,10 +39,10 @@ const withAuth = (h: (env: Env, request: Request, auth: Awaited<ReturnType<typeo
   async (env, request, m) => h(env, request, await loadAuth(env, request), m);
 
 on('GET', '/api/health', async env => json({ status: 'ok', env: env.APP_ENV }));
+on('GET', '/api/img/partners/([A-Za-z0-9_-]+)', (env, _r, m) => partnerPhoto(env, m[1]!));
 on('GET', '/api/public/config', env => P.publicConfig(env));
 on('GET', '/api/public/cities', env => P.publicCities(env));
 on('GET', '/api/public/catalog', (env, r) => P.publicCatalog(env, r));
-on('GET', '/api/img/partners/([A-Za-z0-9_-]+)', (env, _r, m) => partnerPhoto(env, m[1]!));
 on('POST', '/api/public/visit', (env, r) => I.countVisit(env, r));
 
 on('POST', '/api/auth/email/start', (env, r) => A.startEmailLogin(env, r));

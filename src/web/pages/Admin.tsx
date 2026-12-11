@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
+import { CategoriasCupom, FotoParceiro } from './AdminVisual';
 import QRCode from 'qrcode';
 import { readSheet } from 'read-excel-file/browser';
 import { del, get, post, put } from '../api';
 import { Badge, brl, date, dateTime, ErrorBox, Field, go, Loading, useAction, useLoad } from '../ui';
 import type { Me } from './Comprar';
 import { Indicadores } from './Indicadores';
-import { CategoriasCupom, FotoParceiro } from './AdminVisual';
 
 type Row = Record<string, unknown>;
 const SECTIONS: Array<[string, string]> = [
