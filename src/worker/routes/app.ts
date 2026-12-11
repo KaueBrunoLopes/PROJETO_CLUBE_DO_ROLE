@@ -1,4 +1,5 @@
 import { isFinanceViewer } from './repasse';
+import { surveyPending } from './economia';
 import { z } from 'zod';
 import type { Env } from '../lib/env';
 import { appOrigin } from '../lib/env';
@@ -220,7 +221,9 @@ export async function challengeStatus(env: Env, auth: Auth | null, id: string) {
   const c = await env.DB.prepare('SELECT id,status,expires_at FROM redemption_challenges WHERE id=? AND user_id=?').bind(id, a.user.id).first<{ id: string; status: string; expires_at: number }>();
   if (!c) fail(404, 'NOT_FOUND');
   const status = c!.status === 'ISSUED' && c!.expires_at <= now() ? 'EXPIRED' : c!.status;
-  return json({ status, receipt: status === 'USED' ? await receiptByChallenge(env.DB, id) : null });
+  const receipt = status === 'USED' ? await receiptByChallenge(env.DB, id) : null;
+  // Pesquisa pós-resgate: só pergunta se estiver ligada no painel e ainda não respondida.
+  return json({ status, receipt, survey: receipt ? await surveyPending(env, receipt.redemptionId) : false });
 }
 
 export async function myRedemptions(env: Env, auth: Auth | null) {

@@ -12,12 +12,13 @@ import { AdminRepasse } from './Repasse';
 import { AdminInfra, InfraAviso } from './AdminInfra';
 import { EscopoBar, EscopoProvider, useEscopo } from '../escopo';
 import { AdminClientes } from './AdminClientes';
+import { AdminSatisfacao } from './AdminSatisfacao';
 
 type Row = Record<string, unknown>;
 const SECTIONS: Array<[string, string]> = [
   ['metricas', 'Indicadores'], ['edicoes', 'Cidades e edições'], ['catalogo', 'Parceiros e ofertas'], ['importar', 'Importar planilha'],
   ['operadores', 'Atendentes'], ['assinantes', 'Assinantes'], ['clientes', 'Clientes e engajamento'], ['compras', 'Compras'], ['cupons', 'Cupons de desconto'],
-  ['resgates', 'Resgates'], ['repasse', 'Repasse entre as partes'], ['venda', 'Página de vendas'], ['interessados', 'Interessados em parceria'], ['engajamento', 'Notificações e sugestões'], ['sistema', 'Uso e limites'], ['auditoria', 'Auditoria'], ['config', 'Configurações'],
+  ['resgates', 'Resgates'], ['repasse', 'Repasse entre as partes'], ['venda', 'Página de vendas'], ['interessados', 'Interessados em parceria'], ['satisfacao', 'Satisfação e economia'], ['engajamento', 'Notificações e sugestões'], ['sistema', 'Uso e limites'], ['auditoria', 'Auditoria'], ['config', 'Configurações'],
 ];
 /** Telas que valem para todas as cidades (o filtro global não muda nada nelas). */
 const SEM_FILTRO = new Set(['importar', 'interessados', 'sistema', 'auditoria', 'config']);
@@ -50,6 +51,7 @@ export function Admin({ me, section, reloadMe }: { me: Me; section?: string; rel
         {s === 'repasse' && <AdminRepasse />}
         {s === 'venda' && <AdminVenda />}
         {s === 'interessados' && <AdminInteressados />}
+        {s === 'satisfacao' && <AdminSatisfacao />}
         {s === 'engajamento' && <Engajamento />}
         {s === 'sistema' && <AdminInfra />}
         {s === 'auditoria' && <Auditoria />}
