@@ -29,6 +29,9 @@ const igUrl = (h: string) => `https://www.instagram.com/${h.replace(/^@/, '')}/`
  * Barra fixa de compra aparece quando o cartão de preço sai da tela (um só botão sol visível por vez).
  * Venda fechada: lista "Avise-me" (DEC-052). Em telas largas, duas colunas com o preço fixo ao lado.
  */
+/** Vitrine curta para a página não ficar gigante; "Ver todos" abre o resto. */
+const VITRINE_LIMITE = 5;
+
 export function Venda({ loggedIn }: { loggedIn?: boolean }) {
   // DEC-040: soma 1 no contador anônimo do dia (sem cookie, IP ou identificador). Falha é ignorada.
   useEffect(() => { void fetch('/api/public/visit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"page":"venda"}', keepalive: true }).catch(() => undefined); }, []);
@@ -45,10 +48,12 @@ export function Venda({ loggedIn }: { loggedIn?: boolean }) {
   const [bairro, setBairro] = useState<string | null>(null);
   const [radius, setRadius] = useState<number | null>(null);
   const [view, setView] = useState<'lista' | 'mapa'>('lista');
+  const [verTodos, setVerTodos] = useState(false);
   const bairros = useMemo(() => districtsOf(all.flatMap(p => p.locations ?? [])), [all]);
   const filtered = all.filter(p => (!cat || p.category === cat) && (!bairro || (p.locations ?? []).some(l => l.district?.trim() === bairro)));
   const near = perto.status === 'on' && perto.origin ? byProximity(filtered, perto.origin, p => p.locations ?? [], radius) : null;
   const partners = near ? near.map(n => n.item) : filtered;
+  const totalVitrine = partners.reduce((n, p) => n + p.offers.length, 0);
   const km = new Map(near?.map(n => [n.item.id, n.km]) ?? []);
   const points: MapPoint[] = partners.flatMap(p => (p.locations ?? []).filter(l => isValidLatLng(l)).map(l => ({
     id: l.id, lat: l.lat!, lng: l.lng!, title: p.name, subtitle: `${l.district ?? l.name} — ${p.offers.map(o => o.title).join(' · ')}`, dest: l,
@@ -145,7 +150,7 @@ export function Venda({ loggedIn }: { loggedIn?: boolean }) {
               {view === 'mapa' && <Mapa points={points} origin={perto.origin} styleUrl={geo.mapStyle} city={catalog.data.city.name} />}
               {view === 'lista' && <div className="cr-stack" role="list" aria-label="Benefícios dos parceiros">
                 {/* Mesmo ticket do app (DEC-055/056): foto à esquerda e canhoto na cor da categoria. Só o resumo: regras completas são do assinante (DEC-020). */}
-                {partners.flatMap(p => p.offers.map((o, i) => (
+                {partners.flatMap(p => p.offers.map((o, i) => ({ p, o, i }))).slice(0, verTodos ? undefined : VITRINE_LIMITE).map(({ p, o, i }) => (
                   <TicketMini key={`${p.id}-${o.id ?? i}`} cor={isTicketCor(p.categoryColor) ? p.categoryColor : suggestTicketCor(p.category)} partner={p.name} photo={p.photo} title={o.title} type={o.kind} value={o.value ?? null}
                     label={`${p.name}: ${o.title}. ${p.category}.`}
                     meta={<>{km.get(p.id) != null && <span className="cr-dist">{distanceLabel(km.get(p.id))} · </span>}{p.category}{p.locations[0]?.district ? ` · ${p.locations[0].district}` : ''}</>}
@@ -153,9 +158,14 @@ export function Venda({ loggedIn }: { loggedIn?: boolean }) {
                       {o.isNew && <Tag tone="spray">Nova</Tag>}
                       {p.instagram && <a className="vd-ig" href={igUrl(p.instagram)} target="_blank" rel="noreferrer" aria-label={`Instagram de ${p.name}`}><Icon name="instagram" size={16} />@{p.instagram.replace(/^@/, '')}</a>}
                     </> : undefined} />
-                )))}
+                ))}
                 {!partners.length && <p className="cr-muted" style={{ textAlign: 'center' }}>Nenhum parceiro neste filtro.</p>}
               </div>}
+              {view === 'lista' && totalVitrine > VITRINE_LIMITE && (
+                <button type="button" className="cr-link vd-ver-todos" aria-expanded={verTodos} onClick={() => setVerTodos(v => !v)}>
+                  {verTodos ? 'Ver menos' : `Ver todos os ${totalVitrine} benefícios`}
+                </button>
+              )}
               <p className="cr-note">Regras completas, dias e horários aparecem para assinantes.</p>
             </section>}
 

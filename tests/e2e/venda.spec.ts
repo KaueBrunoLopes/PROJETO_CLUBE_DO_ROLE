@@ -14,6 +14,8 @@ test('venda: prova ao vivo, preço por mês, economia estimada, motivos, present
   await expect(page.getByRole('heading', { name: 'Dê o rolê de presente' })).toBeVisible();
   // Vitrine no mesmo ticket do app: um ticket por benefício.
   await expect(page.getByRole('list', { name: 'Benefícios dos parceiros' }).getByRole('listitem')).toHaveCount(3);
+  // Até 5 tickets aparecem direto; com 3, não há "Ver todos".
+  await expect(page.getByRole('button', { name: /Ver todos/ })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Instagram de Cantina Exemplo (fictício)' })).toHaveAttribute('href', 'https://www.instagram.com/cantinaexemplo/');
   // Um só botão sol visível: a barra fixa só aparece quando o cartão de preço sai da tela.
   await expect(page.getByRole('region', { name: 'Comprar acesso' })).toHaveCount(0);
