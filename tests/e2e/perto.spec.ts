@@ -8,7 +8,8 @@ test('visitante: Perto de mim ordena por distância e filtra por raio', async ({
   const ctx = await browser.newContext({ geolocation: NA_LAGOA, permissions: ['geolocation'] });
   const page = await ctx.newPage();
   await page.goto('/');
-  const rows = page.locator('article.cr-orow');
+  // Vitrine da venda no layout de ticket: um item por benefício.
+  const rows = page.getByRole('list', { name: 'Benefícios dos parceiros' }).getByRole('listitem');
   await expect(rows.first()).toContainText('Cantina Exemplo');
   await page.getByRole('button', { name: 'Perto de mim' }).click();
   await expect(page.getByText('Sua localização fica só neste aparelho.')).toBeVisible();
@@ -33,8 +34,9 @@ test('sem permissão de localização, o filtro por bairro resolve', async ({ br
   await page.getByRole('button', { name: 'Perto de mim' }).click();
   await expect(page.getByText(/Localização não liberada|Não deu para achar/)).toBeVisible();
   await page.getByLabel('Filtrar por bairro').selectOption('Jardim');
-  await expect(page.locator('article.cr-orow')).toHaveCount(1);
-  await expect(page.locator('article.cr-orow').first()).toContainText('Studio Bem-Estar');
+  const rows = page.getByRole('list', { name: 'Benefícios dos parceiros' }).getByRole('listitem');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('Studio Bem-Estar');
   await ctx.close();
 });
 
