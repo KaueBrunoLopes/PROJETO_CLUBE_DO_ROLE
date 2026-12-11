@@ -32,3 +32,5 @@ INSERT OR IGNORE INTO entitlements(id,user_id,edition_id,city_id,source,status,v
 INSERT OR IGNORE INTO user_roles(id,user_id,role,location_id,granted_at) VALUES('rol_demo_op','usr_demo_op','OPERATOR','loc_demo1',0),('rol_demo_adm','usr_demo_adm','ADMIN',NULL,0);
 -- Selo "Nova" (DEC-044): uma oferta fictícia publicada há 1 hora, depois do início da edição demo.
 UPDATE offers SET published_at=(strftime('%s','now')-3600)*1000 WHERE id='ofr_demo3';
+-- Faixa de logos da venda (DEC-058): os três parceiros fictícios aparecem na faixa.
+UPDATE partners SET featured=1 WHERE id IN ('ptn_demo1','ptn_demo2','ptn_demo3');

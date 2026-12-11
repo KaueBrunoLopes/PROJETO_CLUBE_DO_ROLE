@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { get, post } from '../api';
 import { brl, date, useAction, useLoad } from '../ui';
 import { Foto } from '../ticket';
-import { Brand, Categorias, CrApp, CrError, CrLoading, Foot, Head, Passos, Tag, Thumb } from '../cliente';
+import { Brand, Categorias, CrApp, CrError, CrLoading, Foot, Head, Passos, Tag, Thumb, arte, initials } from '../cliente';
 import { Icon } from '../icons';
 import { Bairros, Mapa, PertoBar, distanceLabel, districtsOf, usePerto, useGeoConfig, type GeoLoc, type MapPoint } from '../perto';
 import { byProximity, isValidLatLng } from '../../shared/geo';
@@ -10,7 +10,7 @@ import { useTurnstile } from './Login';
 
 export type Edition = { id: string; name: string; validFrom: number; validUntil: number; saleStartsAt: number; saleEndsAt: number; priceCents: number; maxInstallments: number; onSale: boolean };
 export type City = { id: string; slug: string; name: string; uf: string; editions: Edition[] };
-type Partner = { id: string; name: string; description: string | null; instagram: string | null; photo?: string | null; category: string; offers: Array<{ title: string; kind: string; isNew?: boolean }>; locations: Array<GeoLoc & { id: string }> };
+type Partner = { id: string; name: string; description: string | null; instagram: string | null; photo?: string | null; logo?: string | null; featured?: boolean; category: string; offers: Array<{ title: string; kind: string; isNew?: boolean }>; locations: Array<GeoLoc & { id: string }> };
 type Catalog = { city: { name: string }; partners: Partner[]; estimatedCents?: number | null; estimatedOffers?: number; instagram?: string | null };
 
 const KIND: Record<string, string> = { '2POR1': '2 por 1', PERCENTUAL: 'Desconto', VALOR_FIXO: 'Desconto', COMBO: 'Combo' };
@@ -78,6 +78,7 @@ export function Venda({ loggedIn }: { loggedIn?: boolean }) {
         <h1 className="cr-greet vd-titulo">Seu rolê com desconto nos melhores lugares{city ? ` de ${city.name}` : ' da cidade'}</h1>
         <p className="vd-sub">Assine, escolha o parceiro e mostre o código no balcão. Simples assim.</p>
         {offers > 0 && <p className="vd-prova"><Icon name="star" size={16} />{plural(all.length, 'parceiro', 'parceiros')} · {plural(offers, 'benefício', 'benefícios')}</p>}
+        <FaixaParceiros partners={all.filter(p => p.featured)} />
       </Head>
 
       <div className="cr-scroll lift">
@@ -203,6 +204,34 @@ export function Venda({ loggedIn }: { loggedIn?: boolean }) {
         </div>
       )}
     </CrApp>
+  );
+}
+
+/**
+ * DEC-058: faixa fina de logos dos parceiros marcados no painel, deslizando devagar no topo.
+ * Adesivos redondos creme, bordas que somem nas pontas, pausa ao tocar/passar o mouse.
+ * Com "reduzir movimento" no aparelho, vira uma fileira parada que rola com o dedo.
+ */
+function FaixaParceiros({ partners }: { partners: Partner[] }) {
+  if (!partners.length) return null;
+  // Repete até encher a largura de um computador; a segunda cópia fecha o laço sem emenda.
+  const base: Partner[] = [];
+  while (base.length < 12) base.push(...partners);
+  const item = (p: Partner, i: number, copia: boolean) => (
+    <li key={`${copia ? 'b' : 'a'}${i}`} className="vd-faixa-item" aria-hidden={copia || i >= partners.length ? true : undefined}>
+      <Foto src={p.logo} className="vd-logo" alt={p.name}
+        fallback={<Foto src={p.photo} className="vd-logo foto" alt={p.name} fallback={<span className={`vd-logo ini bg-${arte(p.name)}`} role="img" aria-label={p.name}>{initials(p.name)}</span>} />} />
+    </li>
+  );
+  return (
+    <div className="vd-faixa" style={{ '--vd-faixa-dur': `${base.length * 3.2}s` } as React.CSSProperties}>
+            <div className="vd-faixa-trilho">
+        <ul className="vd-faixa-lista" aria-label="Parceiros em destaque">
+          {base.map((p, i) => item(p, i, false))}
+          {base.map((p, i) => item(p, i, true))}
+        </ul>
+      </div>
+    </div>
   );
 }
 

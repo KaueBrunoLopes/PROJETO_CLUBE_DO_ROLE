@@ -358,3 +358,30 @@ a.cr-chip { text-decoration: none; min-height: var(--toque-minimo); padding: 0 1
   .vd-barra { display: none; }
   .cr-app.venda.with-cta { padding-bottom: 0; }
 }
+
+/* Faixa de logos dos parceiros em destaque (DEC-058): translúcida, logo acima do preço, lenta, bordas que somem. Só tokens V2. */
+.venda .cr-head.scene:has(.vd-faixa) { padding-bottom: 52px; }
+.vd-faixa { margin: 14px calc(-1 * var(--margem-tela)) 0; }
+.vd-faixa-trilho { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); }
+.vd-faixa-lista { list-style: none; margin: 0; padding: 4px 0; display: flex; gap: 14px; width: max-content; animation: vd-faixa var(--vd-faixa-dur, 40s) linear infinite; }
+.vd-faixa:hover .vd-faixa-lista, .vd-faixa:active .vd-faixa-lista { animation-play-state: paused; }
+.vd-faixa-item { flex: none; }
+.vd-faixa-lista > .vd-faixa-item:last-child { margin-right: 14px; }
+/* Vidro: fundo quase transparente com desfoque; o logo aparece suave e acende ao passar o mouse. */
+.vd-logo { display: flex; align-items: center; justify-content: center; width: 58px; height: 58px; border-radius: 50%; background: color-mix(in srgb, var(--giz) 12%, transparent); border: 1px solid color-mix(in srgb, var(--giz) 30%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); object-fit: contain; padding: 4px; box-sizing: border-box; opacity: .9; transition: opacity .3s; }
+.vd-faixa:hover .vd-logo { opacity: 1; }
+.vd-logo.foto { object-fit: cover; padding: 0; }
+.vd-logo.ini { font: 400 17px/1 var(--font-numero); color: var(--giz); padding: 0; }
+.vd-logo.ini[class*="bg-"] { background: color-mix(in srgb, var(--giz) 12%, transparent); }
+@keyframes vd-faixa { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) {
+  .vd-faixa-trilho { overflow-x: auto; -webkit-mask-image: none; mask-image: none; padding: 0 var(--margem-tela); }
+  .vd-faixa-lista { animation: none; }
+  .vd-faixa-item[aria-hidden="true"] { display: none; }
+}
+@media (min-width: 960px) {
+  /* No computador o preço fica à direita: a faixa ocupa a coluna da esquerda, acima do conteúdo. */
+  .venda .cr-head.scene:has(.vd-faixa) { padding-bottom: 48px; }
+  .vd-faixa { margin: 18px 0 0 -48px; max-width: calc(100% - 380px); }
+  .vd-logo { width: 62px; height: 62px; }
+}

@@ -127,7 +127,7 @@ function Edicoes() {
 }
 
 // ---------- Catálogo ----------
-type Partner = { id: string; name: string; category_id: string; category: string; description: string | null; instagram: string | null; site: string | null; contact_name: string | null; contact_phone: string | null; contact_email: string | null; active: number; ext_ref: string | null; photo_url: string | null };
+type Partner = { id: string; name: string; category_id: string; category: string; description: string | null; instagram: string | null; site: string | null; contact_name: string | null; contact_phone: string | null; contact_email: string | null; active: number; ext_ref: string | null; photo_url: string | null; logo_url?: string | null; featured?: number };
 type Loc = { id: string; partner_id: string; city_id: string; name: string; address: string; district: string | null; phone: string | null; hours: string | null; active: number; lat: number | null; lng: number | null; geo_source: string | null; geo_checked_at: number | null; maps_url: string | null; checked?: boolean };
 const GEO_SOURCE: Record<string, string> = { LINK: 'link do Google Maps', MANUAL: 'digitado no painel', SUGESTAO: 'sugestão pelo endereço (OpenStreetMap)' };
 const geoState = (l: Loc) => (l.lat === null || l.lng === null ? 'sem ponto' : l.geo_checked_at ? null : 'ponto a conferir');
@@ -198,6 +198,10 @@ function Catalogo() {
       <Field label="E-mail do responsável"><input type="email" value={editP.contact_email ?? ''} onChange={e => setEditP({ ...editP, contact_email: e.target.value })} /></Field>
       <Field label="Código na planilha" help="id_parceiro, para reimportações"><input value={editP.ext_ref ?? ''} onChange={e => setEditP({ ...editP, ext_ref: e.target.value })} /></Field>
       <FotoParceiro partnerId={editP.id} photoUrl={editP.photo_url} onChange={url => { setEditP({ ...editP, photo_url: url }); c.reload(); }} />
+      <FotoParceiro kind="logo" partnerId={editP.id} photoUrl={editP.logo_url} onChange={url => { setEditP({ ...editP, logo_url: url }); c.reload(); }} />
+      {editP.id && (
+        <label className="check span"><input type="checkbox" checked={!!editP.featured} disabled={a.busy} onChange={async e => { const on = e.target.checked; if (await a.run(() => post(`/api/admin/partners/${editP.id}/featured`, { on }))) { setEditP({ ...editP, featured: on ? 1 : 0 }); c.reload(); } }} /> Destacar na faixa de logos da página de vendas (salva na hora). Use para os parceiros mais conhecidos ou com os melhores benefícios.</label>
+      )}
       <label className="check"><input type="checkbox" checked={editP.active !== 0} onChange={e => setEditP({ ...editP, active: e.target.checked ? 1 : 0 })} /> Ativo</label>
       <div className="row span"><button className="btn primary" disabled={a.busy}>Salvar</button><button type="button" className="link" onClick={done}>Cancelar</button></div>
       <ErrorBox error={a.error} />
