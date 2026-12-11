@@ -7,6 +7,7 @@ import { Badge, brl, date, dateTime, ErrorBox, Field, go, Loading, useAction, us
 import type { Me } from './Comprar';
 import { Indicadores } from './Indicadores';
 import { AdminVenda } from './AdminVenda';
+import { AdminRepasse } from './Repasse';
 import { AdminInfra, InfraAviso } from './AdminInfra';
 import { EscopoBar, EscopoProvider, useEscopo } from '../escopo';
 import { AdminClientes } from './AdminClientes';
@@ -15,7 +16,7 @@ type Row = Record<string, unknown>;
 const SECTIONS: Array<[string, string]> = [
   ['metricas', 'Indicadores'], ['edicoes', 'Cidades e edições'], ['catalogo', 'Parceiros e ofertas'], ['importar', 'Importar planilha'],
   ['operadores', 'Atendentes'], ['assinantes', 'Assinantes'], ['clientes', 'Clientes e engajamento'], ['compras', 'Compras'], ['cupons', 'Cupons de desconto'],
-  ['resgates', 'Resgates'], ['venda', 'Página de vendas'], ['engajamento', 'Notificações e sugestões'], ['sistema', 'Uso e limites'], ['auditoria', 'Auditoria'], ['config', 'Configurações'],
+  ['resgates', 'Resgates'], ['repasse', 'Repasse entre as partes'], ['venda', 'Página de vendas'], ['engajamento', 'Notificações e sugestões'], ['sistema', 'Uso e limites'], ['auditoria', 'Auditoria'], ['config', 'Configurações'],
 ];
 /** Telas que valem para todas as cidades (o filtro global não muda nada nelas). */
 const SEM_FILTRO = new Set(['importar', 'sistema', 'auditoria', 'config']);
@@ -45,6 +46,7 @@ export function Admin({ me, section, reloadMe }: { me: Me; section?: string; rel
         {s === 'compras' && <Compras />}
         {s === 'cupons' && <Promos />}
         {s === 'resgates' && <Resgates />}
+        {s === 'repasse' && <AdminRepasse />}
         {s === 'venda' && <AdminVenda />}
         {s === 'engajamento' && <Engajamento />}
         {s === 'sistema' && <AdminInfra />}

@@ -76,13 +76,34 @@ export async function startPurchase(env: Env, origin: string, user: { id: string
   return { purchaseId: id, checkoutUrl: checkout!.link, reused: false };
 }
 
-async function upsertPayments(env: Env, purchaseId: string, payments: AsaasPayment[]) {
+export async function upsertPayments(env: Env, purchaseId: string, payments: AsaasPayment[]) {
   if (!payments.length) return;
-  await env.DB.batch(payments.map(p => env.DB.prepare(
-    `INSERT INTO purchase_payments(asaas_payment_id,purchase_id,status,value_cents,billing_type,updated_at) VALUES(?,?,?,?,?,?)
-     ON CONFLICT(asaas_payment_id) DO UPDATE SET status=excluded.status,value_cents=excluded.value_cents,billing_type=excluded.billing_type,updated_at=excluded.updated_at
-     WHERE purchase_payments.purchase_id=excluded.purchase_id`)
-    .bind(p.id, purchaseId, p.deleted ? 'DELETED' : p.status, Math.round(p.value * 100), p.billingType ?? null, now())));
+  const t = now();
+  const day = (v: string | null | undefined) => (v && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null);
+  await env.DB.batch(payments.flatMap(p => {
+    const status = p.deleted ? 'DELETED' : p.status;
+    return [
+      // Histórico de status (DEC-063): só grava quando o status muda; antes do upsert para comparar com o valor antigo.
+      env.DB.prepare(`INSERT INTO payment_status_log(asaas_payment_id,status,at) SELECT ?,?,?
+        WHERE NOT EXISTS (SELECT 1 FROM purchase_payments WHERE asaas_payment_id=? AND (status=? OR purchase_id<>?))`)
+        .bind(p.id, status, t, p.id, status, purchaseId),
+      env.DB.prepare(
+        `INSERT INTO purchase_payments(asaas_payment_id,purchase_id,status,value_cents,billing_type,updated_at,net_value_cents,installment_number,invoice_number,confirmed_date,payment_date,credit_date,estimated_credit_date,anticipated,asaas_synced_at)
+         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+         ON CONFLICT(asaas_payment_id) DO UPDATE SET status=excluded.status,value_cents=excluded.value_cents,billing_type=excluded.billing_type,updated_at=excluded.updated_at,
+           net_value_cents=coalesce(excluded.net_value_cents,purchase_payments.net_value_cents),installment_number=coalesce(excluded.installment_number,purchase_payments.installment_number),
+           invoice_number=coalesce(excluded.invoice_number,purchase_payments.invoice_number),confirmed_date=coalesce(excluded.confirmed_date,purchase_payments.confirmed_date),
+           payment_date=coalesce(excluded.payment_date,purchase_payments.payment_date),credit_date=coalesce(excluded.credit_date,purchase_payments.credit_date),
+           estimated_credit_date=coalesce(excluded.estimated_credit_date,purchase_payments.estimated_credit_date),anticipated=coalesce(excluded.anticipated,purchase_payments.anticipated),
+           asaas_synced_at=excluded.asaas_synced_at
+         WHERE purchase_payments.purchase_id=excluded.purchase_id`)
+        .bind(p.id, purchaseId, status, Math.round(p.value * 100), p.billingType ?? null, t,
+          typeof p.netValue === 'number' ? Math.round(p.netValue * 100) : null, p.installmentNumber ?? null,
+          p.invoiceNumber === null || p.invoiceNumber === undefined ? null : String(p.invoiceNumber),
+          day(p.confirmedDate), day(p.paymentDate), day(p.creditDate), day(p.estimatedCreditDate),
+          typeof p.anticipated === 'boolean' ? (p.anticipated ? 1 : 0) : null, t),
+    ];
+  }));
 }
 
 /**

@@ -14,6 +14,7 @@ import { resolveMapsLink, suggestFromAddress } from '../lib/geo';
 import { computeMetrics } from '../lib/metrics';
 import { catalogoVisualRoute } from './catalogo-visual';
 import { archiveSuggestion, getEngagement, pushFirstPublished, sendCityPush, setEngagementSettings } from './admin-engajamento';
+import { repasseRoute } from './repasse';
 import { adminInfraRoute } from './admin-infra';
 import * as CL from './admin-clientes';
 import { exportWaitlist, getSaleSettings, notifyWaitlist, setSaleSettings } from './venda';
@@ -685,6 +686,7 @@ export async function adminRoute(env: Env, request: Request, auth: Auth | null, 
   }
   if (r0 === 'promos') { if (m === 'GET') return listPromos(ctx); if (m === 'POST' && !r1) return createPromo(ctx); if (m === 'POST' && r1 && r2 === 'active') return setPromoActive(ctx, r1); }
   if (r0 === 'redemptions') { if (m === 'GET') return listRedemptions(ctx); if (m === 'POST' && r1 && r2 === 'reverse') return reverseRoute(ctx, r1); }
+  if (r0 === 'repasse') return repasseRoute(env, request, a, seg.slice(1), true);
   if (r0 === 'metrics' && m === 'GET') return metrics(ctx);
   if (r0 === 'audit' && m === 'GET') return listAudit(ctx);
   if (r0 === 'settings' && r1 === 'terms' && m === 'POST') return setTermsVersion(ctx);

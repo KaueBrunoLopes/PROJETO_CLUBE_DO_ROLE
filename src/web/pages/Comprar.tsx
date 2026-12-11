@@ -8,7 +8,7 @@ import type { City } from './Venda';
 
 export type Me = {
   user: { id: string; email: string; name: string | null }; termsAccepted: boolean; termsVersion: string;
-  roles: Array<{ role: string; location_id: string | null }>; admin: { mfaEnabled: boolean; mfaOk: boolean } | null; operatorLocations: number;
+  roles: Array<{ role: string; location_id: string | null }>; admin: { mfaEnabled: boolean; mfaOk: boolean } | null; operatorLocations: number; financeViewer?: boolean;
   entitlements: Array<{ id: string; status: string; source: string; valid_from: number; valid_until: number; edition: string; city: string; city_slug: string }>; now: number;
 };
 
