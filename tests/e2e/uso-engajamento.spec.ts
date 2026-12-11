@@ -4,6 +4,9 @@ import { login } from './helpers';
 const SHOTS = process.env.SHOTS_DIR;
 
 test('assinante: Novidades, Vale hoje, favoritos e Sugira um lugar (DEC-043, 044, 046, 047)', async ({ page }) => {
+  // Celular novo: permissão de notificação ainda não perguntada. O Chromium "headless shell" do CI
+  // responde sempre 'denied' (e aí o convite some, como deve), então simulamos o estado inicial real.
+  await page.addInitScript(() => Object.defineProperty(Notification, 'permission', { get: () => 'default' }));
   await login(page, 'ana@exemplo.test');
   // Primeiro acesso da Ana nesta base: aceita os termos (outras specs podem já ter aceitado).
   const termos = page.getByRole('button', { name: 'Continuar' });
