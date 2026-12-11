@@ -159,3 +159,13 @@ describe('Faixa de logos da venda (DEC-058)', () => {
     expect((await admin(w, 'PUT', 'partners/par_1/logo', { url: 'http://x.test/a.png' })).status).toBe(422);
   });
 });
+
+describe('Vitrine em ticket (mesmo layout do app)', () => {
+  it('vitrine pública traz a cor do canhoto da categoria e o valor do benefício, sem regras completas', async () => {
+    const w = await world();
+    const p = (await catalog(w)).partners[0];
+    expect(typeof p.categoryColor).toBe('string');
+    expect(p.offers[0]).toMatchObject({ id: 'off_1', kind: '2POR1', value: null });
+    expect(p.offers[0].rules_text).toBeUndefined();
+  });
+});

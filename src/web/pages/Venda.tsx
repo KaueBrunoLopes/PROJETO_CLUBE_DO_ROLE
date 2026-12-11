@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { get, post } from '../api';
 import { brl, date, useAction, useLoad } from '../ui';
-import { Foto } from '../ticket';
-import { Brand, Categorias, CrApp, CrError, CrLoading, Foot, Head, Passos, Tag, Thumb, arte, initials } from '../cliente';
+import { Foto, TicketMini } from '../ticket';
+import { isTicketCor, suggestTicketCor } from '../../shared/categorias';
+import { Brand, Categorias, CrApp, CrError, CrLoading, Foot, Head, Passos, Tag, arte, initials } from '../cliente';
 import { Icon } from '../icons';
 import { Bairros, Mapa, PertoBar, distanceLabel, districtsOf, usePerto, useGeoConfig, type GeoLoc, type MapPoint } from '../perto';
 import { byProximity, isValidLatLng } from '../../shared/geo';
@@ -10,10 +11,9 @@ import { useTurnstile } from './Login';
 
 export type Edition = { id: string; name: string; validFrom: number; validUntil: number; saleStartsAt: number; saleEndsAt: number; priceCents: number; maxInstallments: number; onSale: boolean };
 export type City = { id: string; slug: string; name: string; uf: string; editions: Edition[] };
-type Partner = { id: string; name: string; description: string | null; instagram: string | null; photo?: string | null; logo?: string | null; featured?: boolean; category: string; offers: Array<{ title: string; kind: string; isNew?: boolean }>; locations: Array<GeoLoc & { id: string }> };
+type Partner = { id: string; name: string; description: string | null; instagram: string | null; photo?: string | null; logo?: string | null; featured?: boolean; category: string; offers: Array<{ id?: string; title: string; kind: string; value?: number | null; isNew?: boolean }>; categoryColor?: string; locations: Array<GeoLoc & { id: string }> };
 type Catalog = { city: { name: string }; partners: Partner[]; estimatedCents?: number | null; estimatedOffers?: number; instagram?: string | null };
 
-const KIND: Record<string, string> = { '2POR1': '2 por 1', PERCENTUAL: 'Desconto', VALOR_FIXO: 'Desconto', COMBO: 'Combo' };
 const DAY = 86400000;
 
 /** Meses de validade da edição (arredondado). Base do "equivale a R$ X por mês" (DEC-053). */
@@ -29,6 +29,9 @@ const igUrl = (h: string) => `https://www.instagram.com/${h.replace(/^@/, '')}/`
  * Barra fixa de compra aparece quando o cartão de preço sai da tela (um só botão sol visível por vez).
  * Venda fechada: lista "Avise-me" (DEC-052). Em telas largas, duas colunas com o preço fixo ao lado.
  */
+/** Vitrine curta para a página não ficar gigante; "Ver todos" abre o resto. */
+const VITRINE_LIMITE = 5;
+
 export function Venda({ loggedIn }: { loggedIn?: boolean }) {
   // DEC-040: soma 1 no contador anônimo do dia (sem cookie, IP ou identificador). Falha é ignorada.
   useEffect(() => { void fetch('/api/public/visit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"page":"venda"}', keepalive: true }).catch(() => undefined); }, []);
@@ -45,10 +48,12 @@ export function Venda({ loggedIn }: { loggedIn?: boolean }) {
   const [bairro, setBairro] = useState<string | null>(null);
   const [radius, setRadius] = useState<number | null>(null);
   const [view, setView] = useState<'lista' | 'mapa'>('lista');
+  const [verTodos, setVerTodos] = useState(false);
   const bairros = useMemo(() => districtsOf(all.flatMap(p => p.locations ?? [])), [all]);
   const filtered = all.filter(p => (!cat || p.category === cat) && (!bairro || (p.locations ?? []).some(l => l.district?.trim() === bairro)));
   const near = perto.status === 'on' && perto.origin ? byProximity(filtered, perto.origin, p => p.locations ?? [], radius) : null;
   const partners = near ? near.map(n => n.item) : filtered;
+  const totalVitrine = partners.reduce((n, p) => n + p.offers.length, 0);
   const km = new Map(near?.map(n => [n.item.id, n.km]) ?? []);
   const points: MapPoint[] = partners.flatMap(p => (p.locations ?? []).filter(l => isValidLatLng(l)).map(l => ({
     id: l.id, lat: l.lat!, lng: l.lng!, title: p.name, subtitle: `${l.district ?? l.name} — ${p.offers.map(o => o.title).join(' · ')}`, dest: l,
@@ -95,7 +100,7 @@ export function Venda({ loggedIn }: { loggedIn?: boolean }) {
                   <p className="vd-economia"><Icon name="flame" size={18} /><span><b>{brl(catalog.data.estimatedCents)}</b> em economia estimada usando todos os benefícios*</span></p>
                 )}
                 {onSale
-                  ? <a className="cr-btn cr-btn-primary cr-btn-block" href={`#/comprar/${edition.id}`}>Quero meu acesso</a>
+                  ? <a className="cr-btn cr-btn-primary cr-btn-block" href={`#/comprar/${edition.id}`}>Quero ser do Clube</a>
                   : <><Tag>{edition.saleStartsAt > Date.now() ? `Vendas abrem em ${date(edition.saleStartsAt)}` : 'Vendas encerradas'}</Tag>{city && <AviseMe city={city.slug} />}</>}
                 <span className="cr-caption cr-muted">{parcelas}. Vale de {date(edition.validFrom)} até {date(edition.validUntil - 1)}.</span>
                 {!!catalog.data?.estimatedCents && <span className="vd-nota">* Soma da economia média informada pelos parceiros em {plural(catalog.data.estimatedOffers ?? 0, 'benefício', 'benefícios')}, com todos os usos permitidos na edição. O valor real depende do que você consumir.</span>}
@@ -139,31 +144,28 @@ export function Venda({ loggedIn }: { loggedIn?: boolean }) {
             {catalog.data && <section className="cr-stack" aria-labelledby="parceiros">
               <div className="cr-sec"><h2 id="parceiros">Parceiros do Clube do Rolê</h2></div>
               <span className="cr-caption cr-muted" style={{ marginTop: -6 }}>{plural(all.length, 'parceiro', 'parceiros')} · {plural(offers, 'benefício', 'benefícios')}</span>
-              {cats.length > 1 && <Categorias cats={cats} on={cat} set={setCat} />}
+              {cats.length > 1 && <Categorias cats={cats} on={cat} set={setCat} cores={Object.fromEntries(all.map(p => [p.category, p.categoryColor ?? suggestTicketCor(p.category)]))} />}
               <PertoBar perto={perto} radii={geo.radiusKm} radius={radius} setRadius={setRadius} view={view} setView={setView} />
               {perto.status !== 'on' && <Bairros all={bairros} on={bairro} set={setBairro} />}
               {view === 'mapa' && <Mapa points={points} origin={perto.origin} styleUrl={geo.mapStyle} city={catalog.data.city.name} />}
-              {view === 'lista' && <div className="cr-stack">
-                {partners.map(p => {
-                  const novo = p.offers.some(o => o.isNew);
-                  return (
-                    <article key={p.id} className="cr-orow vd-parceiro" style={{ cursor: 'default' }}>
-                      <Foto src={p.photo} className="cr-thumb vd-foto" fallback={<Thumb name={p.name} />} />
-                      <div className="body">
-                        <b>{p.name}</b>
-                        {p.description && <span className="desc">{p.description}</span>}
-                        <span className="meta" style={{ whiteSpace: 'normal' }}>{km.get(p.id) != null && <span className="cr-dist">{distanceLabel(km.get(p.id))} · </span>}{p.offers.map(o => o.title).join(' · ')}</span>
-                        <div className="tags">
-                          {novo && <Tag tone="spray">Nova</Tag>}
-                          {[...new Set(p.offers.map(o => KIND[o.kind] ?? o.kind))].slice(0, 2).map(k => <Tag key={k} tone="sol">{k}</Tag>)}
-                          {p.instagram && <a className="vd-ig" href={igUrl(p.instagram)} target="_blank" rel="noreferrer" aria-label={`Instagram de ${p.name}`}><Icon name="instagram" size={16} />@{p.instagram.replace(/^@/, '')}</a>}
-                        </div>
-                      </div>
-                    </article>
-                  );
-                })}
+              {view === 'lista' && <div className="cr-stack" role="list" aria-label="Benefícios dos parceiros">
+                {/* Mesmo ticket do app (DEC-055/056): foto à esquerda e canhoto na cor da categoria. Só o resumo: regras completas são do assinante (DEC-020). */}
+                {partners.flatMap(p => p.offers.map((o, i) => ({ p, o, i }))).slice(0, verTodos ? undefined : VITRINE_LIMITE).map(({ p, o, i }) => (
+                  <TicketMini key={`${p.id}-${o.id ?? i}`} cor={isTicketCor(p.categoryColor) ? p.categoryColor : suggestTicketCor(p.category)} partner={p.name} photo={p.photo} title={o.title} type={o.kind} value={o.value ?? null}
+                    label={`${p.name}: ${o.title}. ${p.category}.`}
+                    meta={<>{km.get(p.id) != null && <span className="cr-dist">{distanceLabel(km.get(p.id))} · </span>}{p.category}{p.locations[0]?.district ? ` · ${p.locations[0].district}` : ''}</>}
+                    tags={(o.isNew || p.instagram) ? <>
+                      {o.isNew && <Tag tone="spray">Nova</Tag>}
+                      {p.instagram && <a className="vd-ig" href={igUrl(p.instagram)} target="_blank" rel="noreferrer" aria-label={`Instagram de ${p.name}`}><Icon name="instagram" size={16} />@{p.instagram.replace(/^@/, '')}</a>}
+                    </> : undefined} />
+                ))}
                 {!partners.length && <p className="cr-muted" style={{ textAlign: 'center' }}>Nenhum parceiro neste filtro.</p>}
               </div>}
+              {view === 'lista' && totalVitrine > VITRINE_LIMITE && (
+                <button type="button" className="cr-link vd-ver-todos" aria-expanded={verTodos} onClick={() => setVerTodos(v => !v)}>
+                  {verTodos ? 'Ver menos' : `Ver todos os ${totalVitrine} benefícios`}
+                </button>
+              )}
               <p className="cr-note">Regras completas, dias e horários aparecem para assinantes.</p>
             </section>}
 
@@ -200,7 +202,7 @@ export function Venda({ loggedIn }: { loggedIn?: boolean }) {
       {onSale && edition && !priceVisible && (
         <div className="cr-cta vd-barra" role="region" aria-label="Comprar acesso">
           <div className="vd-barra-preco"><b>{brl(edition.priceCents)}</b><span>{months >= 2 ? `≈ ${brl(Math.ceil(edition.priceCents / months))}/mês` : edition.name}</span></div>
-          <a className="cr-btn cr-btn-primary" href={`#/comprar/${edition.id}`}>Quero meu acesso</a>
+          <a className="cr-btn cr-btn-primary" href={`#/comprar/${edition.id}`}>Quero ser do Clube</a>
         </div>
       )}
     </CrApp>

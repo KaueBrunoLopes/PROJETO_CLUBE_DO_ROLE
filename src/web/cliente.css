@@ -385,3 +385,4 @@ a.cr-chip { text-decoration: none; min-height: var(--toque-minimo); padding: 0 1
   .vd-faixa { margin: 18px 0 0 -48px; max-width: calc(100% - 380px); }
   .vd-logo { width: 62px; height: 62px; }
 }
+.venda .vd-ver-todos { align-self: center; font-size: 13px; color: var(--asfalto); opacity: .85; }
