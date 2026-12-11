@@ -107,8 +107,10 @@ async function termsOk(env: Env, userId: string) {
 }
 
 export async function quotePurchase(env: Env, request: Request, auth: Auth | null) {
-  requireUser(auth);
+  const a = requireUser(auth);
   const input = await body(request, z.object({ editionId: z.string().max(64), promoCode: z.string().trim().max(32).optional() }));
+  // Impede adivinhar cupons promocionais testando códigos em sequência.
+  if (input.promoCode) await rateLimit(env.DB, `quote:${a.user.id}`, 20, 3600000);
   const edition = await env.DB.prepare('SELECT * FROM editions WHERE id=?').bind(input.editionId).first<Edition>();
   if (!edition || !editionOnSale(edition)) fail(409, 'EDITION_NOT_ON_SALE');
   const q = await quote(env, edition!, input.promoCode || null);

@@ -87,7 +87,7 @@ jobs:
           echo "Chave Asaas sandbox: HTTP $code"; [ "$code" = 200 ] || jq -c '.errors? // .' /tmp/acc.json || true
           code=$(curl -sS -o /tmp/wh.json -w '%{http_code}' -H "access_token: $ASAAS_API_KEY" -H 'User-Agent: clube-homolog-ci' "$A/webhooks")
           echo "Webhooks: HTTP $code"
-          jq -c '[.data[]? | {url, enabled, interrupted, apiVersion, sendType, hasAuthToken, eventos: (.events|length), cobranca: ([.events[]?|select(startswith("PAYMENT_"))]|length), checkout: ([.events[]?|select(startswith("CHECKOUT_"))]|length)}]' /tmp/wh.json 2>/dev/null || head -c 300 /tmp/wh.json
+          jq -c '[.data[]? | {url, enabled, interrupted, apiVersion, sendType, hasAuthToken, eventos: (.events|length), cobranca: ([.events[]?|select(startswith("PAYMENT_"))]|length), checkout: ([.events[]?|select(startswith("CHECKOUT_"))]|length)}]' /tmp/wh.json 2>/dev/null || echo "Resposta dos webhooks em formato inesperado (conteúdo omitido para não expor dados)"
       - name: Conferir se o site respondeu
         run: |
           for i in 1 2 3 4 5 6; do

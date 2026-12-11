@@ -17,6 +17,7 @@ import { joinWaitlist } from './routes/venda';
 import { injectSeo, loadSeo, robotsTxt, sitemapXml } from './lib/seo';
 import { appOrigin } from './lib/env';
 import { drainPush, enqueueUserPushStmt, pushSetting } from './lib/push';
+import { DEFAULT_MAP_STYLE } from '../shared/geo';
 
 const SECURITY_HEADERS: Record<string, string> = {
   'X-Content-Type-Options': 'nosniff',
@@ -27,9 +28,35 @@ const SECURITY_HEADERS: Record<string, string> = {
   'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
 };
 
-function secured(r: Response, api: boolean): Response {
+/**
+ * Política de conteúdo das páginas: só scripts do próprio site e do Turnstile; mapa, fotos externas (https) e
+ * o desafio anti-robô são as únicas origens de fora. Estilos inline ficam liberados (React usa style={...}).
+ */
+export function contentSecurityPolicy(env: Pick<Env, 'MAP_STYLE_URL'>): string {
+  let map = '';
+  try { map = new URL(env.MAP_STYLE_URL || DEFAULT_MAP_STYLE).origin; } catch { /* sem mapa externo */ }
+  const turnstile = 'https://challenges.cloudflare.com';
+  return [
+    "default-src 'self'",
+    `script-src 'self' ${turnstile}`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https:",
+    "font-src 'self' data:",
+    `connect-src 'self' ${turnstile}${map ? ` ${map}` : ''}`,
+    "worker-src 'self' blob:",
+    "child-src 'self' blob:",
+    `frame-src ${turnstile}`,
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; ');
+}
+
+function secured(r: Response, api: boolean, env?: Env): Response {
   const headers = new Headers(r.headers);
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) headers.set(k, v);
+  if (!api && env && headers.get('content-type')?.includes('text/html')) headers.set('Content-Security-Policy', contentSecurityPolicy(env));
   // Só a foto do parceiro (URL versionada) pode ficar em cache; o resto da API nunca.
   if (api && !(r.ok && r.headers.get('cache-control')?.startsWith('public') && r.headers.get('content-type')?.startsWith('image/'))) headers.set('Cache-Control', 'no-store');
   return new Response(r.body, { status: r.status, statusText: r.statusText, headers });
@@ -178,7 +205,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/api/')) return secured(await handleApi(env, request, ctx), true);
     if (!env.ASSETS) return secured(json({ error: 'NOT_FOUND' }, 404), true);
-    return secured(noindex(env, await serveAsset(env, request, url)), false);
+    return secured(noindex(env, await serveAsset(env, request, url)), false, env);
   },
   async scheduled(_c: ScheduledController, env: Env, ctx: ExecutionContext) {
     const step = (name: string, f: () => Promise<unknown>) => f().catch(e => console.error('cron', name, (e as Error)?.message));

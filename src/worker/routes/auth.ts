@@ -35,6 +35,8 @@ export async function startEmailLogin(env: Env, request: Request) {
 export async function verifyEmailLogin(env: Env, request: Request) {
   const input = await body(request, z.object({ email: Email, code: z.string().trim().regex(/^\d{6}$/) }));
   await rateLimit(env.DB, `verify-ip:${clientIp(request)}`, 30, 3600000);
+  // Teto diário por e-mail, valendo para qualquer IP: limita tentativas distribuídas de adivinhar o código.
+  await rateLimit(env.DB, `verify-email:${input.email}`, 20, 86400000);
   const row = await env.DB.prepare('SELECT id,code_hash,expires_at,attempts FROM login_codes WHERE email=? AND consumed_at IS NULL ORDER BY created_at DESC LIMIT 1')
     .bind(input.email).first<{ id: string; code_hash: string; expires_at: number; attempts: number }>();
   if (!row || row.expires_at <= now() || row.attempts >= 5) fail(401, 'CODE_INVALID');

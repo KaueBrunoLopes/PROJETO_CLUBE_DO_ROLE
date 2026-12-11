@@ -85,13 +85,31 @@ async function upsertPayments(env: Env, purchaseId: string, payments: AsaasPayme
     .bind(p.id, purchaseId, p.deleted ? 'DELETED' : p.status, Math.round(p.value * 100), p.billingType ?? null, now())));
 }
 
+/**
+ * Defesa extra sobre o filtro checkoutSession do Asaas: se a lista vier com cobranças de outra compra
+ * (outro checkout ou outra referência CDR-) elas são descartadas; se vier grande demais para um único
+ * checkout (ex.: filtro ignorado e a conta inteira listada), nada é confirmado e o evento vai para análise.
+ */
+export function checkoutPaymentsFor(p: Pick<Purchase, 'asaas_checkout_id' | 'external_reference' | 'max_installments'>, payments: AsaasPayment[]): AsaasPayment[] {
+  const mine = payments.filter(x => {
+    const session = (x as { checkoutSession?: unknown }).checkoutSession;
+    if (typeof session === 'string' && session && session !== p.asaas_checkout_id) return false;
+    const ref = x.externalReference ?? '';
+    if (ref.startsWith('CDR-') && ref !== p.external_reference) return false;
+    return true;
+  });
+  const live = mine.filter(x => !x.deleted);
+  if (live.length > Math.max(1, p.max_installments) + 5) throw new Error('ASAAS_CHECKOUT_PAYMENTS_ANOMALY');
+  return mine;
+}
+
 function giftCodeText() { return `ROLE-${randomCode(4)}-${randomCode(4)}`; }
 
 /** Fonte da verdade: consulta oficial no Asaas. Webhook só dispara esta verificação. Idempotente. */
 export async function verifyPurchase(env: Env, purchaseId: string, actor: string | null = null): Promise<string> {
   const p = await env.DB.prepare('SELECT * FROM purchases WHERE id=?').bind(purchaseId).first<Purchase>();
   if (!p || !p.asaas_checkout_id) return 'NOT_FOUND';
-  const payments = await listCheckoutPayments(env, p.asaas_checkout_id);
+  const payments = checkoutPaymentsFor(p, await listCheckoutPayments(env, p.asaas_checkout_id));
   await upsertPayments(env, p.id, payments);
   const rows = await env.DB.prepare('SELECT status,value_cents FROM purchase_payments WHERE purchase_id=?').bind(p.id).all<{ status: string; value_cents: number }>();
   const state = financialState(rows.results, p.amount_cents);
@@ -103,7 +121,11 @@ export async function verifyPurchase(env: Env, purchaseId: string, actor: string
   if (state === 'PAID') {
     if (p.status === 'CONFIRMED') {
       // Disputa vencida: reativa o que foi suspenso (nunca o que foi revogado).
-      await env.DB.prepare("UPDATE entitlements SET status='ACTIVE',reason=NULL,updated_at=? WHERE purchase_id=? AND status='SUSPENDED' AND reason='CHARGEBACK'").bind(t, p.id).run();
+      await env.DB.batch([
+        env.DB.prepare("UPDATE entitlements SET status='ACTIVE',reason=NULL,updated_at=? WHERE purchase_id=? AND status='SUSPENDED' AND reason='CHARGEBACK'").bind(t, p.id),
+        // Código de presente retido durante a disputa volta a valer.
+        env.DB.prepare("UPDATE gift_codes SET status='ISSUED' WHERE purchase_id=? AND status='PENDING'").bind(p.id),
+      ]);
       return 'CONFIRMED';
     }
     if (!['PENDING', 'CREATED', 'EXPIRED', 'CANCELLED', 'FAILED'].includes(p.status)) return p.status;
@@ -147,6 +169,8 @@ export async function verifyPurchase(env: Env, purchaseId: string, actor: string
   if (state === 'DISPUTED') {
     await env.DB.batch([
       env.DB.prepare("UPDATE entitlements SET status='SUSPENDED',reason='CHARGEBACK',updated_at=? WHERE purchase_id=? AND status='ACTIVE'").bind(t, p.id),
+      // Presente ainda não ativado fica retido (PENDING) enquanto a disputa estiver aberta.
+      env.DB.prepare("UPDATE gift_codes SET status='PENDING' WHERE purchase_id=? AND status='ISSUED'").bind(p.id),
       auditStmt(env.DB, actor, 'ENTITLEMENT_SUSPENDED_CHARGEBACK', 'purchase', p.id),
     ]);
     return 'DISPUTED';
@@ -235,9 +259,11 @@ export async function reconcile(env: Env, max = 30): Promise<number> {
 export async function redeemGift(env: Env, userId: string, codeRaw: string) {
   const code = codeRaw.trim().toUpperCase().replace(/\s+/g, '');
   const gift = await env.DB.prepare(
-    `SELECT g.id,g.purchase_id,g.edition_id,g.status,e.city_id,e.valid_from,e.valid_until FROM gift_codes g JOIN editions e ON e.id=g.edition_id WHERE g.code_hash=?`)
-    .bind(await sha256(code)).first<{ id: string; purchase_id: string; edition_id: string; status: string; city_id: string; valid_from: number; valid_until: number }>();
-  if (!gift || gift.status !== 'ISSUED') fail(404, 'GIFT_INVALID');
+    `SELECT g.id,g.purchase_id,g.edition_id,g.status,e.city_id,e.valid_from,e.valid_until,p.status purchase_status
+     FROM gift_codes g JOIN editions e ON e.id=g.edition_id JOIN purchases p ON p.id=g.purchase_id WHERE g.code_hash=?`)
+    .bind(await sha256(code)).first<{ id: string; purchase_id: string; edition_id: string; status: string; city_id: string; valid_from: number; valid_until: number; purchase_status: string }>();
+  // Só presente de compra confirmada (durante disputa o código fica retido como PENDING).
+  if (!gift || gift.status !== 'ISSUED' || gift.purchase_status !== 'CONFIRMED') fail(404, 'GIFT_INVALID');
   const t = now();
   if (t >= gift!.valid_until) fail(409, 'EDITION_ENDED');
   const has = await env.DB.prepare("SELECT 1 FROM entitlements WHERE user_id=? AND edition_id=?").bind(userId, gift!.edition_id).first();
@@ -246,8 +272,9 @@ export async function redeemGift(env: Env, userId: string, codeRaw: string) {
     await env.DB.batch([
       env.DB.prepare("UPDATE gift_codes SET status='REDEEMED',redeemed_by=?,redeemed_at=? WHERE id=? AND status='ISSUED'").bind(userId, t, gift!.id),
       env.DB.prepare(`INSERT INTO entitlements(id,user_id,edition_id,city_id,source,purchase_id,status,valid_from,valid_until,created_at,updated_at)
-        SELECT ?,?,?,?,'GIFT',?,'ACTIVE',?,?,?,? WHERE EXISTS (SELECT 1 FROM gift_codes WHERE id=? AND status='REDEEMED' AND redeemed_by=? AND redeemed_at=?)`)
-        .bind(newId('ent'), userId, gift!.edition_id, gift!.city_id, gift!.purchase_id, gift!.valid_from, gift!.valid_until, t, t, gift!.id, userId, t),
+        SELECT ?,?,?,?,'GIFT',?,'ACTIVE',?,?,?,? WHERE EXISTS (SELECT 1 FROM gift_codes WHERE id=? AND status='REDEEMED' AND redeemed_by=? AND redeemed_at=?)
+          AND EXISTS (SELECT 1 FROM purchases WHERE id=? AND status='CONFIRMED')`)
+        .bind(newId('ent'), userId, gift!.edition_id, gift!.city_id, gift!.purchase_id, gift!.valid_from, gift!.valid_until, t, t, gift!.id, userId, t, gift!.purchase_id),
       auditStmt(env.DB, userId, 'GIFT_REDEEMED', 'gift', gift!.id),
     ]);
   } catch { fail(409, 'GIFT_CONFLICT'); }
@@ -259,7 +286,7 @@ export async function redeemGift(env: Env, userId: string, codeRaw: string) {
 /** Reembolso: integral automático em até 7 dias da confirmação (arrependimento); depois só pelo admin. */
 export async function requestRefund(env: Env, purchaseId: string, actor: string, reason: string, byAdmin: boolean) {
   const p = await env.DB.prepare('SELECT * FROM purchases WHERE id=?').bind(purchaseId).first<Purchase>();
-  if (!p) fail(404, 'NOT_FOUND');
+  if (!p || (!byAdmin && p.user_id !== actor)) fail(404, 'NOT_FOUND');
   if (!['CONFIRMED', 'REVIEW'].includes(p!.status)) fail(409, 'NOT_REFUNDABLE');
   const withinWindow = !!p!.confirmed_at && now() - p!.confirmed_at <= REFUND_WINDOW_MS;
   if (!byAdmin) {
