@@ -4,7 +4,7 @@ import { login } from './helpers';
 test('visitante vê a vitrine sem regras completas e sem rolagem lateral', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /Clube do Rolê/ })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Quero meu acesso' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Quero ser do Clube' })).toBeVisible();
   await expect(page.getByText('Segundo prato grátis')).toBeVisible();
   await expect(page.getByText('Não cumulativo')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
