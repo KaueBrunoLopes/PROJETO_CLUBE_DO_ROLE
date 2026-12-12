@@ -274,7 +274,7 @@ export async function collectSnapshot(env: Env, s: InfraSettings, t = now(), f: 
     u({ key: 'emailDay', label: 'E-mails enviados hoje', group: 'email', used: emailDay, limit: s.emailDayLimit, unit: 'count', period: 'day', projected: dayProj(emailDay), source: 'sistema', help: 'Cota diária do provedor de e-mail (Resend grátis: 100 por dia). Passou, os e-mails, inclusive códigos de login, falham até o dia seguinte.' }),
     u({ key: 'emailMonth', label: 'E-mails enviados no mês', group: 'email', used: emailMonth, limit: s.emailMonthLimit, unit: 'count', period: 'month', projected: project(emailMonth, monthStart, cycleBounds(t, 1).end, t), source: 'sistema', help: 'Cota mensal do provedor de e-mail (Resend grátis: 3.000 por mês).' }),
   );
-  // IA dos roteiros (DEC-064): contador próprio contra o orçamento diário do painel (que fica abaixo da cota grátis da conta).
+  // IA dos roteiros (DEC-068): contador próprio contra o orçamento diário do painel (que fica abaixo da cota grátis da conta).
   const [ai, aiCfg] = await Promise.all([aiUsageToday(env, t), aiSettings(env)]);
   if (env.AI || ai.neurons > 0) {
     snap.usage.push(u({ key: 'aiDay', label: 'IA usada hoje (sugestões de roteiro)', group: 'ia', used: ai.neurons, limit: aiCfg.budget, unit: 'count', period: 'day', source: 'sistema',

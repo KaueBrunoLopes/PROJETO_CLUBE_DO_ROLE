@@ -4,7 +4,7 @@ import { login } from './helpers';
 const SHOTS = process.env.SHOTS_DIR;
 
 /**
- * Roteiros de economia (DEC-064): sugestão vira rascunho, admin publica e o assinante vê no Início.
+ * Roteiros de economia (DEC-068): sugestão vira rascunho, admin publica e o assinante vê no Início.
  * Roda dentro do teste do admin.spec (precisa da sessão do admin já com MFA, que só é configurável uma vez na base do E2E).
  */
 export async function roteirosEconomia(page: Page, browser: Browser) {
@@ -25,15 +25,13 @@ export async function roteirosEconomia(page: Page, browser: Browser) {
   const ana = await ctx.newPage();
   await login(ana, 'ana@exemplo.test');
   const terms = ana.getByLabel('Declaro que tenho 18 anos ou mais.');
-  if (await terms.isVisible().catch(() => false)) {
+  await expect(ana.getByRole('heading', { name: /Antes de começar|Bora pro rolê/ })).toBeVisible();
+  if (await terms.isVisible()) {
     await terms.check();
     await ana.getByRole('checkbox', { name: /Li e aceito/ }).check();
     await ana.getByRole('button', { name: 'Continuar' }).click();
   }
-  for (const r of ['Adicionar à tela inicial', 'Notificações']) {
-    const reg = ana.getByRole('region', { name: r });
-    if (await reg.isVisible().catch(() => false)) await reg.getByRole('button', { name: /Entendi|Agora não/ }).first().click();
-  }
+  await expect(ana.getByRole('heading', { name: /Bora pro rolê/ })).toBeVisible();
   const rots = ana.getByRole('region', { name: 'Roteiros prontos de economia' });
   await expect(rots.getByRole('heading', { name: 'Roteiros prontos' })).toBeVisible();
   await expect(rots.locator('.cr-rot')).toContainText('Noite a dois');

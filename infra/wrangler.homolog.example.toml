@@ -6,7 +6,7 @@ workers_dev = false
 preview_urls = false
 [vars]
 APP_ENV = "homolog"
-# Workers AI (DEC-064): roteiros sugeridos no painel, dentro da cota gratuita.
+# Workers AI (DEC-068): roteiros sugeridos no painel, dentro da cota gratuita.
 [ai]
 binding = "AI"
 

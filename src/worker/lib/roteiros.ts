@@ -107,8 +107,8 @@ export function parseAi(text: string, cs: CupomCtx[]): Draft[] {
 
 // ---------- Sugestão automática (sem IA, custo zero) ----------
 type Molde = { occasion: Ocasiao; title: string; subtitle: string; slots: Array<[RegExp, string]> };
-const COMER = /gastr|restaur|comida|pizz|hamb|lanch|sushi|japon|churras|massa/i;
-const BEBER = /bar|pub|chop|cerve|drink|adega/i;
+const COMER = /gastr|restaur|comida|pizz|hamb|lanch|sushi|japon|churras|\bmassas?\b|prato|jantar|almo[cç]o/i;
+const BEBER = /\bbar(es)?\b|pub|chop|cerve|drink|adega/i;
 const DOCE = /caf|doce|confeit|sorvet|a[cç]a[ií]|padar|sobremesa/i;
 const LAZER = /lazer|divers|show|event|cine|parque|esport|entreten/i;
 const CUIDAR = /beleza|est[eé]t|sal[aã]o|barbe|spa|sa[uú]de|bem-estar|academ/i;

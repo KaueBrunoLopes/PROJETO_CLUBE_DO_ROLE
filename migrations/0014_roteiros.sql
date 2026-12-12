@@ -1,4 +1,4 @@
--- Roteiros prontos de economia (DEC-064): combos de cupons por ocasião ("Noite de casal", "Família no fim de semana")
+-- Roteiros prontos de economia (DEC-068): combos de cupons por ocasião ("Noite de casal", "Família no fim de semana")
 -- mostrados no Início do assinante. Criados à mão pelo admin ou sugeridos (IA da Cloudflare dentro da cota gratuita,
 -- ou sugestão automática sem IA). Sugestão entra como rascunho: só aparece ao cliente depois de publicada pelo admin.
 -- A economia exibida é sempre calculada pelo sistema (soma da economia de referência dos cupons), nunca escrita pela IA.

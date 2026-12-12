@@ -8,7 +8,7 @@ import { Tag, arte, initials } from './cliente';
 import { OCASIAO_ICONE, OCASIAO_NOME, isOcasiao, type Ocasiao } from '../shared/roteiros';
 import './roteiros.css';
 
-/** Roteiros prontos de economia no Início do assinante (DEC-064): combos de cupons por ocasião, montados no painel. */
+/** Roteiros prontos de economia no Início do assinante (DEC-068): combos de cupons por ocasião, montados no painel. */
 export type RoteiroOffer = { id: string; partner: string; title: string; partner_photo: string | null; remaining: number; availableNow: boolean; validToday: boolean; ref_value_cents: number | null };
 type Roteiro = { id: string; title: string; subtitle: string | null; occasion: string; savingsCents: number; items: Array<{ offerId: string; note: string | null }> };
 

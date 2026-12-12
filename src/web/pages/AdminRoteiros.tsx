@@ -5,7 +5,7 @@ import { useEscopo } from '../escopo';
 import '../roteiros.css';
 import { OCASIOES, OCASIAO_NOME, economiaRoteiro, type Ocasiao } from '../../shared/roteiros';
 
-/** Painel: roteiros prontos de economia (DEC-064). Sugestão por IA (cota grátis) ou automática; o admin revisa e publica. */
+/** Painel: roteiros prontos de economia (DEC-068). Sugestão por IA (cota grátis) ou automática; o admin revisa e publica. */
 type Item = { offerId: string; note: string | null; title: string; partner: string; refValueCents: number | null; available: boolean };
 type Roteiro = { id: string; title: string; subtitle: string | null; occasion: Ocasiao; status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'; source: 'MANUAL' | 'IA' | 'AUTO'; sort: number; savingsCents: number; items: Item[] };
 type Coupon = { id: string; partner: string; title: string; category: string; refValueCents: number | null };

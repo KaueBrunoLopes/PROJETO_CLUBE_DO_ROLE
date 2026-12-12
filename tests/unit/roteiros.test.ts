@@ -64,6 +64,13 @@ describe('Roteiros: conferência da resposta da IA', () => {
     expect(d[0]!.items.map(i => i.offerId)).toEqual(['off_par_2', 'off_par_3', 'off_1']);
     for (const r of d) expect(new Set(r.items.map(i => i.offerId)).size).toBe(r.items.length);
   });
+  it('"massagem" não vira comida nem "barbearia" vira bar', async () => {
+    const w = await cidade();
+    const cs = (await cityCoupons(w.env, 'cty_tl')).filter(c => c.id === 'off_1' || c.id === 'off_par_2');
+    const spa = { ...cs[0]!, id: 'x1', partner_id: 'px1', partner: 'Barbearia Top', category: 'Beleza e estética', title: 'Massagem relaxante' };
+    const d = autoSuggest([...cs, spa], 5);
+    expect(d.filter(r => r.occasion !== 'sozinho').flatMap(r => r.items.map(i => i.offerId))).not.toContain('x1');
+  });
 });
 
 describe('Roteiros: painel e Início do assinante', () => {

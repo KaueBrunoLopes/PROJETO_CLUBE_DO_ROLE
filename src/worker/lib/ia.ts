@@ -3,7 +3,7 @@ import { fail } from './http';
 import { now } from './util';
 
 /**
- * IA da Cloudflare (Workers AI) dentro da cota gratuita (DEC-064).
+ * IA da Cloudflare (Workers AI) dentro da cota gratuita (DEC-068).
  * A conta tem 10.000 "neurons" grátis por dia (Free e Paid), zerando 00:00 UTC; no plano grátis, acima disso a chamada
  * falha; no pago, a Cloudflare cobra o excedente. Por isso o sistema tem um orçamento diário PRÓPRIO (painel, padrão 3.000,
  * máximo 4.500 por ambiente: homologação + produção somam no máximo 9.000) e recusa a chamada ANTES de passar dele.

@@ -1,4 +1,4 @@
-/** Roteiros prontos de economia (DEC-064): peças comuns ao painel, ao app do assinante e ao servidor. */
+/** Roteiros prontos de economia (DEC-068): peças comuns ao painel, ao app do assinante e ao servidor. */
 export const OCASIOES = ['casal', 'familia', 'amigos', 'sozinho', 'fim_de_semana', 'outro'] as const;
 export type Ocasiao = typeof OCASIOES[number];
 export const OCASIAO_NOME: Record<Ocasiao, string> = {

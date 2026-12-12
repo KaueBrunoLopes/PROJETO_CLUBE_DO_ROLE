@@ -10,7 +10,7 @@ import { AI_BUDGET_MAX, aiStatus, estimateTokens, neuronsFor, AI_MODEL } from '.
 import { AI_MAX_OUTPUT, SuggestInput, aiMessages, cityCoupons, suggest, type Draft } from '../lib/roteiros';
 import { OCASIOES, economiaRoteiro } from '../../shared/roteiros';
 
-/** Roteiros prontos de economia (DEC-064): painel Tooru (criar, sugerir, revisar, publicar) e Início do assinante. */
+/** Roteiros prontos de economia (DEC-068): painel Tooru (criar, sugerir, revisar, publicar) e Início do assinante. */
 type Ctx = { env: Env; request: Request; auth: Auth; url: URL };
 
 type Item = { roteiro_id: string; offer_id: string; position: number; note: string | null; title: string; partner: string; ref_value_cents: number | null; status: string; partner_active: number };

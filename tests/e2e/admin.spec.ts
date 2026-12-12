@@ -86,6 +86,6 @@ test('admin passa pelo MFA, cria edição com datas locais e vê indicadores', a
   await page.getByRole('button', { name: 'Limpar filtro' }).click();
   await expect(bar.getByLabel('Cidade')).toHaveValue('');
 
-  // Roteiros de economia (DEC-064).
+  // Roteiros de economia (DEC-068).
   await roteirosEconomia(page, browser);
 });
