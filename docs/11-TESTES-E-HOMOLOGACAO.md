@@ -69,3 +69,6 @@ Executar `node scripts/load-homolog.mjs` de ambiente com internet e autorizaçã
 - A aprovação automatizada não substitui a compra/resgate em dois aparelhos, teste de acessibilidade e validação de entrega de e-mail.
 
 **Última publicação confirmada:** #37 (49002129026), SHA a03e75b42100f0cc44bccfeede25787fa76b4c49, CI #108 (49001697505), 226 testes aprovados. Candidato de confiabilidade posterior ainda em validação; consultar CI do head. Sem aprovação de produção.
+
+## Movimento fluido (candidato P8)
+Verificar entrada da venda após preparo, rotas/tabs, abertura de oferta/retorno com posição preservada, confirmação e painel, folha de roteiro/sugestão, botões, e viewport 320–1440px sem deslocar barras fixas. Animações opcionais e desativadas por preferência de movimento reduzido. Sem atrasos artificiais, sem biblioteca nova, sem snapshot de conteúdo privado. Teste físico e percepção em iOS/Android pendentes. Última publicação #38: CI #110 227 aprovados.

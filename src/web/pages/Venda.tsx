@@ -143,7 +143,7 @@ function VendaConteudo({ city, catalog, loggedIn, ready }: SaleData & { loggedIn
   const parcelas = edition && edition.maxInstallments > 1 ? `Pix ou cartão em até ${edition.maxInstallments}x` : 'Pix ou cartão';
 
   return (
-    <CrApp className="venda" cta={ready && onSale && !priceVisible}>
+    <CrApp className="venda" motion={ready} cta={ready && onSale && !priceVisible}>
       <Head scene="cidade">
         <Brand right={<a className="cr-pill-link" href="#/conta">{loggedIn ? 'Minha conta' : 'Entrar'}</a>} />
         <div className="vd-hero">
@@ -158,7 +158,7 @@ function VendaConteudo({ city, catalog, loggedIn, ready }: SaleData & { loggedIn
         </div>
         {offers > 0 && <p className="vd-prova"><Icon name="star" size={16} />{plural(all.length, 'parceiro', 'parceiros')} · {plural(offers, 'benefício', 'benefícios')}</p>}
         <FaixaParceiros partners={all.filter(p => p.featured)} />
-        {offers > 0 && <button className="cr-link vd-discover" onClick={() => document.getElementById('parceiros')?.scrollIntoView({ block: 'start' })}>Conheça os parceiros e benefícios <Icon name="right" size={16} /></button>}
+        {offers > 0 && <button className="cr-link vd-discover" onClick={() => document.getElementById('parceiros')?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })}>Conheça os parceiros e benefícios <Icon name="right" size={16} /></button>}
       </Head>
 
       <div className="cr-scroll lift">

@@ -12,6 +12,8 @@ test('desktop: venda e login sem overflow; carregamento visual centralizado', as
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /Seu rolê com desconto/ })).toBeVisible();
   await expect(page.locator('.cr-price')).toBeVisible();
+  // O shell não recebe transform/translate, nem durante uma entrada.
+  expect(await page.locator('.venda').evaluate(el => getComputedStyle(el).transform)).toBe('none');
   const portrait = page.getByRole('img', { name: 'Apresentador do Clube do Rolê' });
   await expect(portrait).toBeVisible();
   await expect.poll(() => portrait.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBe(720);
@@ -40,6 +42,8 @@ test('desktop: venda e login sem overflow; carregamento visual centralizado', as
     expect(await loader.evaluate(el => getComputedStyle(el, '::before').animationName)).toBe('none');
     release();
     await expect(page.getByLabel('Seu e-mail')).toBeVisible();
+    expect(await page.locator('.cr-head').evaluate(el => el.getAnimations().length)).toBe(0);
+    expect(await page.locator('.cr-scroll').evaluate(el => el.getAnimations().length)).toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   } finally { release(); }
 });

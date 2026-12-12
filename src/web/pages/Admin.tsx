@@ -1,3 +1,4 @@
+import { useEntrance } from '../motion';
 import { useEffect, useMemo, useState } from 'react';
 import { CategoriasCupom, FotoParceiro } from './AdminVisual';
 import QRCode from 'qrcode';
@@ -50,13 +51,14 @@ const reais = (c: unknown) => (typeof c === 'number' ? (c / 100).toFixed(2).repl
 const cents = (v: string) => { const n = Number(v.replace(/\./g, '').replace(',', '.')); return v.trim() && Number.isFinite(n) && n > 0 ? Math.round(n * 100) : null; };
 
 export function Admin({ me, section, reloadMe }: { me: Me; section?: string; reloadMe: () => void }) {
-  if (!me.admin?.mfaOk) return <Mfa enabled={!!me.admin?.mfaEnabled} onDone={reloadMe} />;
   const s = section ?? 'metricas';
+  const entrance = useEntrance<HTMLDivElement>(s, !!me.admin?.mfaOk);
+  if (!me.admin?.mfaOk) return <Mfa enabled={!!me.admin?.mfaEnabled} onDone={reloadMe} />;
   return (
     <EscopoProvider>
     <div className="admin">
       <AdminNav section={s} />
-      <div className="content">
+      <div ref={entrance} className="content">
         <InfraAviso section={s} />
         <EscopoBar aplica={!SEM_FILTRO.has(s)} />
         {s === 'metricas' && <Indicadores />}

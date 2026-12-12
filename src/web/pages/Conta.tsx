@@ -81,7 +81,7 @@ export function Conta({ me, tab, reloadMe, logout }: { me: Me; tab?: string; rel
   // Oferta aberta: tela própria, sem a navegação (botão fixo embaixo); o cupom é sempre Noite.
   return (<>
     <div hidden={!!open} inert={!!open}>
-    <CrApp className={t === 'inicio' || t === 'cupons' ? 'cr-catalog-wide' : 'cr-account-wide'} nav={<BottomNav on={on} />}>
+    <CrApp motionKey={t} motion={!open} className={t === 'inicio' || t === 'cupons' ? 'cr-catalog-wide' : 'cr-account-wide'} nav={<BottomNav on={on} />}>
       {(t === 'inicio' || t === 'cupons') && <Inicio me={me} first={first} active={active} upcoming={upcoming} suspended={suspended} onOpen={openOffer} lista={t === 'cupons'} perto={perto} favs={favs} refresh={refresh} />}
       {t === 'economia' && <EconomiaTela />}
       {t === 'compras' && <><Head title="Compras e pagamentos" back="#/conta/perfil" lifted /><div className="cr-scroll lift"><Compras /></div></>}
@@ -414,7 +414,7 @@ function Cupom({ coupon, offer, onClose, onRenew, renewing, renewError }: { coup
   if (status.status === 'USED' && status.receipt) {
     const r = status.receipt;
     return (
-      <CrApp noite>
+      <CrApp noite motionKey="resgate">
         <div className="cr-scroll" style={{ paddingTop: 'calc(20px + env(safe-area-inset-top))' }}>
           <div className="cr-topbar"><RoundBack to={onClose} label="Fechar" icon="x" /><h1 className="t">Resgate</h1></div>
           <div className="cr-okmark"><Icon name="check" size={48} /></div>
@@ -437,7 +437,7 @@ function Cupom({ coupon, offer, onClose, onRenew, renewing, renewError }: { coup
   const expired = left === 0 || status.status === 'EXPIRED' || status.status === 'INVALIDATED';
   const mm = String(Math.floor(left / 60000)).padStart(2, '0'), ss = String(Math.floor(left / 1000) % 60).padStart(2, '0');
   return (
-    <CrApp noite>
+    <CrApp noite motion={false} motionKey="codigo">
       <div className="cr-scroll" style={{ paddingTop: 'calc(20px + env(safe-area-inset-top))', gap: 18 }}>
         <div className="cr-topbar"><RoundBack to={onClose} label="Fechar" icon="x" /><h1 className="t">Mostre ao atendente</h1></div>
         <TicketGrande cor={offer.category_color} category={offer.category} partner={offer.partner} logo={offer.partner_logo} title={offer.title} type={offer.type} value={offer.value}>

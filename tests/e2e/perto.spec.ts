@@ -69,6 +69,9 @@ test('assinante: distância na lista e Como chegar na oferta', async ({ browser 
   await expect(go).toHaveAttribute('href', /destination=-20\.7935%2C-51\.712/);
   await expect(page.getByRole('link', { name: 'Waze' }).first()).toHaveAttribute('href', /waze\.com\/ul\?ll=-20\.7935%2C-51\.712/);
   await page.getByRole('button', { name: 'Voltar' }).click();
+  const nav = page.getByRole('navigation', { name: 'Navegação' });
+  await expect(nav).toBeVisible();
+  expect(await nav.evaluate(el => getComputedStyle(el).position)).toBe('fixed');
   await expect(page.getByRole('button', { name: 'Perto de mim' })).toHaveAttribute('aria-pressed', 'true');
   await search.fill('LÁGOA');
   await expect(page.locator('.cr-orow')).toHaveCount(1);

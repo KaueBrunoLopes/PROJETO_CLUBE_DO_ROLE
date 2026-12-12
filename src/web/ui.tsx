@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { message } from './api';
 import { LoadingMark } from './loading';
 
@@ -6,7 +6,13 @@ import { LoadingMark } from './loading';
 export function useRoute(): string[] {
   const read = () => (window.location.hash.replace(/^#\/?/, '') || '').split('?')[0]!.split('/').filter(Boolean);
   const [r, setR] = useState(read);
-  useEffect(() => { const f = () => { setR(read()); window.scrollTo(0, 0); }; window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); }, []);
+  const previous = useRef(r.join('/'));
+  useEffect(() => { const f = () => setR(read()); window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); }, []);
+  // O salto ao topo acontece no DOM da nova rota, não na tela que está saindo.
+  useLayoutEffect(() => {
+    const current = r.join('/');
+    if (previous.current !== current) { previous.current = current; window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); }
+  }, [r]);
   return r;
 }
 export const go = (path: string) => { window.location.hash = path; };

@@ -60,7 +60,7 @@ export function Parceiro() {
   const me = useLoad(() => get<{ email: string; locations: Array<{ id: string; name: string; partner: string }> }>('/api/operator/me'));
   const [tab, setTab] = useState<'validar' | 'historico' | 'numeros'>('validar');
   return (
-    <CrApp className={`cr-partner-wide cr-partner-${tab}`}>
+    <CrApp motionKey={tab} className={`cr-partner-wide cr-partner-${tab}`}>
       <Head>
         <Brand right={<a className="cr-pill-link" href="#/conta">Minha conta</a>} />
         <div className="cr-stack" style={{ gap: 4 }}>
@@ -112,7 +112,7 @@ function Validar() {
   const reset = () => { setReceipt(null); setFound(null); setShort(''); a.setError(null); };
 
   if (receipt) return (
-    <section className="cr-card sombra cr-pad cr-stack cr-center">
+    <section key="receipt" className="cr-card sombra cr-pad cr-stack cr-center motion-state">
       <div className="cr-okmark"><Icon name="check" size={48} /></div>
       <Tag tone="ok">Resgate confirmado</Tag>
       <h2 className="cr-title">{receipt.offerTitle}</h2>
@@ -124,7 +124,7 @@ function Validar() {
     </section>
   );
   if (found) return (
-    <section className="cr-card sombra cr-pad cr-stack">
+    <section key="confirm" className="cr-card sombra cr-pad cr-stack motion-state">
       <p className="cr-caption cr-muted" style={{ margin: 0 }}>Confira com o cliente antes de confirmar</p>
       <h2 className="cr-title">{found.offer.title}</h2>
       <p style={{ margin: 0 }}>Cliente: <b>{found.customerFirstName}</b> · {found.offer.benefit}</p>
@@ -149,7 +149,7 @@ function Validar() {
     </section>
   );
   return (
-    <section className="cr-stack">
+    <section key="lookup" className="cr-stack motion-state">
       {mode === 'scan' ? <Scanner onCode={v => void lookup({ qr: v })} /> : <button className="cr-btn cr-btn-primary cr-btn-block" disabled={a.busy} onClick={() => { a.setError(null); setMode('scan'); }}><Icon name="qr" size={20} />Ler QR do cliente</button>}
       {mode === 'scan' && <button className="cr-link" onClick={() => setMode('idle')}>Fechar câmera</button>}
       <form className="cr-card sombra cr-pad cr-stack" onSubmit={e => { e.preventDefault(); void lookup({ shortCode: short }); }}>

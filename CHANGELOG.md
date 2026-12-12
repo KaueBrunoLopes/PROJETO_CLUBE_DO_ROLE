@@ -1,4 +1,7 @@
 # Histórico
+## Movimento fluido — 12/12/2026
+P8: transições breves de conteúdo e folhas, estados de toque, rolagem contextual suave e respeito a movimento reduzido. Não atrasar ações ou animar o shell/QR, preservar barras fixas e retorno à lista. Sem migration. CI do candidato pendente.
+
 ## Confiabilidade da jornada — 12/12/2026
 P8: cotação conferida no servidor antes de criar/reusar checkout, sem cancelamento automático; erros de geração e renovação na tela ativa, estado de conexão e código manual independente do QR; guia de primeiro acesso precede convites; suporte via Instagram configurado, navegação por teclado em folhas e leitura de câmera com guia e próxima validação. Sem migration. Testes do candidato pendentes.
 

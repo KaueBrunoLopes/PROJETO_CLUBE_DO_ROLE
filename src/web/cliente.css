@@ -483,18 +483,10 @@ a.cr-chip { text-decoration: none; min-height: var(--toque-minimo); padding: 0 1
 /* P8: movimento leve de entrada, sem atrasar ações ou alterar a geometria.
    Nunca animar o contêiner do app, que contém navegação e CTAs fixos. */
 .vd-faixa[data-visible="false"] .vd-faixa-lista { animation-play-state: paused; }
-@media (prefers-reduced-motion: no-preference) {
-  @keyframes cr-entrada-suave {
-    from { opacity: .9; translate: 0 6px; }
-    to { opacity: 1; translate: 0 0; }
-  }
-  .cr-head > :is(.cr-brand, .cr-topbar, .cr-greet, .vd-sub),
-  .cr-scroll > :is(.cr-card, .cr-search, .cr-destaque),
-  .venda .vd-side > .cr-price,
-  .venda .vd-main > section:nth-child(-n+2) {
-    animation: cr-entrada-suave 180ms ease-out;
-  }
-}
+/* Entradas pontuais compartilham a mesma curva; páginas usam useEntrance. */
+@keyframes cdr-fade { from { opacity: .82; } to { opacity: 1; } }
+@keyframes cdr-veil { from { opacity: 0; } to { opacity: 1; } }
+@keyframes cdr-sheet-in { from { translate: 0 18px; opacity: .9; } to { translate: 0 0; opacity: 1; } }
 
 /* Mobile-first: indicador ocupa o centro da área que está carregando, não bloqueia conteúdo pronto. */
 .cr-app > .cdr-loading { flex: 1; }
@@ -564,9 +556,7 @@ a.cr-chip { text-decoration: none; min-height: var(--toque-minimo); padding: 0 1
   .venda .vd-side { margin-top: 0; }
   .venda .vd-main { padding-top: 8px; }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .vd-hero-copy, .vd-hero-portrait { animation: cr-entrada-suave 180ms ease-out; }
-}
+/* A abertura da venda ocorre em conjunto após o preparo; sem entradas duplicadas. */
 
 /* Mobile: o sol da cena passa a acompanhar o retrato, em vez de ficar
    preso ao topo do cabeçalho. A base do recorte coincide com a base do sol. */
@@ -614,3 +604,26 @@ a.cr-chip { text-decoration: none; min-height: var(--toque-minimo); padding: 0 1
 .ux-scan-guide { pointer-events:none; position:absolute; width:min(58%,240px); aspect-ratio:1; border:3px solid var(--sol); border-radius:16px; top:44%; left:50%; transform:translate(-50%,-50%); box-shadow:0 0 0 999px rgba(0,0,0,.28); }
 .ux-scan-label { position:relative; text-align:center; color:var(--giz); background:var(--asfalto); margin:0; padding:10px; font-size:14px; }
 .noite .ux-support .cr-link { color:var(--giz); }
+
+/* Motion system P8: ações imediatas, movimento pequeno, sem atraso ou transform no shell. */
+:root { --motion-quick: 130ms; --motion-normal: 210ms; --motion-sheet: 260ms; --motion-ease: cubic-bezier(.2,.75,.25,1); }
+@media (prefers-reduced-motion: no-preference) {
+  .cr-btn, .cr-roundbtn, .cr-fav, button.cr-chip, a.cr-chip, .cr-orow, a.cr-row, button.cr-row, .cr-app .cr-nav a, .cr-link {
+    transition: background-color var(--motion-quick) var(--motion-ease), color var(--motion-quick) var(--motion-ease), border-color var(--motion-quick) var(--motion-ease), box-shadow var(--motion-quick) var(--motion-ease), transform var(--motion-quick) var(--motion-ease);
+  }
+  .cr-btn:not(:disabled):active, .cr-roundbtn:active, .cr-fav:active, button.cr-chip:not(:disabled):active, .cr-orow:not(:disabled):active { transform: scale(.98); }
+  .cr-btn-primary:not(:disabled):active { transform: translate(2px,2px); }
+  .cr-sheet-back, .cr-rot-veu { animation: cdr-veil var(--motion-normal) var(--motion-ease); }
+  .cr-sheet, .cr-rot-folha { animation: cdr-sheet-in var(--motion-sheet) var(--motion-ease); }
+  .motion-state, .cr-okmark, .cr-convite, .ux-guide, .cr-cta, .vd-barra { animation: cdr-fade var(--motion-normal) var(--motion-ease); }
+  .cr-search { transition: border-color var(--motion-quick) var(--motion-ease); }
+  .cr-switch span, .cr-switch span::after { transition-duration: var(--motion-normal); transition-timing-function: var(--motion-ease); }
+}
+@media (hover:hover) and (pointer:fine) {
+  .cr-orow:not(:disabled):hover, a.cr-row:hover, button.cr-row:hover { background-color: color-mix(in srgb, var(--papel) 88%, var(--sol)); }
+  .cr-app .cr-nav a:not(.central):hover { color: var(--sol); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cr-sheet-back, .cr-rot-veu, .cr-sheet, .cr-rot-folha, .motion-state, .cr-okmark, .cr-convite, .ux-guide, .cr-cta, .vd-barra { animation: none !important; }
+  .cr-btn:active, .cr-roundbtn:active, .cr-fav:active, .cr-orow:active { transform: none !important; }
+}
