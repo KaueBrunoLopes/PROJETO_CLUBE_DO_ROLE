@@ -526,3 +526,43 @@ a.cr-chip { text-decoration: none; min-height: var(--toque-minimo); padding: 0 1
   .cr-sheet-back { align-items: center; padding: 24px; }
   .cr-sheet { border: var(--borda-adesivo); border-radius: var(--radius-card); max-height: calc(100dvh - 48px); overflow-y: auto; }
 }
+
+/* Hero comercial com retrato fornecido pelo proprietário. Fluxo normal: não sobrepõe
+   texto, logos, login ou preço. Mobile primeiro; a foto mantém sua transparência. */
+.venda .cr-head.scene, .venda .cr-head.scene:has(.vd-faixa) { min-height: 0; padding-bottom: 52px; gap: 14px; }
+.vd-hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 8px; align-items: center; }
+.vd-hero-copy { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.venda .vd-hero .vd-titulo { max-width: none; font-size: clamp(22px, 6.2vw, 30px); line-height: 1.1; overflow-wrap: break-word; }
+.venda .vd-hero .vd-sub { max-width: none; font-size: 14px; line-height: 1.4; }
+.vd-hero-portrait { position: relative; min-width: 0; align-self: end; display: grid; place-items: end center; isolation: isolate; }
+.vd-hero-portrait::before { content: ''; position: absolute; inset: 12% 2% 6%; z-index: -1; border-radius: 50%; background: radial-gradient(ellipse, color-mix(in srgb, var(--sol) 58%, transparent), transparent 72%); pointer-events: none; }
+.vd-hero-portrait img { display: block; width: 100%; height: auto; object-fit: contain; object-position: center bottom; max-width: 100%; }
+.venda .vd-prova { flex-wrap: wrap; max-width: 100%; line-height: 1.2; }
+.venda .vd-faixa { max-width: none; margin-top: 0; }
+@media (max-width: 359px) {
+  .venda .vd-hero .vd-titulo { font-size: 21px; }
+  .venda .vd-hero .vd-sub { font-size: 13px; }
+  .vd-hero { gap: 6px; }
+}
+@media (min-width: 600px) {
+  .cr-app.venda { max-width: 760px; }
+  .vd-hero { gap: 24px; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+  .venda .vd-hero .vd-titulo { font-size: 34px; }
+  .venda .vd-hero .vd-sub { font-size: 16px; }
+  .vd-hero-portrait img { max-width: 270px; }
+}
+@media (min-width: 960px) {
+  .cr-app.venda { max-width: 1120px; }
+  .venda .cr-head.scene, .venda .cr-head.scene:has(.vd-faixa) { padding: 28px 48px 52px; }
+  .vd-hero { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 32px; }
+  .venda .vd-hero .vd-titulo { font-size: clamp(38px, 4.2vw, 46px); max-width: 590px; }
+  .venda .vd-hero .vd-sub { font-size: 18px; max-width: 480px; }
+  .vd-hero-portrait img { max-width: 260px; }
+  .venda .vd-faixa { margin-inline: -48px; }
+  /* O preço começa depois do retrato; mantém o comportamento sticky durante a leitura. */
+  .venda .vd-side { margin-top: 0; }
+  .venda .vd-main { padding-top: 8px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .vd-hero-copy, .vd-hero-portrait { animation: cr-entrada-suave 180ms ease-out; }
+}

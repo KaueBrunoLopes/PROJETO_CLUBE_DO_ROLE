@@ -12,6 +12,15 @@ test('desktop: venda e login sem overflow; carregamento visual centralizado', as
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /Seu rolê com desconto/ })).toBeVisible();
   await expect(page.locator('.cr-price')).toBeVisible();
+  const portrait = page.getByRole('img', { name: 'Apresentador do Clube do Rolê' });
+  await expect(portrait).toBeVisible();
+  await expect.poll(() => portrait.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBe(720);
+  const imageBox = await portrait.boundingBox();
+  const titleBox = await page.locator('.vd-titulo').boundingBox();
+  expect(imageBox!.x).toBeGreaterThanOrEqual(titleBox!.x + titleBox!.width - 1);
+  expect(imageBox!.x + imageBox!.width).toBeLessThanOrEqual(await page.evaluate(() => innerWidth));
+  const priceBox = await page.locator('.cr-price').boundingBox();
+  expect(priceBox!.y).toBeGreaterThanOrEqual(imageBox!.y + imageBox!.height);
   expect(await page.locator('.venda').evaluate(el => el.getBoundingClientRect().width)).toBeGreaterThan(900);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   // Segurar a consulta de sessão em uma navegação nova: o status fica centralizado e o texto não é visível.

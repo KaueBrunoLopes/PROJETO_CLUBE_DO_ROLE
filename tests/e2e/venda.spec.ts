@@ -4,6 +4,13 @@ import { expect, test } from '@playwright/test';
 test('venda: prova ao vivo, parcelas, sem bloco de retorno por uso, economia estimada, motivos, presente e barra fixa', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText('3 parceiros · 3 benefícios').first()).toBeVisible();
+  const portrait = page.getByRole('img', { name: 'Apresentador do Clube do Rolê' });
+  await expect(portrait).toBeVisible();
+  await expect.poll(() => portrait.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBe(720);
+  const imageBox = await portrait.boundingBox();
+  const titleBox = await page.locator('.vd-titulo').boundingBox();
+  expect(imageBox!.x).toBeGreaterThanOrEqual(titleBox!.x + titleBox!.width - 1);
+  expect(imageBox!.x + imageBox!.width).toBeLessThanOrEqual(await page.evaluate(() => innerWidth));
   // Card de preço: parcelas e frase do painel, sem promessa de retorno por número de usos.
   await expect(page.getByText(/ou 3x de R\$\s33,00/).first()).toBeVisible();
   await expect(page.getByText('(menos que um café por mês)')).toBeVisible();

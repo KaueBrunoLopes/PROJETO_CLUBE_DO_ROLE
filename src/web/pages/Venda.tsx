@@ -82,8 +82,15 @@ export function Venda({ loggedIn }: { loggedIn?: boolean }) {
     <CrApp className="venda" cta={onSale && !priceVisible}>
       <Head scene="cidade">
         <Brand right={<a className="cr-pill-link" href="#/conta">{loggedIn ? 'Minha conta' : 'Entrar'}</a>} />
-        <h1 className="cr-greet vd-titulo">Seu rolê com desconto nos melhores lugares{city ? ` de ${city.name}` : ' da cidade'}</h1>
-        <p className="vd-sub">Assine, escolha o parceiro e mostre o código no balcão. Simples assim.</p>
+        <div className="vd-hero">
+          <div className="vd-hero-copy">
+            <h1 className="cr-greet vd-titulo">Seu rolê com desconto nos melhores lugares{city ? ` de ${city.name}` : ' da cidade'}</h1>
+            <p className="vd-sub">Assine, escolha o parceiro e mostre o código no balcão. Simples assim.</p>
+          </div>
+          <div className="vd-hero-portrait">
+            <img src="/marca/apresentador-clube.webp" alt="Apresentador do Clube do Rolê" width={720} height={960} fetchPriority="high" decoding="async" />
+          </div>
+        </div>
         {offers > 0 && <p className="vd-prova"><Icon name="star" size={16} />{plural(all.length, 'parceiro', 'parceiros')} · {plural(offers, 'benefício', 'benefícios')}</p>}
         <FaixaParceiros partners={all.filter(p => p.featured)} />
       </Head>

@@ -56,3 +56,6 @@ Revisar e validar o candidato do PR #25, fechar as evidências de docs/11 na hom
 
 ## Ajuste de IA — 12/12/2026
 Relato de AI_EMPTY em homologação: resposta sem roteiro aceito. Resposta real do provedor não foi capturada; correção defensiva e testes simulados em candidato, aguardando CI, publicação autorizada e reteste real. A limpeza de URL passou no CI 48964000742; ainda não publicada junto a este ajuste.
+
+## Retrato da página de vendas — 12/12/2026
+Imagem fornecida pelo proprietário para exposição comercial na venda, otimizada em WebP transparente e incorporada aos assets públicos. Layout mobile-first, preço e compra preservados. Candidato inclui URL limpa (CI #92) e correção de IA (CI #93); nova publicação depende do CI deste SHA. Último deploy confirmado permanece #31.

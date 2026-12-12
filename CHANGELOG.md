@@ -1,4 +1,7 @@
 # Histórico
+## Retrato no topo comercial — 12/12/2026
+Foto fornecida pelo proprietário integrada à página de vendas, convertida em WebP transparente (720 × 960, 69.188 bytes, sem alteração de feições). Cabeçalho responsivo com chamada comercial à esquerda e retrato à direita, faixa de parceiros preservada, preço abaixo do retrato com sticky no desktop, animação curta e teste de carregamento e não sobreposição. Sem migration.
+
 ## Robustez da IA de roteiros — 12/12/2026
 AI_EMPTY: validação defensiva de formatos, uma segunda tentativa em JSON simples sob a mesma cota, alternativa automática identificada como AUTO, mensagens legíveis e recarga do consumo. Mantém rascunhos e aprovação manual; sem migration. Falhas de consumo incerto mantêm a reserva.
 
