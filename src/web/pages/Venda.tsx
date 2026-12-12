@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { get, post } from '../api';
+import { preload } from 'react-dom';
+import { api, get, post } from '../api';
 import { brl, date, useAction, useLoad } from '../ui';
 import { Foto, TicketMini } from '../ticket';
 import { isTicketCor, suggestTicketCor } from '../../shared/categorias';
-import { Brand, Categorias, CrApp, CrError, CrLoading, Head, Passos, Tag, arte, initials } from '../cliente';
+import { Brand, Categorias, CrApp, CrError, CrLoading, Head, LOGO, Passos, Tag, arte, initials } from '../cliente';
 import { Icon } from '../icons';
 import { RodapeVenda } from '../rodape';
 import { Bairros, Mapa, PertoBar, distanceLabel, districtsOf, usePerto, useGeoConfig, type GeoLoc, type MapPoint } from '../perto';
@@ -33,15 +34,78 @@ const igUrl = (h: string) => `https://www.instagram.com/${h.replace(/^@/, '')}/`
 /** Vitrine curta para a página não ficar gigante; "Ver todos" abre o resto. */
 const VITRINE_LIMITE = 5;
 
+const PORTRAIT = '/marca/apresentador-clube.webp';
+type SaleData = { city?: City; catalog: Catalog | null };
+
+/** Dados comerciais obrigatórios antes de revelar a página; sessão e mapa não bloqueiam a venda. */
 export function Venda({ loggedIn }: { loggedIn?: boolean }) {
-  // DEC-040: soma 1 no contador anônimo do dia (sem cookie, IP ou identificador). Falha é ignorada.
+  preload(PORTRAIT, { as: 'image', fetchPriority: 'high' });
+  preload(LOGO, { as: 'image' });
+  // DEC-040: contador anônimo, independente do carregamento.
   useEffect(() => { void fetch('/api/public/visit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"page":"venda"}', keepalive: true }).catch(() => undefined); }, []);
-  const cities = useLoad(() => get<{ cities: City[] }>('/api/public/cities'));
-  const city = cities.data?.cities[0];
+  const [attempt, setAttempt] = useState(0);
+  const [state, setState] = useState<{ data?: SaleData; error?: unknown }>({});
+  useEffect(() => {
+    const abort = new AbortController();
+    let active = true;
+    const timer = window.setTimeout(() => abort.abort(), 15000);
+    void (async () => {
+      const cities = await api<{ cities: City[] }>('GET', '/api/public/cities', undefined, abort.signal);
+      const city = cities.cities[0];
+      const catalog = city ? await api<Catalog>('GET', `/api/public/catalog?city=${city.slug}`, undefined, abort.signal) : null;
+      if (active) setState({ data: { city, catalog } });
+    })().catch(error => { if (active) setState({ error }); }).finally(() => window.clearTimeout(timer));
+    return () => { active = false; window.clearTimeout(timer); abort.abort(); };
+  }, [attempt]);
+  if (state.error) return <CrApp className="venda vd-load-error"><div className="cr-scroll"><CrError error={state.error} onRetry={() => { setState({}); setAttempt(n => n + 1); }} /><a className="cr-btn cr-btn-quiet" href="#/conta">Acessar minha conta</a></div></CrApp>;
+  if (!state.data) return <CrApp className="venda"><CrLoading label="Carregando página de vendas…" /></CrApp>;
+  return <VendaOpening data={state.data} loggedIn={loggedIn} />;
+}
+
+/** Monta a página fora da vista, usando as próprias imagens do DOM (sem download duplicado).
+ * Só revela após decodificar imagens iniciais e fontes. Um ativo lento nunca prende a venda.
+ */
+function VendaOpening({ data, loggedIn }: { data: SaleData; loggedIn?: boolean }) {
+  const stage = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let active = true;
+    const finish = () => { if (active) { active = false; window.clearTimeout(timer); setReady(true); } };
+    const timer = window.setTimeout(finish, 6000);
+    const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    const prepare = async () => {
+      await frame();
+      while (active && stage.current) {
+        const images = Array.from(stage.current.querySelectorAll('img'));
+        // A vitrine inicial já é limitada a cinco tickets; a lista expandida segue lazy.
+        images.forEach(img => { img.loading = 'eager'; });
+        await Promise.allSettled([
+          ...images.map(img => img.decode()),
+          document.fonts?.ready ?? Promise.resolve(),
+        ]);
+        // O fallback de uma imagem com erro pode montar uma segunda imagem.
+        await frame();
+        await frame();
+        if (!active) return;
+        if (Array.from(stage.current?.querySelectorAll('img') ?? []).every(img => images.includes(img))) break;
+      }
+      finish();
+    };
+    void prepare().catch(finish);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, []);
+  return <>
+    {!ready && <CrApp className="venda"><CrLoading label="Carregando página de vendas…" /></CrApp>}
+    <div ref={stage} className={ready ? undefined : 'vd-preparing'} inert={!ready} aria-hidden={ready ? undefined : true}>
+      <VendaConteudo {...data} loggedIn={loggedIn} ready={ready} />
+    </div>
+  </>;
+}
+
+function VendaConteudo({ city, catalog, loggedIn, ready }: SaleData & { loggedIn?: boolean; ready: boolean }) {
   const edition = city?.editions.find(e => e.onSale) ?? city?.editions[0];
-  const catalog = useLoad(() => (city ? get<Catalog>(`/api/public/catalog?city=${city.slug}`) : Promise.resolve(null)), [city?.slug]);
   const [cat, setCat] = useState<string | null>(null);
-  const all = catalog.data?.partners ?? [];
+  const all = catalog?.partners ?? [];
   const cats = useMemo(() => [...new Set(all.map(p => p.category))], [all]);
   // DEC-036: o visitante também vê o que há perto (distância calculada só no aparelho, DEC-037).
   const perto = usePerto();
@@ -60,7 +124,7 @@ export function Venda({ loggedIn }: { loggedIn?: boolean }) {
     id: l.id, lat: l.lat!, lng: l.lng!, title: p.name, subtitle: `${l.district ?? l.name} — ${p.offers.map(o => o.title).join(' · ')}`, dest: l,
   }))) : [];
   const offers = all.reduce((n, p) => n + p.offers.length, 0);
-  const instagram = catalog.data?.instagram ?? null;
+  const instagram = catalog?.instagram ?? null;
   const onSale = !!edition?.onSale;
 
   // Barra fixa: só quando o cartão de preço não está visível.
@@ -68,18 +132,18 @@ export function Venda({ loggedIn }: { loggedIn?: boolean }) {
   const [priceVisible, setPriceVisible] = useState(true);
   useEffect(() => {
     const el = priceRef.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return;
+    if (!ready || !el || typeof IntersectionObserver === 'undefined') return;
     const io = new IntersectionObserver(([e]) => setPriceVisible(!!e?.isIntersecting), { threshold: 0 });
     io.observe(el);
     return () => io.disconnect();
-  }, [edition?.id]);
+  }, [edition?.id, ready]);
 
   // Parcela "ou Nx de R$ X": preço ÷ parcelas da edição (arredonda para cima, nunca promete menos do que cobra).
   const parcela = edition && edition.maxInstallments > 1 ? Math.ceil(edition.priceCents / edition.maxInstallments) : null;
   const parcelas = edition && edition.maxInstallments > 1 ? `Pix ou cartão em até ${edition.maxInstallments}x` : 'Pix ou cartão';
 
   return (
-    <CrApp className="venda" cta={onSale && !priceVisible}>
+    <CrApp className="venda" cta={ready && onSale && !priceVisible}>
       <Head scene="cidade">
         <Brand right={<a className="cr-pill-link" href="#/conta">{loggedIn ? 'Minha conta' : 'Entrar'}</a>} />
         <div className="vd-hero">
@@ -89,7 +153,7 @@ export function Venda({ loggedIn }: { loggedIn?: boolean }) {
           </div>
           <div className="vd-hero-portrait">
             <span className="cr-sun vd-portrait-sun" aria-hidden="true" />
-            <img src="/marca/apresentador-clube.webp" alt="Apresentador do Clube do Rolê" width={720} height={960} fetchPriority="high" decoding="async" />
+            <img src={PORTRAIT} alt="Apresentador do Clube do Rolê" width={720} height={960} fetchPriority="high" decoding="async" onError={e => { e.currentTarget.style.visibility = 'hidden'; }} />
           </div>
         </div>
         {offers > 0 && <p className="vd-prova"><Icon name="star" size={16} />{plural(all.length, 'parceiro', 'parceiros')} · {plural(offers, 'benefício', 'benefícios')}</p>}
@@ -97,8 +161,6 @@ export function Venda({ loggedIn }: { loggedIn?: boolean }) {
       </Head>
 
       <div className="cr-scroll lift">
-        {cities.loading && <CrLoading />}
-        <CrError error={cities.error} onRetry={cities.reload} />
         <div className="vd-grid">
           <aside className="vd-side">
             {edition && (
@@ -106,9 +168,9 @@ export function Venda({ loggedIn }: { loggedIn?: boolean }) {
                 <div><Tag tone="sol">{edition.name}</Tag></div>
                 <span className="vd-assine">Assine por</span>
                 <span className="v">{brl(edition.priceCents)}</span>
-                {parcela && <span className="vd-mes">ou <b>{edition.maxInstallments}x de {brl(parcela)}</b>{catalog.data?.priceHook && <> <span className="vd-hook">({catalog.data.priceHook})</span></>}</span>}
-                {!!catalog.data?.estimatedCents && (
-                  <p className="vd-economia"><Icon name="flame" size={18} /><span>Até <b>{brl(catalog.data.estimatedCents)}</b> de economia usando todos os benefícios</span></p>
+                {parcela && <span className="vd-mes">ou <b>{edition.maxInstallments}x de {brl(parcela)}</b>{catalog?.priceHook && <> <span className="vd-hook">({catalog.priceHook})</span></>}</span>}
+                {!!catalog?.estimatedCents && (
+                  <p className="vd-economia"><Icon name="flame" size={18} /><span>Até <b>{brl(catalog.estimatedCents)}</b> de economia usando todos os benefícios</span></p>
                 )}
                 {onSale
                   ? <a className="cr-btn cr-btn-primary cr-btn-block" href={`#/comprar/${edition.id}`}>Quero ser do Clube</a>
@@ -117,7 +179,7 @@ export function Venda({ loggedIn }: { loggedIn?: boolean }) {
                 <span className="cr-caption cr-muted vd-seguro"><Icon name="shield" size={16} /> Pagamento seguro pelo Asaas.</span>
               </div>
             )}
-            {!cities.loading && !edition && !cities.error && (
+            {!edition && (
               <div className="cr-card sombra cr-pad cr-stack">
                 <p className="cr-alert" style={{ margin: 0 }}>As vendas da próxima edição ainda não começaram.</p>
                 {city && <AviseMe city={city.slug} />}
@@ -151,13 +213,13 @@ export function Venda({ loggedIn }: { loggedIn?: boolean }) {
               <Passos items={['Assine com Pix ou cartão, no ambiente seguro do Asaas', 'Escolha o benefício e veja regras, dias e horários', 'Gere o código no balcão e o atendente confirma']} />
             </section>
 
-            {catalog.data && <section className="cr-stack" aria-labelledby="parceiros">
+            {catalog && <section className="cr-stack" aria-labelledby="parceiros">
               <div className="cr-sec"><h2 id="parceiros">Parceiros do Clube do Rolê</h2></div>
               <span className="cr-caption cr-muted" style={{ marginTop: -6 }}>{plural(all.length, 'parceiro', 'parceiros')} · {plural(offers, 'benefício', 'benefícios')}</span>
               {cats.length > 1 && <Categorias cats={cats} on={cat} set={setCat} cores={Object.fromEntries(all.map(p => [p.category, p.categoryColor ?? suggestTicketCor(p.category)]))} />}
               <PertoBar perto={perto} radii={geo.radiusKm} radius={radius} setRadius={setRadius} view={view} setView={setView} />
               {perto.status !== 'on' && <Bairros all={bairros} on={bairro} set={setBairro} />}
-              {view === 'mapa' && <Mapa points={points} origin={perto.origin} styleUrl={geo.mapStyle} city={catalog.data.city.name} />}
+              {view === 'mapa' && <Mapa points={points} origin={perto.origin} styleUrl={geo.mapStyle} city={catalog.city.name} />}
               {view === 'lista' && <div className="cr-stack" role="list" aria-label="Benefícios dos parceiros">
                 {/* Mesmo ticket do app (DEC-055/056): foto à esquerda e canhoto na cor da categoria. Só o resumo: regras completas são do assinante (DEC-020). */}
                 {partners.flatMap(p => p.offers.map((o, i) => ({ p, o, i }))).slice(0, verTodos ? undefined : VITRINE_LIMITE).map(({ p, o, i }) => (
@@ -190,7 +252,7 @@ export function Venda({ loggedIn }: { loggedIn?: boolean }) {
                 <details><summary>Como uso no balcão?</summary><p>Escolha o benefício, toque em usar e mostre o código ao atendente. Ele confirma no celular dele e pronto: o desconto está garantido.</p></details>
                 <details><summary>Quem pode usar?</summary><p>O titular da conta, maior de 18 anos. O acompanhante aproveita junto quando a regra do benefício permitir (por exemplo, 2 por 1), mas só o titular gera o código.</p></details>
                 <details><summary>Quantas vezes posso usar cada benefício?</summary><p>Cada benefício mostra o limite de usos na edição. Em geral, uma vez por benefício.</p></details>
-                {!!catalog.data?.estimatedCents && <details><summary>Como é calculada a economia estimada?</summary><p>Calculada com a economia média informada pelos parceiros em {plural(catalog.data.estimatedOffers ?? 0, 'benefício', 'benefícios')}, com todos os usos permitidos na edição. O valor real depende do que você consumir.</p></details>}
+                {!!catalog?.estimatedCents && <details><summary>Como é calculada a economia estimada?</summary><p>Calculada com a economia média informada pelos parceiros em {plural(catalog.estimatedOffers ?? 0, 'benefício', 'benefícios')}, com todos os usos permitidos na edição. O valor real depende do que você consumir.</p></details>}
                 <details><summary>Posso dar de presente?</summary><p>Pode. Em "Dar de presente" você paga e recebe um código de ativação por e-mail. Quem ganhar ativa o código na própria conta.</p></details>
                 <details><summary>Já tenho uma conta. Como entro?</summary><p><a href="#/conta">Acesse sua conta</a> com um código enviado ao seu e-mail.</p></details>
                 {instagram && <details><summary>Como falo com vocês?</summary><p>Mande uma mensagem no nosso Instagram: <a href={igUrl(instagram)} target="_blank" rel="noreferrer">@{instagram}</a>.</p></details>}
@@ -209,7 +271,7 @@ export function Venda({ loggedIn }: { loggedIn?: boolean }) {
       </div>
       <RodapeVenda city={city?.name} instagram={instagram} maxInstallments={edition?.maxInstallments} />
 
-      {onSale && edition && !priceVisible && (
+      {ready && onSale && edition && !priceVisible && (
         <div className="cr-cta vd-barra" role="region" aria-label="Comprar acesso">
           <div className="vd-barra-preco"><b>{brl(edition.priceCents)}</b><span>{parcela ? `ou ${edition.maxInstallments}x de ${brl(parcela)}` : edition.name}</span></div>
           <a className="cr-btn cr-btn-primary" href={`#/comprar/${edition.id}`}>Quero ser do Clube</a>

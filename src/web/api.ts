@@ -74,9 +74,9 @@ export const message = (e: unknown) => {
   return 'Sem conexão. Confira a internet e tente de novo.';
 };
 
-export async function api<T = Record<string, unknown>>(method: string, path: string, data?: unknown): Promise<T> {
+export async function api<T = Record<string, unknown>>(method: string, path: string, data?: unknown, signal?: AbortSignal): Promise<T> {
   const r = await fetch(path, {
-    method, credentials: 'same-origin',
+    method, credentials: 'same-origin', signal,
     headers: data === undefined ? {} : { 'content-type': 'application/json' },
     body: data === undefined ? undefined : JSON.stringify(data),
   });

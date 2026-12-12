@@ -1,4 +1,7 @@
 # Histórico
+## Carregamento unificado da venda — 12/12/2026
+Tela de carregamento central até cidades/edição, catálogo e recursos visuais iniciais (retratos, logos, fotos e fontes) estarem prontos. Página montada oculta/inert durante a preparação, revelada sem espera mínima. Limite de 15s para dados, retry em erro e 6s para ativos visuais para evitar travamento. Sessão, mapa e expansão da vitrine não bloqueiam a entrada. Testes de catálogo/retrato retidos e retry. Sem migration.
+
 ## Card de venda mais limpo — 12/12/2026
 Retirada da nota de metodologia e do asterisco do card principal; explicação da economia estimada transferida para Dúvidas frequentes. Preço, parcelas, cálculo e CTA preservados. Sem migration.
 

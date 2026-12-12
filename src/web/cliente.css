@@ -585,3 +585,9 @@ a.cr-chip { text-decoration: none; min-height: var(--toque-minimo); padding: 0 1
   }
   .vd-hero-portrait img { position: relative; width: 100%; height: auto; object-fit: contain; }
 }
+
+/* Entrada comercial atômica: mantém a geometria real para carregar recursos,
+   mas sem mostrar conteúdo parcial, permitir rolagem ou receber foco. */
+.vd-preparing { position: fixed; inset: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
+.vd-preparing * { animation-play-state: paused !important; }
+.vd-load-error > .cr-scroll { flex: 1; justify-content: center; }

@@ -142,3 +142,48 @@ test('venda mobile: retrato inteiro com base e centro alinhados ao sol', async (
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
 });
+
+test('venda: loading central até catálogo e retrato estarem prontos, sem renderização parcial', async ({ page }) => {
+  let releaseCatalog!: () => void;
+  let releasePortrait!: () => void;
+  const catalogGate = new Promise<void>(resolve => { releaseCatalog = resolve; });
+  const portraitGate = new Promise<void>(resolve => { releasePortrait = resolve; });
+  await page.route('**/api/public/catalog?*', async route => { await catalogGate; await route.continue(); });
+  await page.route('**/marca/apresentador-clube.webp', async route => { await portraitGate; await route.continue(); });
+  const loader = page.getByRole('status').filter({ hasText: 'Carregando página de vendas' });
+  try {
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(loader).toBeVisible();
+    const mark = await page.locator('.cdr-loading-mark').boundingBox();
+    const viewport = page.viewportSize()!;
+    expect(Math.abs(mark!.x + mark!.width / 2 - viewport.width / 2)).toBeLessThan(12);
+    expect(Math.abs(mark!.y + mark!.height / 2 - viewport.height / 2)).toBeLessThan(12);
+    await expect(page.locator('.vd-titulo')).not.toBeVisible();
+    await expect(page.locator('.cr-price')).not.toBeVisible();
+    releaseCatalog();
+    await expect(page.locator('.vd-preparing .cr-price')).toHaveCount(1);
+    await expect(loader).toBeVisible();
+    await expect(page.locator('.vd-titulo')).not.toBeVisible();
+    releasePortrait();
+    await expect(loader).toHaveCount(0, { timeout: 10000 });
+    await expect(page.getByRole('heading', { name: /Seu rolê com desconto/ })).toBeVisible();
+    await expect(page.locator('.cr-price')).toBeVisible();
+    await expect(page.getByText('3 parceiros · 3 benefícios').first()).toBeVisible();
+    await expect.poll(() => page.locator('.vd-hero-portrait img').evaluate(el => (el as HTMLImageElement).naturalWidth)).toBe(720);
+  } finally { releaseCatalog(); releasePortrait(); }
+});
+
+test('venda: falha no catálogo oferece retry sem mostrar preço incompleto', async ({ page }) => {
+  let fail = true;
+  await page.route('**/api/public/catalog?*', async route => {
+    if (fail) await route.fulfill({ status: 503, json: { error: 'INTERNAL' } });
+    else await route.continue();
+  });
+  await page.goto('/');
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.locator('.cr-price')).not.toBeVisible();
+  fail = false;
+  await page.getByRole('button', { name: 'Tentar de novo' }).click();
+  await expect(page.locator('.cr-price')).toBeVisible({ timeout: 10000 });
+  await expect(page.getByText('3 parceiros · 3 benefícios').first()).toBeVisible();
+});
