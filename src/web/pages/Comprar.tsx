@@ -174,7 +174,7 @@ export function CompraStatus({ id }: { id: string }) {
         {err && <p role="status" className="cr-alert">Não conseguimos consultar o pagamento agora. {paused ? 'Confira novamente quando quiser.' : 'Vamos tentar novamente. Não pague outra vez.'}</p>}
         {(paused || !!err) && <button className="cr-btn cr-btn-quiet" onClick={() => setAttempt(n => n + 1)}>Consultar novamente</button>}
         {!ok && <a className="cr-link" href="#/conta/compras">Ver compras e pagamentos</a>}
-        {!ok && <a className="cr-link" href="#/">Dúvidas e contato do clube</a>
+        {!ok && <a className="cr-link" href="#/">Dúvidas e contato do clube</a>}
       </div>
     </CrApp>
   );
