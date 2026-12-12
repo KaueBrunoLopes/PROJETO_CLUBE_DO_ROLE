@@ -14,8 +14,10 @@ import { partnerRepasseRoute } from './routes/repasse';
 import * as I from './routes/indicadores';
 import { asaasWebhook } from './routes/webhook';
 import * as E from './routes/engajamento';
+import * as EC from './routes/economia';
 import { joinWaitlist } from './routes/venda';
 import { createPartnerLead } from './routes/parceria';
+import { memberRoteiros } from './routes/roteiros';
 import { injectSeo, loadSeo, robotsTxt, sitemapXml } from './lib/seo';
 import { appOrigin } from './lib/env';
 import { drainPush, enqueueUserPushStmt, pushSetting } from './lib/push';
@@ -102,7 +104,10 @@ on('POST', '/api/gifts/redeem', withAuth((env, r, a) => P.giftRedeem(env, r, a))
 on('GET', '/api/offers', withAuth((env, r, a) => P.memberOffers(env, r, a)));
 on('POST', '/api/offers/([A-Za-z0-9_-]+)/challenge', withAuth((env, r, a, m) => P.createChallenge(env, r, a, m[1]!)));
 on('GET', '/api/challenges/([A-Za-z0-9_-]+)', withAuth((env, _r, a, m) => P.challengeStatus(env, a, m[1]!)));
+on('GET', '/api/roteiros', withAuth((env, r, a) => memberRoteiros(env, r, a)));
 on('GET', '/api/redemptions', withAuth((env, _r, a) => P.myRedemptions(env, a)));
+on('POST', '/api/redemptions/([A-Za-z0-9_-]+)/feedback', withAuth((env, r, a, m) => EC.saveFeedback(env, r, a, m[1]!)));
+on('GET', '/api/economia', withAuth((env, _r, a) => EC.myEconomy(env, a)));
 on('POST', '/api/favorites/([A-Za-z0-9_-]+)', withAuth((env, r, a, m) => E.setFavorite(env, r, a, m[1]!)));
 on('POST', '/api/suggestions', withAuth((env, r, a) => E.suggestPlace(env, r, a)));
 on('GET', '/api/push/key', withAuth((env, _r, a) => E.pushKey(env, a)));
@@ -207,7 +212,8 @@ async function serveAsset(env: Env, request: Request, url: URL): Promise<Respons
   const res = await env.ASSETS!.fetch(request);
   if ((url.pathname !== '/' && url.pathname !== '/index.html') || request.method !== 'GET' || !res.ok || !res.headers.get('content-type')?.includes('text/html')) return res;
   try {
-    const html = injectSeo(await res.text(), await loadSeo(env), origin, production);
+    const [source, metadata] = await Promise.all([res.text(), loadSeo(env)]);
+    const html = injectSeo(source, metadata, origin, production);
     const h = new Headers(res.headers); h.delete('content-length'); h.delete('etag'); h.set('cache-control', 'no-cache');
     return new Response(html, { status: res.status, headers: h });
   } catch (e) {
@@ -219,11 +225,17 @@ async function serveAsset(env: Env, request: Request, url: URL): Promise<Respons
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
+    if (env.MAINTENANCE_MODE === '1') {
+      const headers = { 'Retry-After': '300', 'Cache-Control': 'no-store' };
+      if (url.pathname.startsWith('/api/')) return secured(json({ error: 'MAINTENANCE' }, 503, headers), true);
+      return secured(noindex(env, new Response('Clube do Rolê em manutenção. Tente novamente em alguns minutos.', { status: 503, headers: { ...headers, 'Content-Type': 'text/plain; charset=utf-8' } })), false, env);
+    }
     if (url.pathname.startsWith('/api/')) return secured(await handleApi(env, request, ctx), true);
     if (!env.ASSETS) return secured(json({ error: 'NOT_FOUND' }, 404), true);
     return secured(noindex(env, await serveAsset(env, request, url)), false, env);
   },
   async scheduled(_c: ScheduledController, env: Env, ctx: ExecutionContext) {
+    if (env.MAINTENANCE_MODE === '1') return;
     const step = (name: string, f: () => Promise<unknown>) => f().catch(e => console.error('cron', name, (e as Error)?.message));
     ctx.waitUntil((async () => {
       await step('inbox', () => drainAsaasInbox(env, 50));

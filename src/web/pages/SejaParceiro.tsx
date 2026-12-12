@@ -3,7 +3,7 @@ import { get, post } from '../api';
 import { useAction, useLoad } from '../ui';
 import { CrApp, CrError, Head } from '../cliente';
 import { Icon } from '../icons';
-import { useTurnstile } from './Login';
+import { useTurnstile } from '../turnstile';
 import type { City } from './Venda';
 
 /** "Quero ser parceiro": estabelecimento deixa o contato; o clube vê a lista no painel e retorna. */

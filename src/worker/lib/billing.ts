@@ -2,6 +2,7 @@ import type { Env } from './env';
 import { fail } from './http';
 import { newId, now, randomCode, sha256 } from './util';
 import { auditStmt } from './audit';
+import { entitlementOf, isLimitedCourtesy, upgradeCourtesyStmts } from './cortesia';
 import { encryptText } from './crypto';
 import { enqueueEmailStmt, layout } from './email';
 import { formatBRL } from '../../shared/money';
@@ -43,8 +44,9 @@ export async function startPurchase(env: Env, origin: string, user: { id: string
   const edition = await env.DB.prepare('SELECT * FROM editions WHERE id=?').bind(editionId).first<Edition>();
   if (!edition || !editionOnSale(edition)) fail(409, 'EDITION_NOT_ON_SALE');
   if (kind === 'SELF') {
-    const ent = await env.DB.prepare("SELECT id FROM entitlements WHERE user_id=? AND edition_id=? AND status<>'REVOKED'").bind(user.id, editionId).first();
-    if (ent) fail(409, 'ALREADY_HAS_ACCESS');
+    // Cortesia limitada (cupons escolhidos ou prazo curto) não impede comprar: a compra vira acesso completo.
+    const ent = await entitlementOf(env.DB, user.id, editionId);
+    if (ent && ent.status !== 'REVOKED' && !isLimitedCourtesy(ent)) fail(409, 'ALREADY_HAS_ACCESS');
     const pending = await env.DB.prepare("SELECT id,checkout_url,created_at FROM purchases WHERE user_id=? AND edition_id=? AND kind='SELF' AND status='PENDING' ORDER BY created_at DESC LIMIT 1")
       .bind(user.id, editionId).first<{ id: string; checkout_url: string; created_at: number }>();
     if (pending && now() - pending.created_at < (CHECKOUT_MINUTES - 5) * 60000 && !promoCode) return { purchaseId: pending.id, checkoutUrl: pending.checkout_url, reused: true };
@@ -164,15 +166,17 @@ export async function verifyPurchase(env: Env, purchaseId: string, actor: string
     if (p.promo_code_id) stmts.push(env.DB.prepare('UPDATE promo_codes SET used_count=used_count+1 WHERE id=? AND used_count<max_uses').bind(p.promo_code_id));
     let giftCode: string | null = null;
     if (p.kind === 'SELF') {
-      const existing = await env.DB.prepare("SELECT id FROM entitlements WHERE user_id=? AND edition_id=?").bind(p.user_id, p.edition_id).first();
-      if (existing) {
+      const existing = await entitlementOf(env.DB, p.user_id, p.edition_id);
+      if (existing && isLimitedCourtesy(existing)) {
+        stmts.push(...upgradeCourtesyStmts(env.DB, existing.id, 'PURCHASE', p.id, edition.valid_from, edition.valid_until, t),
+          auditStmt(env.DB, actor, 'COURTESY_UPGRADED', 'entitlement', existing.id, { purchaseId: p.id }));
+      } else if (existing) {
         await env.DB.batch([
           env.DB.prepare("UPDATE purchases SET status='REVIEW',review_reason='COMPRA_DUPLICADA',updated_at=? WHERE id=?").bind(t, p.id),
           auditStmt(env.DB, actor, 'PURCHASE_REVIEW', 'purchase', p.id, { reason: 'DUPLICATE' }),
         ]);
         return 'REVIEW';
-      }
-      stmts.push(env.DB.prepare(`INSERT INTO entitlements(id,user_id,edition_id,city_id,source,purchase_id,status,valid_from,valid_until,created_at,updated_at)
+      } else stmts.push(env.DB.prepare(`INSERT INTO entitlements(id,user_id,edition_id,city_id,source,purchase_id,status,valid_from,valid_until,created_at,updated_at)
         VALUES(?,?,?,?,'PURCHASE',?,'ACTIVE',?,?,?,?)`).bind(newId('ent'), p.user_id, p.edition_id, edition.city_id, p.id, edition.valid_from, edition.valid_until, t, t));
     } else {
       giftCode = giftCodeText();
@@ -260,15 +264,15 @@ export async function drainAsaasInbox(env: Env, max = 25): Promise<number> {
   return n;
 }
 
-/** Concilia compras pendentes (webhook perdido) e confirmadas recentes (estorno/disputa sem evento). */
+/** Concilia compras pendentes e confirmadas durante toda a vigência da edição, além das recentes. */
 export async function reconcile(env: Env, max = 30): Promise<number> {
   const t = now();
   const rows = await env.DB.prepare(
     `SELECT id FROM purchases WHERE asaas_checkout_id IS NOT NULL AND (
        (status IN ('PENDING','EXPIRED','CANCELLED') AND created_at>? AND updated_at<?)
-       OR (status='CONFIRMED' AND confirmed_at>? AND updated_at<?)
+       OR (status='CONFIRMED' AND updated_at<? AND (confirmed_at>? OR EXISTS (SELECT 1 FROM editions e WHERE e.id=purchases.edition_id AND e.valid_until>?)))
      ) ORDER BY updated_at LIMIT ?`)
-    .bind(t - 3 * 24 * 3600000, t - 5 * 60000, t - 60 * 24 * 3600000, t - 24 * 3600000, max).all<{ id: string }>();
+    .bind(t - 3 * 24 * 3600000, t - 5 * 60000, t - 24 * 3600000, t - 60 * 24 * 3600000, t, max).all<{ id: string }>();
   let n = 0;
   for (const r of rows.results) {
     try { await verifyPurchase(env, r.id, 'reconciler'); n++; } catch { /* próxima rodada */ }
@@ -287,15 +291,21 @@ export async function redeemGift(env: Env, userId: string, codeRaw: string) {
   if (!gift || gift.status !== 'ISSUED' || gift.purchase_status !== 'CONFIRMED') fail(404, 'GIFT_INVALID');
   const t = now();
   if (t >= gift!.valid_until) fail(409, 'EDITION_ENDED');
-  const has = await env.DB.prepare("SELECT 1 FROM entitlements WHERE user_id=? AND edition_id=?").bind(userId, gift!.edition_id).first();
-  if (has) fail(409, 'ALREADY_HAS_ACCESS');
+  const has = await entitlementOf(env.DB, userId, gift!.edition_id);
+  // Cortesia limitada não impede ativar o presente: vira acesso completo.
+  const upgrade = has && isLimitedCourtesy(has) ? has : null;
+  if (has && !upgrade) fail(409, 'ALREADY_HAS_ACCESS');
+  const guard = ` AND EXISTS (SELECT 1 FROM gift_codes WHERE id=? AND status='REDEEMED' AND redeemed_by=? AND redeemed_at=?)
+          AND EXISTS (SELECT 1 FROM purchases WHERE id=? AND status='CONFIRMED')`;
   try {
     await env.DB.batch([
       env.DB.prepare("UPDATE gift_codes SET status='REDEEMED',redeemed_by=?,redeemed_at=? WHERE id=? AND status='ISSUED'").bind(userId, t, gift!.id),
-      env.DB.prepare(`INSERT INTO entitlements(id,user_id,edition_id,city_id,source,purchase_id,status,valid_from,valid_until,created_at,updated_at)
-        SELECT ?,?,?,?,'GIFT',?,'ACTIVE',?,?,?,? WHERE EXISTS (SELECT 1 FROM gift_codes WHERE id=? AND status='REDEEMED' AND redeemed_by=? AND redeemed_at=?)
-          AND EXISTS (SELECT 1 FROM purchases WHERE id=? AND status='CONFIRMED')`)
-        .bind(newId('ent'), userId, gift!.edition_id, gift!.city_id, gift!.purchase_id, gift!.valid_from, gift!.valid_until, t, t, gift!.id, userId, t, gift!.purchase_id),
+      ...(upgrade
+        ? [...upgradeCourtesyStmts(env.DB, upgrade.id, 'GIFT', gift!.purchase_id, gift!.valid_from, gift!.valid_until, t, guard, [gift!.id, userId, t, gift!.purchase_id]),
+          auditStmt(env.DB, userId, 'COURTESY_UPGRADED', 'entitlement', upgrade.id, { giftId: gift!.id })]
+        : [env.DB.prepare(`INSERT INTO entitlements(id,user_id,edition_id,city_id,source,purchase_id,status,valid_from,valid_until,created_at,updated_at)
+        SELECT ?,?,?,?,'GIFT',?,'ACTIVE',?,?,?,? WHERE 1=1${guard}`)
+          .bind(newId('ent'), userId, gift!.edition_id, gift!.city_id, gift!.purchase_id, gift!.valid_from, gift!.valid_until, t, t, gift!.id, userId, t, gift!.purchase_id)]),
       auditStmt(env.DB, userId, 'GIFT_REDEEMED', 'gift', gift!.id),
     ]);
   } catch { fail(409, 'GIFT_CONFLICT'); }

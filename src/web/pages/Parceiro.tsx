@@ -54,7 +54,7 @@ export function Parceiro() {
   const me = useLoad(() => get<{ email: string; locations: Array<{ id: string; name: string; partner: string }> }>('/api/operator/me'));
   const [tab, setTab] = useState<'validar' | 'historico' | 'numeros'>('validar');
   return (
-    <CrApp>
+    <CrApp className={`cr-partner-wide cr-partner-${tab}`}>
       <Head>
         <Brand right={<a className="cr-pill-link" href="#/conta">Minha conta</a>} />
         <div className="cr-stack" style={{ gap: 4 }}>

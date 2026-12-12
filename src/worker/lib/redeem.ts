@@ -24,11 +24,16 @@ export async function loadOffer(db: D1Database, offerId: string): Promise<OfferR
     .bind(offerId).first<OfferRow>();
 }
 
-/** Direito ativo agora na cidade da oferta (expiração conferida a cada ação, sem depender de cron). */
-export async function activeEntitlement(db: D1Database, userId: string, cityId: string, t = now()) {
+/**
+ * Direito ativo agora na cidade da oferta (expiração conferida a cada ação, sem depender de cron).
+ * Com offerId, só vale o direito que cobre esse cupom: acesso completo ou cortesia que o inclui.
+ */
+export async function activeEntitlement(db: D1Database, userId: string, cityId: string, t = now(), offerId?: string) {
+  const cover = offerId ? " AND (scope='ALL' OR EXISTS (SELECT 1 FROM entitlement_offers eo WHERE eo.entitlement_id=entitlements.id AND eo.offer_id=?))" : '';
   return db.prepare(
-    `SELECT id,edition_id,valid_until FROM entitlements WHERE user_id=? AND city_id=? AND status='ACTIVE' AND valid_from<=? AND ?<valid_until ORDER BY valid_until DESC LIMIT 1`)
-    .bind(userId, cityId, t, t).first<{ id: string; edition_id: string; valid_until: number }>();
+    `SELECT id,edition_id,valid_until,scope FROM entitlements WHERE user_id=? AND city_id=? AND status='ACTIVE' AND valid_from<=? AND ?<valid_until${cover}
+     ORDER BY scope='ALL' DESC,valid_until DESC LIMIT 1`)
+    .bind(userId, cityId, t, t, ...(offerId ? [offerId] : [])).first<{ id: string; edition_id: string; valid_until: number; scope: 'ALL' | 'OFFERS' }>();
 }
 export async function usesSoFar(db: D1Database, userId: string, offerId: string, editionId: string): Promise<number> {
   const r = await db.prepare('SELECT COUNT(*) n FROM redemptions WHERE user_id=? AND offer_id=? AND edition_id=? AND reversed_at IS NULL')
@@ -40,8 +45,8 @@ export async function issueChallenge(env: Env, userId: string, offerId: string) 
   const offer = await loadOffer(env.DB, offerId);
   if (!offer || offer.status !== 'PUBLISHED') fail(404, 'OFFER_NOT_AVAILABLE');
   const t = now();
-  const ent = await activeEntitlement(env.DB, userId, offer!.city_id, t);
-  if (!ent) fail(403, 'NO_ACTIVE_ACCESS');
+  const ent = await activeEntitlement(env.DB, userId, offer!.city_id, t, offerId);
+  if (!ent) fail(403, (await activeEntitlement(env.DB, userId, offer!.city_id, t)) ? 'NOT_IN_COURTESY' : 'NO_ACTIVE_ACCESS');
   if ((await usesSoFar(env.DB, userId, offerId, ent!.edition_id)) >= offer!.usage_limit) fail(409, 'ALREADY_USED');
   if (!isWithinSchedule(offer!, t, offer!.timezone)) fail(409, 'OUTSIDE_SCHEDULE');
   const token = randomToken();

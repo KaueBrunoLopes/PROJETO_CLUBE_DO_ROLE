@@ -1,4 +1,43 @@
 # Histórico
+## Navegação de ofertas e foco de busca — 12/12/2026
+Abertura dos detalhes e da tela de código inicia no topo, após troca do DOM, sem rolagem animada. Busca mantém um único contorno externo de foco, sem a caixa retangular azul no input. Teste de rolagem e foco na jornada do assinante. Sem migration.
+
+## Carregamento unificado da venda — 12/12/2026
+Tela de carregamento central até cidades/edição, catálogo e recursos visuais iniciais (retratos, logos, fotos e fontes) estarem prontos. Página montada oculta/inert durante a preparação, revelada sem espera mínima. Limite de 15s para dados, retry em erro e 6s para ativos visuais para evitar travamento. Sessão, mapa e expansão da vitrine não bloqueiam a entrada. Testes de catálogo/retrato retidos e retry. Sem migration.
+
+## Card de venda mais limpo — 12/12/2026
+Retirada da nota de metodologia e do asterisco do card principal; explicação da economia estimada transferida para Dúvidas frequentes. Preço, parcelas, cálculo e CTA preservados. Sem migration.
+
+## Alinhamento do retrato mobile — 12/12/2026
+O sol listrado do cabeçalho passa a acompanhar o retrato em telas abaixo de 600px, com a base e o centro alinhados à foto. Proporção original preservada, sem corte por CSS e sem sobreposição do texto. Desktop preservado. Teste geométrico nas larguras 320, 360, 393 e 480px. Sem migration.
+
+## Retrato no topo comercial — 12/12/2026
+Foto fornecida pelo proprietário integrada à página de vendas, convertida em WebP transparente (720 × 960, 69.188 bytes, sem alteração de feições). Cabeçalho responsivo com chamada comercial à esquerda e retrato à direita, faixa de parceiros preservada, preço abaixo do retrato com sticky no desktop, animação curta e teste de carregamento e não sobreposição. Sem migration.
+
+## Robustez da IA de roteiros — 12/12/2026
+AI_EMPTY: validação defensiva de formatos, uma segunda tentativa em JSON simples sob a mesma cota, alternativa automática identificada como AUTO, mensagens legíveis e recarga do consumo. Mantém rascunhos e aprovação manual; sem migration. Falhas de consumo incerto mantêm a reserva.
+
+## URLs limpas — 12/12/2026
+Remoção automática de parâmetros de rastreamento conhecidos na entrada e nas rotas hash, sem reload; preserva parâmetros funcionais, estado do histórico e rotas. Não altera callbacks de API nem integrações financeiras.
+
+## Carregamento visual e adaptação desktop — 11/12/2026
+Indicador centralizado compartilhado, sem texto visual, com rótulo acessível e respeito à redução de movimento. Área do assinante adaptada a telas grandes, grades de ofertas, painel parceiro ampliado, login e modais dimensionados, painel central com largura útil. Mobile continua prioritário. Sem migration.
+
+## Desempenho e fluidez — 11/12/2026
+Venda pública independente da espera de sessão, carregamento sob demanda de rotas e gerador QR, leituras públicas simultâneas e deduplicação em voo, proteção contra respostas antigas, animações leves com redução de movimento e pausa da faixa fora da tela. Sem mudanças nas regras de acesso, preços ou resgates; sem migration.
+
+## Página de vendas — 11/12/2026
+Removido o bloco promocional “Se paga em N usos” por solicitação do proprietário; preservados preço, parcelas, economia total estimada e respectivas ressalvas. Sem migration.
+
+## Economia gamificada e pesquisa pós-resgate — 11/12/2026
+DEC-066/067: aba "Economia" no lugar de "Compras" (níveis editáveis, conquistas, "o clube já se pagou", economia por categoria e da cidade); compras seguem em Conta > Compras e pagamentos. Pesquisa de um toque na tela "Cupom utilizado" (nota 1–5, marcas e comentário opcionais) e seção "Satisfação e economia" no painel Tooru. Migration 0016 (0013–0015 reservadas para frentes paralelas).
+
+## Cortesias com cupons escolhidos, prazo e WhatsApp — 11/12/2026
+DEC-065: cortesia do painel Tooru pode liberar acesso completo (como antes) ou só cupons escolhidos, com prazo de uso próprio dentro da campanha, e ser enviada pelo WhatsApp do admin (wa.me com mensagem pronta e editável, sem API). Quem recebe vê só os cupons liberados e o prazo; comprar ou ativar presente transforma a cortesia limitada em acesso completo. Migration 0013.
+
+## Logo e Instagram do parceiro — 11/12/2026
+DEC-064: logo do parceiro no canto inferior direito das etiquetas, na tela da oferta e no card do cupom aberto; botão "Ver no Instagram" na oferta; painel aceita @perfil, perfil ou link do Instagram e grava só o nome do perfil (src/shared/instagram.ts). Sem migration.
+
 ## Documentação para produção — 11/12/2026
 Guia único de subida em produção (docs/14), operação, backup, rollback e incidentes (docs/12), roteiro de evidências da homologação (docs/11), workflow manual "Publicar PRODUÇÃO" (só `main`, frase de confirmação, segredos `PROD_*` no nível do repositório, marcador de Time Travel antes das migrations, chave de cifra enviada só na primeira vez, conferências só leitura e teste de fumaça) e seção `[env.production]` completa no `wrangler.toml` (domínio, `APP_ORIGIN`, observabilidade). README, estado atual, decisões, segurança, Asaas e guia de implementação atualizados. Removidos `infra/wrangler.*.example.toml` (substituídos pelas seções `[env.*]` do `wrangler.toml`; citavam R2, que o MVP não usa). Achado: no GitHub Free, segredos de *environment* param de funcionar em repositório privado; os segredos precisam ir para o nível do repositório antes da DEC-BASE-08.
 

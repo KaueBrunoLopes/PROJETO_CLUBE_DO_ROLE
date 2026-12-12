@@ -95,6 +95,18 @@ describe('compra e pagamento', () => {
     expect(await w.count("SELECT COUNT(*) n FROM entitlements WHERE purchase_id=?", purchaseId)).toBe(1);
   });
 
+  it('concilia compra antiga enquanto a edição está vigente', async () => {
+    const w = await world();
+    const payments = [{ id: 'pay_1', status: 'CONFIRMED', value: 120 }];
+    fakeAsaas(payments);
+    const { purchaseId } = await startPurchase(w.env, 'https://app', bob, 'edi_1', 'SELF');
+    await verifyPurchase(w.env, purchaseId);
+    await w.run('UPDATE purchases SET confirmed_at=?,updated_at=? WHERE id=?', w.t - 90 * DAY, w.t - 2 * DAY, purchaseId);
+    payments[0]!.status = 'CHARGEBACK_REQUESTED';
+    expect(await reconcile(w.env)).toBe(1);
+    expect(await w.count("SELECT COUNT(*) n FROM entitlements WHERE purchase_id=? AND status='SUSPENDED'", purchaseId)).toBe(1);
+  });
+
   it('chargeback suspende; disputa ganha reativa; estorno revoga', async () => {
     const w = await world();
     const payments: Array<Record<string, unknown>> = [{ id: 'pay_1', status: 'CONFIRMED', value: 120 }];

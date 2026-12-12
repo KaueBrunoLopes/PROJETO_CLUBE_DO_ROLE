@@ -53,7 +53,18 @@ test('assinante: distância na lista e Como chegar na oferta', async ({ browser 
   await page.getByRole('button', { name: 'Perto de mim' }).click();
   await expect(page.getByRole('heading', { name: 'Mais perto de você' })).toBeVisible();
   await expect(page.locator('.cr-orow').first()).toContainText('Bar da Lagoa');
+  const search = page.getByRole('searchbox', { name: 'Buscar parceiro ou benefício' });
+  await search.focus();
+  expect(await search.evaluate(el => getComputedStyle(el).outlineStyle)).toBe('none');
+  expect(await page.locator('.cr-search').evaluate(el => getComputedStyle(el).outlineStyle)).toBe('solid');
+  await search.blur();
+  await page.locator('.cr-orow').first().scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   await page.locator('.cr-orow').first().click();
+  await expect(page.getByRole('heading', { name: 'Bar da Lagoa' })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(page.getByRole('button', { name: 'Voltar' })).toBeInViewport();
   const go = page.getByRole('link', { name: 'Como chegar' }).first();
   await expect(go).toHaveAttribute('href', /destination=-20\.7935%2C-51\.712/);
   await expect(page.getByRole('link', { name: 'Waze' }).first()).toHaveAttribute('href', /waze\.com\/ul\?ll=-20\.7935%2C-51\.712/);

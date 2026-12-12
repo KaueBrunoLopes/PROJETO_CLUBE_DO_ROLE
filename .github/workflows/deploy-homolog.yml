@@ -28,6 +28,8 @@ jobs:
           ! grep -q 'PREENCHER_APOS_CRIAR' <(sed -n '/\[env.homolog\]/,/\[env.production\]/p' wrangler.toml) || { echo "Preencha o database_id de homologação no wrangler.toml"; exit 1; }
       - name: Permissões do token (diagnóstico)
         run: npx wrangler whoami || true
+      - name: Ponto de restauração da homologação
+        run: npx wrangler d1 time-travel info clube-role-homolog --env homolog
       - name: Migrations do banco de homologação
         run: npx wrangler d1 migrations apply clube-role-homolog --remote --env homolog
       - name: Publicar Worker de homologação
@@ -62,6 +64,11 @@ jobs:
           echo "Segredos já existentes: $(jq -r '[.result[]?.name] | join(", ")' "$RUNNER_TEMP/existing.json")"
           if ! jq -e '[.result[]?.name] | index("DATA_ENC_KEY")' "$RUNNER_TEMP/existing.json" >/dev/null && [ -z "$DATA_ENC_KEY" ]; then
             echo "DATA_ENC_KEY não encontrada no Worker; publicação interrompida para não criar outra chave."; rm -f "$RUNNER_TEMP/secrets.json"; exit 1
+          fi
+          # Preservar a chave existente mesmo se houver valor configurado no GitHub.
+          if jq -e '[.result[]?.name] | index("DATA_ENC_KEY") != null' "$RUNNER_TEMP/existing.json" >/dev/null; then
+            jq 'del(.DATA_ENC_KEY)' "$RUNNER_TEMP/secrets.json" > "$RUNNER_TEMP/secrets-safe.json"
+            mv "$RUNNER_TEMP/secrets-safe.json" "$RUNNER_TEMP/secrets.json"
           fi
           npx wrangler secret bulk "$RUNNER_TEMP/secrets.json" --env homolog
           rm -f "$RUNNER_TEMP/secrets.json" "$RUNNER_TEMP/existing.json"

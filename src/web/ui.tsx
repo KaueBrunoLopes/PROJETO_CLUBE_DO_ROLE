@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { message } from './api';
+import { LoadingMark } from './loading';
 
 /** Rota por hash (#/conta, #/parceiro...). Funciona em PWA e sem configuração de servidor. */
 export function useRoute(): string[] {
@@ -13,11 +14,19 @@ export const go = (path: string) => { window.location.hash = path; };
 /** Carrega dados com estado de carregando/erro e função de recarga. */
 export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   const [state, set] = useState<{ data?: T; error?: unknown; loading: boolean }>({ loading: true });
+  const seq = useRef(0);
   const reload = useCallback(() => {
-    set(s => ({ ...s, loading: true }));
-    fn().then(data => set({ data, loading: false }), error => set({ error, loading: false }));
+    const current = ++seq.current;
+    set(s => ({ ...s, loading: true, error: undefined }));
+    fn().then(
+      data => { if (seq.current === current) set({ data, loading: false }); },
+      error => { if (seq.current === current) set({ error, loading: false }); },
+    );
   }, deps);
-  useEffect(reload, [reload]);
+  useEffect(() => {
+    reload();
+    return () => { seq.current++; };
+  }, [reload]);
   return { ...state, reload };
 }
 
@@ -48,7 +57,7 @@ export function Shell({ children, nav, tone }: { children: ReactNode; nav?: Reac
     </div>
   );
 }
-export function Loading({ label = 'Carregando…' }: { label?: string }) { return <p className="muted" role="status">{label}</p>; }
+export function Loading({ label = 'Carregando…' }: { label?: string }) { return <LoadingMark label={label} />; }
 export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   if (!error) return null;
   return <div className="alert bad" role="alert">{typeof error === 'string' ? error : message(error)} {onRetry && <button className="link" onClick={onRetry}>Tentar de novo</button>}</div>;
