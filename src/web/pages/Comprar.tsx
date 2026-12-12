@@ -171,7 +171,7 @@ export function CompraStatus({ id }: { id: string }) {
         </>}
         {p?.status === 'REVIEW' && <p className="cr-alert">Recebemos seu pagamento e ele está em análise. Entraremos em contato por e-mail.</p>}
         {p?.status === 'REFUNDED' && <p role="status" className="cr-alert">Compra reembolsada. Confira os detalhes na sua conta.</p>}
-        {err && <p role="status" className="cr-alert">Não conseguimos consultar o pagamento agora. {paused ? 'Confira novamente quando quiser.' : 'Vamos tentar novamente. Não pague outra vez.'}</p>}
+        {!!err && <p role="status" className="cr-alert">Não conseguimos consultar o pagamento agora. {paused ? 'Confira novamente quando quiser.' : 'Vamos tentar novamente. Não pague outra vez.'}</p>}
         {(paused || !!err) && <button className="cr-btn cr-btn-quiet" onClick={() => setAttempt(n => n + 1)}>Consultar novamente</button>}
         {!ok && <a className="cr-link" href="#/conta/compras">Ver compras e pagamentos</a>}
         {!ok && <a className="cr-link" href="#/">Dúvidas e contato do clube</a>}
