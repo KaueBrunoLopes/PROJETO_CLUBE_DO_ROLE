@@ -2,6 +2,13 @@ import { expect, test } from '@playwright/test';
 
 test('desktop: venda e login sem overflow; carregamento visual centralizado', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  // O teste administrativo cria uma segunda cidade sem campanha. Isolar a
+  // cidade da fixture neste teste de layout, sem mudar a regra comercial da venda.
+  await page.route('**/api/public/cities', async route => {
+    const response = await route.fetch();
+    const data = await response.json() as { cities: Array<{ slug: string }> };
+    await route.fulfill({ response, json: { ...data, cities: data.cities.filter(city => city.slug === 'tres-lagoas') } });
+  });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /Seu rolê com desconto/ })).toBeVisible();
   await expect(page.locator('.cr-price')).toBeVisible();
