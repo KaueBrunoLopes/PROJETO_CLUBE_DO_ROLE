@@ -35,7 +35,10 @@ test('venda: prova ao vivo, parcelas, sem bloco de retorno por uso, economia est
   // Até 5 tickets aparecem direto; com 3, não há "Ver todos".
   await expect(page.getByRole('button', { name: /Ver todos/ })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Instagram de Cantina Exemplo (fictício)' })).toHaveAttribute('href', 'https://www.instagram.com/cantinaexemplo/');
-  // Um só botão sol visível: a barra fixa só aparece quando o cartão de preço sai da tela.
+  // A abertura da FAQ acima desloca a página. Volta explicitamente ao preço
+  // antes de conferir a regra de visibilidade da barra fixa.
+  await page.locator('.cr-price').scrollIntoViewIfNeeded();
+  await expect(page.locator('.cr-price')).toBeInViewport();
   await expect(page.getByRole('region', { name: 'Comprar acesso' })).toHaveCount(0);
   await page.getByRole('heading', { name: 'Dúvidas frequentes' }).scrollIntoViewIfNeeded();
   await expect(page.getByRole('region', { name: 'Comprar acesso' })).toBeVisible();
