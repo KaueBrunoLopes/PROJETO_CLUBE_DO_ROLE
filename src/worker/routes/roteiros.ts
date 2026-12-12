@@ -140,10 +140,10 @@ export async function adminSuggest({ env, request, auth }: Ctx) {
   const cityId = await resolveCity(env, i.city);
   await rateLimit(env.DB, `roteiro-ia:${auth.user.id}`, 10, 3600000);
   const cs = await cityCoupons(env, cityId);
-  if (cs.length < 2) fail(422, 'NOT_ENOUGH_OFFERS');
+  if (cs.length < 2 || new Set(cs.map(c => c.partner_id)).size < 2) fail(422, 'NOT_ENOUGH_OFFERS');
   const existing = (await env.DB.prepare("SELECT title FROM roteiros WHERE city_id=? AND status!='ARCHIVED' ORDER BY created_at DESC LIMIT 15").bind(cityId).all<{ title: string }>()).results.map(r => r.title);
-  const { drafts, source } = await suggest(env, cs, i, existing);
-  if (!drafts.length) fail(422, source === 'IA' ? 'AI_EMPTY' : 'AUTO_EMPTY');
+  const { drafts, source, fallback } = await suggest(env, cs, i, existing);
+  if (!drafts.length) fail(422, i.modo === 'ia' ? 'AI_EMPTY' : 'AUTO_EMPTY');
   const t = now();
   const ids: string[] = [];
   const stmts: D1PreparedStatement[] = [];
@@ -154,7 +154,7 @@ export async function adminSuggest({ env, request, auth }: Ctx) {
   });
   stmts.push(auditStmt(env.DB, auth.user.id, 'ROTEIRO_SUGGEST', 'roteiro', null, { city: cityId, source, count: drafts.length, tema: i.tema ?? null }));
   await env.DB.batch(stmts);
-  return json({ ids, source, ai: await aiStatus(env, await perCallMax(env, cityId)) });
+  return json({ ids, source, fallback: !!fallback, ai: await aiStatus(env, await perCallMax(env, cityId)) });
 }
 
 export async function adminAiSettings({ env, request, auth }: Ctx) {

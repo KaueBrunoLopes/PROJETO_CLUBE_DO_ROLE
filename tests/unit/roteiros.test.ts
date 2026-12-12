@@ -164,3 +164,54 @@ describe('IA dentro da cota gratuita', () => {
     expect(ai.calls).toHaveLength(1);
   });
 });
+
+describe('IA: respostas reais variáveis e recuperação', () => {
+  it('aceita respostas estruturadas, arrays e itens nulos, sem inventar cupons', async () => {
+    const w = await cidade();
+    const cs = await cityCoupons(w.env, 'cty_tl');
+    expect(parseAi(JSON.stringify({ roteiros: [null, { titulo: 'Dois locais', cupons: [null, { n: 1 }, { n: 2 }] }] }), cs)).toHaveLength(1);
+    expect(parseAi(JSON.stringify([{ titulo: 'Dois locais', cupons: [{ n: 1 }, { n: 2 }] }]), cs)).toHaveLength(1);
+  });
+  it('repete uma vez em modo JSON simples e grava somente rascunho válido de IA', async () => {
+    const w = await cidade();
+    const calls: Record<string, unknown>[] = [];
+    w.env.AI = { run: async (_model, input) => {
+      calls.push(input);
+      return calls.length === 1 ? { response: '' } : { response: { roteiros: [{ titulo: 'Rolê em dupla', ocasiao: 'casal', cupons: [{ n: 1 }, { n: 2 }] }] }, usage: { prompt_tokens: 300, completion_tokens: 100 } };
+    } };
+    const result = await admin(w, 'POST', 'roteiros/sugerir', { city: 'cty_tl', count: 1, modo: 'ia' });
+    expect(result.status).toBe(200);
+    expect(result.body).toMatchObject({ source: 'IA', fallback: false });
+    expect(calls).toHaveLength(2);
+    expect(calls[1]?.response_format).toEqual({ type: 'json_object' });
+    expect((await aiUsageToday(w.env)).calls).toBe(2);
+    expect((await member(w)).body.roteiros).toEqual([]);
+  });
+  it('usa alternativa automática identificada, sem publicar, quando as duas respostas são inválidas', async () => {
+    const w = await cidade();
+    const ai = fakeAi('{}');
+    w.env.AI = ai.binding;
+    const result = await admin(w, 'POST', 'roteiros/sugerir', { city: 'cty_tl', count: 1, modo: 'ia' });
+    expect(result.status).toBe(200);
+    expect(result.body).toMatchObject({ source: 'AUTO', fallback: true });
+    expect(ai.calls).toHaveLength(2);
+    expect(await w.db.prepare("SELECT source,status,ai_model FROM roteiros").first()).toEqual({ source: 'AUTO', status: 'DRAFT', ai_model: null });
+    expect((await member(w)).body.roteiros).toEqual([]);
+  });
+  it('não chama novamente se a reserva da segunda tentativa ultrapassar o orçamento', async () => {
+    const w = await cidade();
+    const ai = fakeAi('{}', { prompt_tokens: 3000, completion_tokens: 900 });
+    w.env.AI = ai.binding;
+    await admin(w, 'POST', 'roteiros/ia', { enabled: true, budget: 300 });
+    const result = await admin(w, 'POST', 'roteiros/sugerir', { city: 'cty_tl', count: 1, modo: 'ia' });
+    expect(result.body).toMatchObject({ source: 'AUTO', fallback: true });
+    expect(ai.calls).toHaveLength(1);
+    expect((await aiUsageToday(w.env)).neurons).toBeLessThanOrEqual(300);
+  });
+  it('conserva a reserva quando não há informação de consumo', async () => {
+    const w = await cidade();
+    w.env.AI = { run: async () => ({ response: '' }) };
+    await runAi(w.env, [{ role: 'user', content: 'oi' }], { maxTokens: 900 });
+    expect((await aiUsageToday(w.env)).neurons).toBeGreaterThan(180);
+  });
+});

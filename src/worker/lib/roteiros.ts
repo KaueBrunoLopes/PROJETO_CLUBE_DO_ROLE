@@ -4,6 +4,7 @@ import { describeBenefit, type OfferType } from '../../shared/offers';
 import { describeDays, formatMinutes } from '../../shared/schedule';
 import { OCASIOES, isOcasiao, type Ocasiao } from '../../shared/roteiros';
 import { runAi } from './ia';
+import { ApiError } from './http';
 
 /** Cupom da cidade como contexto para montar roteiros (só o que o cliente já vê no app; nada de dado pessoal). */
 export type CupomCtx = {
@@ -40,7 +41,7 @@ const SYSTEM = [
   'Título curto e chamativo (até 60 caracteres), em português do Brasil, sem emoji. NÃO escreva valores em reais nem porcentagens: o sistema calcula a economia.',
   'Subtítulo: uma frase (até 120 caracteres) dizendo o que fazer. Nota de cada cupom: até 4 palavras (ex.: "Jantar", "Sobremesa").',
   `Ocasião: uma de ${OCASIOES.join(', ')}.`,
-  'Responda só com JSON no formato {"roteiros":[{"titulo":"","subtitulo":"","ocasiao":"","cupons":[{"n":1,"nota":""}]}]}.',
+  'Responda só com JSON no formato {"roteiros":[{"titulo":"Noite a dois","subtitulo":"Jantar e sobremesa","ocasiao":"casal","cupons":[{"n":1,"nota":"Jantar"},{"n":2,"nota":"Sobremesa"}]}]}. Os números do exemplo são ilustrativos; use os cupons reais da lista.',
 ].join('\n');
 
 export const AI_SCHEMA = {
@@ -66,7 +67,7 @@ export function aiMessages(cs: CupomCtx[], count: number, tema: string | null, e
     `Cupons disponíveis (número | parceiro | categoria | oferta | benefício | economia | quando | regras | bairro):`,
     couponLines(cs),
     '',
-    `Monte ${count} roteiros diferentes entre si.`,
+    `Monte até ${count} roteiros diferentes entre si. Se não houver tantas combinações válidas, devolva menos; nunca invente cupons.`,
     tema ? `Tema pedido pelo administrador: ${tema}` : 'Varie as ocasiões (casal, família, amigos, só pra você, fim de semana).',
     existing.length ? `Evite repetir estes títulos já usados: ${existing.slice(0, 15).join('; ')}` : '',
   ].filter(Boolean).join('\n');
@@ -80,19 +81,24 @@ const semValor = (s: string) => s.replace(/\s*(economizando|economize|com)?\s*R\
 /** Confere a resposta da IA: só cupons da lista, parceiros diferentes, 2 a 4 por roteiro; descarta o que não fecha. */
 export function parseAi(text: string, cs: CupomCtx[]): Draft[] {
   let raw: unknown;
-  const m = text.match(/\{[\s\S]*\}/);
-  try { raw = JSON.parse(m ? m[0] : text); } catch { return []; }
-  const list = (raw as { roteiros?: unknown })?.roteiros;
+  // Aceita JSON estruturado ou cercado por Markdown; um array direto também é válido.
+  try { raw = JSON.parse(text); } catch {
+    const m = text.match(/\{[\s\S]*\}/);
+    try { raw = m ? JSON.parse(m[0]) : null; } catch { return []; }
+  }
+  const list = Array.isArray(raw) ? raw : (raw as { roteiros?: unknown })?.roteiros;
   if (!Array.isArray(list)) return [];
   const out: Draft[] = [];
   for (const r of list.slice(0, 8)) {
+    if (!r || typeof r !== 'object') continue;
     const x = r as { titulo?: unknown; subtitulo?: unknown; ocasiao?: unknown; cupons?: unknown };
     const title = semValor(clean(x.titulo, 80));
     if (title.length < 3 || !Array.isArray(x.cupons)) continue;
     const seenPartner = new Set<string>();
     const items: Draft['items'] = [];
     for (const c of x.cupons as Array<{ n?: unknown; nota?: unknown }>) {
-      const n = Number(c?.n);
+      if (!c || typeof c !== 'object') continue;
+      const n = Number(c.n);
       const cp = Number.isInteger(n) ? cs[n - 1] : undefined;
       if (!cp || seenPartner.has(cp.partner_id)) continue;
       seenPartner.add(cp.partner_id);
@@ -152,8 +158,20 @@ export const SuggestInput = z.object({
 });
 
 /** Pede à IA (ou à regra automática) e devolve rascunhos já conferidos. */
-export async function suggest(env: Env, cs: CupomCtx[], i: z.infer<typeof SuggestInput>, existing: string[]): Promise<{ drafts: Draft[]; source: 'IA' | 'AUTO' }> {
+export async function suggest(env: Env, cs: CupomCtx[], i: z.infer<typeof SuggestInput>, existing: string[]): Promise<{ drafts: Draft[]; source: 'IA' | 'AUTO'; fallback?: boolean }> {
   if (i.modo === 'auto') return { drafts: autoSuggest(cs, i.count, existing), source: 'AUTO' };
-  const text = await runAi(env, aiMessages(cs, i.count, i.tema ?? null, existing), { maxTokens: AI_MAX_OUTPUT, jsonSchema: AI_SCHEMA });
-  return { drafts: parseAi(text, cs).slice(0, i.count), source: 'IA' };
+  const messages = aiMessages(cs, i.count, i.tema ?? null, existing);
+  // Uma nova tentativa somente se o formato ou conteúdo não servir. Cada chamada passa pela reserva atômica da cota.
+  for (const retry of [false, true]) {
+    try {
+      const text = await runAi(env, messages, { maxTokens: AI_MAX_OUTPUT, ...(retry ? { jsonObject: true } : { jsonSchema: AI_SCHEMA }) });
+      const drafts = parseAi(text, cs).slice(0, i.count);
+      if (drafts.length) return { drafts, source: 'IA' };
+    } catch (e) {
+      if (!(e instanceof ApiError) || (e.code !== 'AI_FORMAT' && !(retry && e.code === 'AI_QUOTA'))) throw e;
+      if (retry) break;
+    }
+  }
+  // Alternativa já existente, sem custo de IA. Nunca rotular sugestão automática como gerada pelo modelo.
+  return { drafts: autoSuggest(cs, i.count, existing), source: 'AUTO', fallback: true };
 }

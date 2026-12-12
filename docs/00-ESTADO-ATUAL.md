@@ -53,3 +53,6 @@ Revisar e validar o candidato do PR #25, fechar as evidências de docs/11 na hom
 | Data | SHA | Execução | Marcador Time Travel | Resultado | Autorizado por |
 |---|---|---|---|---|---|
 | — | — | — | — | nenhuma publicação | — |
+
+## Ajuste de IA — 12/12/2026
+Relato de AI_EMPTY em homologação: resposta sem roteiro aceito. Resposta real do provedor não foi capturada; correção defensiva e testes simulados em candidato, aguardando CI, publicação autorizada e reteste real. A limpeza de URL passou no CI 48964000742; ainda não publicada junto a este ajuste.

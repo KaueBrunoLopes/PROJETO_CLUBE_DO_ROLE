@@ -54,7 +54,7 @@ type Message = { role: 'system' | 'user'; content: string };
  * Uma chamada ao modelo, com a cota conferida antes (pelo pior caso: entrada estimada + todo o máximo de saída) e o consumo
  * real gravado depois (pelos tokens que a Cloudflare devolve; sem eles, fica o pior caso). Recusa com 429 AI_QUOTA.
  */
-export async function runAi(env: Env, messages: Message[], opts: { maxTokens: number; jsonSchema?: Record<string, unknown>; t?: number }): Promise<string> {
+export async function runAi(env: Env, messages: Message[], opts: { maxTokens: number; jsonSchema?: Record<string, unknown>; jsonObject?: boolean; t?: number }): Promise<string> {
   const t = opts.t ?? now();
   if (!env.AI) fail(503, 'AI_UNAVAILABLE');
   const s = await aiSettings(env);
@@ -71,23 +71,29 @@ export async function runAi(env: Env, messages: Message[], opts: { maxTokens: nu
   let out: unknown;
   try {
     out = await env.AI!.run(AI_MODEL, {
-      messages, max_tokens: opts.maxTokens, temperature: 0.6,
-      ...(opts.jsonSchema ? { response_format: { type: 'json_schema', json_schema: opts.jsonSchema } } : {}),
+      messages, max_tokens: opts.maxTokens, temperature: opts.jsonObject ? 0.2 : 0.4,
+      ...(opts.jsonSchema ? { response_format: { type: 'json_schema', json_schema: opts.jsonSchema } } : opts.jsonObject ? { response_format: { type: 'json_object' } } : {}),
     });
   } catch (e) {
-    // Falhou na Cloudflare: devolve a reserva (a chamada não foi cobrada) e informa o motivo.
-    await env.DB.prepare("UPDATE infra_counters SET n=MAX(0,n-?) WHERE day=? AND key='ai_neurons'").bind(worst, d).run();
     const msg = String((e as Error)?.message ?? e);
-    fail(502, /limit|quota|neuron|429|4006/i.test(msg) ? 'AI_QUOTA_CLOUDFLARE' : 'AI_FAILED', msg.slice(0, 200));
+    const quota = /quota|neuron|429|4006/i.test(msg);
+    // Só devolve a reserva se a cota do provedor recusou a execução. Em falha incerta,
+    // mantém o pior caso para não arriscar cobrança; não expõe texto do provedor.
+    if (quota) await env.DB.prepare("UPDATE infra_counters SET n=MAX(0,n-?) WHERE day=? AND key='ai_neurons'").bind(worst, d).run();
+    else await env.DB.prepare("INSERT INTO infra_counters(day,key,n) VALUES(?,'ai_calls',1) ON CONFLICT(day,key) DO UPDATE SET n=n+1").bind(d).run();
+    if (!quota && /json mode|json schema|response_format|structured output/i.test(msg)) fail(502, 'AI_FORMAT');
+    fail(quota ? 429 : 502, quota ? 'AI_QUOTA_CLOUDFLARE' : 'AI_FAILED');
   }
-  const o = out as { response?: unknown; usage?: { prompt_tokens?: number; completion_tokens?: number } };
-  const text = typeof o.response === 'string' ? o.response : o.response !== undefined ? JSON.stringify(o.response) : '';
-  const real = o.usage?.prompt_tokens !== undefined && o.usage.completion_tokens !== undefined
-    ? neuronsFor(AI_MODEL, o.usage.prompt_tokens, o.usage.completion_tokens)
-    : neuronsFor(AI_MODEL, inTok, estimateTokens(text.length));
+  const o = (out ?? {}) as { response?: unknown; result?: { response?: unknown; usage?: { prompt_tokens?: number; completion_tokens?: number } }; choices?: Array<{ message?: { content?: unknown } }>; roteiros?: unknown; usage?: { prompt_tokens?: number; completion_tokens?: number } };
+  const payload = typeof out === 'string' || Array.isArray(out) ? out : o.response ?? o.result?.response ?? o.choices?.[0]?.message?.content ?? (Array.isArray(o.roteiros) ? { roteiros: o.roteiros } : undefined);
+  const text = typeof payload === 'string' ? payload : payload != null ? JSON.stringify(payload) : '';
+  const usage = o.usage ?? o.result?.usage;
+  const real = typeof usage?.prompt_tokens === 'number' && typeof usage?.completion_tokens === 'number' && Number.isFinite(usage.prompt_tokens) && Number.isFinite(usage.completion_tokens) && usage.prompt_tokens >= 0 && usage.completion_tokens >= 0
+    ? neuronsFor(AI_MODEL, usage.prompt_tokens, usage.completion_tokens)
+    : worst;
   await env.DB.batch([
     // Acerta a reserva para o consumo real (nunca abaixo de zero) e conta a chamada.
-    env.DB.prepare("UPDATE infra_counters SET n=MAX(0,n-?+?) WHERE day=? AND key='ai_neurons'").bind(worst, Math.min(real, worst * 2), d),
+    env.DB.prepare("UPDATE infra_counters SET n=MAX(0,n-?+?) WHERE day=? AND key='ai_neurons'").bind(worst, real, d),
     env.DB.prepare("INSERT INTO infra_counters(day,key,n) VALUES(?,'ai_calls',1) ON CONFLICT(day,key) DO UPDATE SET n=n+1").bind(d),
   ]);
   return text;

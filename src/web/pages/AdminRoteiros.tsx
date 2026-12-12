@@ -42,8 +42,12 @@ export function AdminRoteiros() {
   const d = l.data;
   const sugerir = async (modo: 'ia' | 'auto') => {
     setMsg('');
-    const r = await a.run(() => post<{ ids: string[]; source: string }>('/api/admin/roteiros/sugerir', { city, count, tema: tema || null, modo }));
-    if (r) { setMsg(`${r.ids.length} rascunho(s) criado(s). Revise, edite se quiser e publique.`); l.reload(); }
+    const r = await a.run(() => post<{ ids: string[]; source: string; fallback?: boolean }>('/api/admin/roteiros/sugerir', { city, count, tema: tema || null, modo }));
+    if (r) setMsg(r.fallback
+      ? `A IA não encontrou uma combinação válida. Criamos ${r.ids.length} rascunho(s) por sugestão automática, sem garantir o tema solicitado. Revise antes de publicar.`
+      : `${r.ids.length} rascunho(s) criado(s). Revise, edite se quiser e publique.`);
+    // A cota pode ter sido consumida mesmo se não houve roteiro.
+    l.reload();
   };
   const status = async (r: Roteiro, s: Roteiro['status']) => { if (await a.run(() => post(`/api/admin/roteiros/${r.id}/status`, { status: s }))) l.reload(); };
   const apagar = async (r: Roteiro) => { if (window.confirm(`Apagar o rascunho "${r.title}"?`) && await a.run(() => del(`/api/admin/roteiros/${r.id}`))) l.reload(); };

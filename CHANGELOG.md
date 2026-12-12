@@ -1,4 +1,7 @@
 # Histórico
+## Robustez da IA de roteiros — 12/12/2026
+AI_EMPTY: validação defensiva de formatos, uma segunda tentativa em JSON simples sob a mesma cota, alternativa automática identificada como AUTO, mensagens legíveis e recarga do consumo. Mantém rascunhos e aprovação manual; sem migration. Falhas de consumo incerto mantêm a reserva.
+
 ## URLs limpas — 12/12/2026
 Remoção automática de parâmetros de rastreamento conhecidos na entrada e nas rotas hash, sem reload; preserva parâmetros funcionais, estado do histórico e rotas. Não altera callbacks de API nem integrações financeiras.
 
