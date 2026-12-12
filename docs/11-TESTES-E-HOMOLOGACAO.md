@@ -47,3 +47,9 @@ Os testes locais não substituem o D1 real nem o Asaas sandbox: por isso a seç�
 ## 3. Publicações em homologação
 
 O registro detalhado de cada publicação (data, SHA, execução e migrations) fica em [docs/00](00-ESTADO-ATUAL.md). Toda publicação é manual (Actions → "Publicar homologação") e só com o OK do proprietário.
+
+## 4. Ensaio de capacidade do lançamento (P8)
+
+Teste controlado solicitado pelo proprietário: 10, 30 e 100 visitantes HTTP concorrentes, apenas na homologação fixa, máximo de 140 jornadas sintéticas, sem cookies, POST, pagamentos, resgates ou alteração de dados. Simula HTML, até dois bundles iniciais, retrato, cidades/edições, catálogo, configuração, sessão anônima (401 esperado), e até uma imagem local de parceiro. Não representa navegador completo, acesso autenticado, rede móvel, pico de compras nem escrita do contador de visitas. Mede p50/p95, erros, status, bytes e duração, sem registrar conteúdo/PII. Timeout de 10s por requisição; interrompe escalada se houver falha, p95 de API acima de 2s ou p95 de jornada acima de 6s (metas técnicas provisórias, não SLA). Health antes/depois. Sem retry nem aumento ilimitado.
+
+Executar `node scripts/load-homolog.mjs` de ambiente com internet e autorização; alternativamente, aplicar a etiqueta `teste-carga-homolog-100` ao PR #25 na branch integrada (workflow só por evento explícito de etiqueta, sem segredos, deploy ou execução em PR externo). Remover a etiqueta para novo ensaio autorizado. Registrar execução, SHA publicado, resultados e limites aqui; não aprovar gate antes de evidência. Ambiente local do assistente sem DNS externo; resultado remoto ainda pendente.

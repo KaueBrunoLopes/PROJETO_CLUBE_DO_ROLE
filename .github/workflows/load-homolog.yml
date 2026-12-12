@@ -1,0 +1,24 @@
+name: Carga controlada homologação (100 visitantes)
+on:
+  pull_request:
+    types: [labeled]
+permissions:
+  contents: read
+concurrency:
+  group: carga-controlada-homolog
+  cancel-in-progress: false
+jobs:
+  carga:
+    if: github.repository == 'KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE' && github.event.pull_request.number == 25 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'integration/homolog-consolidada-2026-12-11' && github.event.label.name == 'teste-carga-homolog-100'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Simular 10, 30 e 100 visitantes em homologação (somente GET)
+        run: node scripts/load-homolog.mjs
