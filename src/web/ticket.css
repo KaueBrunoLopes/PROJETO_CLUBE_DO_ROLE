@@ -131,3 +131,18 @@ button.tk:focus-visible { outline: 3px solid var(--ceu); outline-offset: 6px; }
 /* página de vendas: foto no lugar das iniciais (DEC-056) */
 .vd-foto { object-fit: cover; background: var(--linha); }
 .admin-foto.logo { width: 120px; aspect-ratio: 1; object-fit: contain; border-radius: 50%; background: var(--papel, #fff); padding: 8px; box-sizing: border-box; }
+
+/* logo do parceiro no ticket (DEC-064): selo redondo no canto inferior direito do corpo; no ticket grande, ao lado do nome */
+.tk-plogo { width: 40px; height: 40px; border-radius: 50%; object-fit: contain; background: var(--giz); border: var(--borda-fina); padding: 3px; box-sizing: border-box; flex: none; }
+.tk.mini .tk-corpo.com-logo { position: relative; }
+.tk.mini .tk-plogo { position: absolute; right: 10px; bottom: 10px; transform: rotate(-6deg); }
+.tk.mini .tk-corpo.com-logo .tk-txt .tags, .tk.mini .tk-corpo.com-logo .tk-txt .meta, .tk.mini .tk-corpo.com-logo .tk-txt > .tk-carimbo { margin-right: 44px; }
+.tk.mini .tk-corpo.com-logo .tk-txt { padding-bottom: 14px; }
+.tk.mini.rasgado .tk-plogo { filter: grayscale(.35); }
+.tk-cab { flex-direction: row; align-items: center; gap: 12px; }
+.tk-cab-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tk-plogo.grande { width: 56px; height: 56px; padding: 4px; transform: rotate(-4deg); }
+/* tela da oferta: logo ao lado do nome do parceiro */
+.cr-oferta-nome { display: flex; align-items: center; gap: 12px; padding-right: 110px; }
+.cr-oferta-nome .tk-plogo { width: 56px; height: 56px; padding: 4px; }
+a.cr-chip.cr-chip-ig { background: var(--spray); color: var(--giz); }

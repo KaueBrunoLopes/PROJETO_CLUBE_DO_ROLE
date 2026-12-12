@@ -19,6 +19,7 @@ import { adminInfraRoute } from './admin-infra';
 import * as CL from './admin-clientes';
 import { exportWaitlist, getSaleSettings, notifyWaitlist, setSaleSettings } from './venda';
 import { deletePartnerLead, exportPartnerLeads, listPartnerLeads, setPartnerLeadStatus } from './parceria';
+import { instagramHandle } from '../../shared/instagram';
 
 type Ctx = { env: Env; request: Request; auth: Auth; url: URL };
 const DateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -133,7 +134,10 @@ const PartnerInput = z.object({
 async function savePartner({ env, request, auth }: Ctx, id?: string) {
   const i = await body(request, PartnerInput);
   const pid = id ?? newId('ptn');
-  const vals = [i.name, i.categoryId, i.description ?? null, i.instagram ?? null, i.site ?? null, i.contactName ?? null, i.contactPhone ?? null, i.contactEmail ?? null, i.active ? 1 : 0, i.extRef || null];
+  // DEC-064: aceita @perfil, perfil ou o link; grava só o nome do perfil.
+  const ig = i.instagram ? instagramHandle(i.instagram) : null;
+  if (i.instagram && !ig) fail(400, 'INSTAGRAM_INVALID');
+  const vals = [i.name, i.categoryId, i.description ?? null, ig, i.site ?? null, i.contactName ?? null, i.contactPhone ?? null, i.contactEmail ?? null, i.active ? 1 : 0, i.extRef || null];
   if (id) await env.DB.prepare('UPDATE partners SET name=?,category_id=?,description=?,instagram=?,site=?,contact_name=?,contact_phone=?,contact_email=?,active=?,ext_ref=?,updated_at=? WHERE id=?').bind(...vals, now(), id).run();
   else await env.DB.prepare('INSERT INTO partners(name,category_id,description,instagram,site,contact_name,contact_phone,contact_email,active,ext_ref,id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(...vals, pid, now(), now()).run();
   await audit(env.DB, auth.user.id, id ? 'PARTNER_UPDATED' : 'PARTNER_CREATED', 'partner', pid);
@@ -352,7 +356,7 @@ async function importCatalog({ env, request, auth }: Ctx) {
     if (!cat) return err('Parceiros', row, `categoria "${s(r['categoria'])}" não existe`);
     const id = existingPartners.get(ref) ?? newId('ptn');
     partnerRefs.set(ref, { id, isNew: !existingPartners.has(ref) });
-    P.push({ id, isNew: !existingPartners.has(ref), ref, v: [name, cat!.id, s(r['descricao_curta']).slice(0, 300) || null, s(r['instagram']) || null, s(r['site']) || null, s(r['responsavel_nome']) || null, s(r['responsavel_telefone']) || null, s(r['responsavel_email']) || null, yes(r['ativo']) ? 1 : 0] });
+    P.push({ id, isNew: !existingPartners.has(ref), ref, v: [name, cat!.id, s(r['descricao_curta']).slice(0, 300) || null, instagramHandle(s(r['instagram'])), s(r['site']) || null, s(r['responsavel_nome']) || null, s(r['responsavel_telefone']) || null, s(r['responsavel_email']) || null, yes(r['ativo']) ? 1 : 0] });
   });
   const locRefs = new Map<string, { id: string; partnerRef: string; cityId: string }>();
   const L: { id: string; isNew: boolean; ref: string; v: unknown[]; geo?: { url: string; lat: number | null; lng: number | null } }[] = [];
