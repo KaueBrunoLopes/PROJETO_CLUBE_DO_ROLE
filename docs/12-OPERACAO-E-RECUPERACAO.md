@@ -33,7 +33,7 @@ A rotina agendada roda a cada 5 minutos: processa a caixa de entrada do Asaas, c
 
 ## 3. Restauração (ensaiar em homologação antes da produção)
 
-**Ensaio obrigatório (gate P8, docs/10):**
+**Ensaio obrigatório (gate P8, docs/10):** começar por cópia isolada e dados fictícios; os comandos remotos abaixo são referências e só executar restore sobre a homologação ativa com autorização específica, manutenção, drenagem e plano de reconciliação. Marcador registrado em deploy não é ensaio de restauração.
 1. `npx wrangler d1 time-travel info clube-role-homolog --env homolog` e anotar o marcador.
 2. Fazer uma alteração visível pelo painel de homologação (por exemplo, renomear uma categoria).
 3. `npx wrangler d1 time-travel restore clube-role-homolog --env homolog --bookmark=<marcador>`.
@@ -63,7 +63,7 @@ As migrations são **aditivas** (só criam tabelas e colunas), então a versão 
 
 | Situação | O que fazer |
 |---|---|
-| Asaas parou de mandar eventos (fila interrompida) | Reativar a fila no Asaas. O reconciliador já consulta as compras pendentes a cada 5 min, então ninguém perde o acesso; conferir **Compras** depois. |
+| Asaas parou de mandar eventos (fila interrompida) | Reativar a fila no Asaas. O reconciliador consulta compras locais conhecidas na janela configurada a cada 5 min; conferir **Compras**, eventos e pagamentos externos. Não garante reconstrução de compra apagada nem recuperação ilimitada. |
 | Pagamento confirmado sem acesso | **Compras → Conferir no Asaas** na compra. Se o status for REVIEW, ler o motivo (valor divergente, edição encerrada) e decidir: liberar ou reembolsar. |
 | Contestação de cartão | Automático (DEC-025): o acesso fica suspenso; volta se o clube ganhar e é revogado se perder. Responder a disputa no Asaas. |
 | Login por código não chega | Resend: domínio continua **Verified**? Limite diário atingido (Uso e limites)? Google continua disponível como alternativa. |

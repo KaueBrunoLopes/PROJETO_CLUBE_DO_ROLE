@@ -1,70 +1,84 @@
-# Estado atual
+# Estado atual — ponto único de retomada
 
-Data: 11/12/2026 · Etapa: **construção do MVP em homologação (P3 a P7), preparando P8 e P9** · Produção: **não implantada, sem autorização**.
+**Checkpoint verificado: 12/12/2026.** P0–P2 concluídas; P3–P7 implementadas no candidato integrado, com gates finais ainda abertos; P8 em andamento antecipado; P9 não iniciada. Produção não autorizada. O calendário aprovado permanece em docs/10. Não recomeçar a entrevista nem reconstruir o MVP.
 
-## Onde está cada coisa
+## 1. Retomar por aqui
 
-| Item | Situação |
+1. Ler AGENTS.md, este documento, docs/01, docs/10, docs/11 e docs/14. Consultar integralmente em ambiente restrito `Clube_de_Descontos_Prompt_Mestre_V3.md` e `Clube_de_Descontos_Documentacao_Conceitual_V2.md`, a especificação aprovada do MVP, o registro privado DECISOES.md e revisões posteriores. A documentação pública não substitui as decisões privadas. Não reabrir decisões aprovadas.
+2. Consultar o PR #25 e seu head real antes de agir; comparar com o SHA publicado abaixo. Não presumir que a main seja o sistema atualizado.
+3. Verificar gates, evidências e pendências; executar tarefas autorizadas e seguras autonomamente. Se faltar acesso, registrar o passo manual indispensável. Não inventar testes nem executar deploy, migration remota, cobrança real, restauração ou merge de liberação sem autorização.
+
+## 2. Referências verificadas
+
+| Item | Estado |
 |---|---|
-| Branch de trabalho | `claude/project-thread-ce5dcv` (recebe os PRs de funcionalidade; vai para a `main` antes da produção) |
-| Homologação | `https://clube-role-homolog.kbl-empresas.workers.dev`, Asaas sandbox, Resend, Turnstile. Última publicação confirmada: 12/12/2026 11:58 UTC, SHA `be3a1172d168852dec3e9c48077f8925cec97f20`, execução 48971413439 (#35), sem migrations pendentes; CI 48970990289 aprovado (222 testes) |
-| Produção | não existe. Roteiro completo em [docs/14](14-SUBIDA-EM-PRODUCAO.md); workflow "Publicar PRODUÇÃO" pronto, nunca executado |
-| Repositório | público até antes do lançamento (DEC-BASE-08); passos para privatizar em docs/14, seção 6 |
-| Decisões | estruturais e de design em [docs/01](01-DECISOES.md); comerciais (DEC-001 em diante) fora do Git, por o repositório ser público |
-| Especificação do MVP | aprovada pelo proprietário em 10/12/2026 (gate P2) |
-| Calendário | construção até 24/12, homologação 26–31/12, produção 02–04/01 **só com autorização explícita**, abertura 05/01/2027 (docs/10) |
+| Repositório | [KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE), público por DEC-BASE-08; privatizar antes do lançamento |
+| Branch de continuidade | `integration/homolog-consolidada-2026-12-11`; [PR #25](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/pull/25), draft, base `claude/project-thread-ce5dcv` |
+| Último SHA de aplicação publicado | `a4717c8be632a4166bef0b4314f8c913d330d6de` |
+| CI desse SHA | [#99 — 48973065614](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/actions/runs/48973065614), success |
+| Deploy homolog | [#36 — 48975615667](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/actions/runs/48975615667), success em 12/12, 12:44 UTC; Worker `a7768d3a-4e8a-44bb-84bc-ddb7a65dbd89`; health ok/homolog |
+| Main | `b35f1301754a956da1c93389ef3caffd94b305f5`, não contém o candidato integrado. Tem workflow de homologação de entrada/stub; selecionar a branch integrada ao executar. Resolver a divergência do workflow no futuro merge aprovado; não publicar main por engano. |
+| Homologação | https://clube-role-homolog.kbl-empresas.workers.dev/ — Asaas sandbox, Worker e D1 exclusivos do ambiente |
+| Produção | Não implantada segundo registro do projeto; configuração ainda tem PREENCHER_*, domínio e D1 a provisionar; nenhum deploy autorizado. Histórico de workflow de produção não pôde ser consultado nesta auditoria; não confundir ausência de registro com prova independente. |
+| Gate de produção | docs/14; não autorizado |
 
-## O que o sistema já faz
+Rotas: venda `/#/`, conta `/#/conta`, admin Tooru `/#/admin`, parceiro `/#/parceiro`, repasse `/#/repasse`. Publicação de homologação: [Actions](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/actions/workflows/deploy-homolog.yml) → Run workflow → branch integrada. Exigir CI verde no SHA exato e autorização. Nesta conexão, disparo inicial do workflow é manual.
 
-Cloudflare Worker + D1, PWA React. Resumo; o histórico detalhado de cada entrega está no [CHANGELOG](../CHANGELOG.md).
+**SHA de documentação ≠ SHA publicado:** este checkpoint registra a última aplicação publicada; commits posteriores exclusivos de documentação não representam deploy de código. Conferir o head atual e seu CI se houver nova publicação.
 
-- **Cliente:** página de vendas (vitrine em ticket, faixa de logos, card de preço, Avise-me, SEO, rodapé com termos e parceria), login Google ou código por e-mail com aceite 18+, compra pelo checkout do Asaas (Pix, cartão, parcelado), presente por código, cupom em ticket com QR e código curto, "Usar cupom", histórico, "Perto de mim" e mapa, favoritos, "Vale hoje", notificações push gratuitas.
-- **Parceiro (atendente):** confirma o cupom pela câmera ou pelo código; aba Números com contagens da própria empresa.
-- **Painel Tooru (admin com MFA):** cidades e edições (preço, parcelas e datas no painel), parceiros, unidades, ofertas versionadas, importação de planilha, categorias e cores, operadores, cortesias (DEC-065 em integração: cupons escolhidos, prazo próprio e WhatsApp), cupons promocionais, compras, reembolso, resgates e estorno, indicadores, clientes e engajamento, mensagens e lembretes, interessados em parceria, página de vendas, uso e limites da Cloudflare, repasse entre as partes, auditoria; filtro global por cidade e campanha.
-- **Pagamento:** webhook → caixa de entrada → consulta oficial do Asaas → direito por edição; conciliação a cada 5 min; contestação suspende; reembolso revoga.
-- **Resgate:** uso único garantido no banco (UNIQUE, gatilhos e batch atômico), idempotente, com estorno auditado.
+## 3. Escopo e implementação existente
 
-## Testes
+React/TypeScript/Vite/PWA, Worker modular e D1, Turnstile, Asaas, Resend, Google OAuth, Cloudflare Analytics, Workers AI. Fotos/logos no D1; retrato estático WebP; R2 não integra o MVP atual. Cron a cada cinco minutos. Mobile-first, identidade V2 Pôr do Sol, admin Tooru bordô/bege. Contas, domínio, credenciais e ambientes independentes; titularidade definitiva deve ser comprovada antes da produção.
 
-`npm run check` (tipos, lint, unitários e jornada sobre D1 simulado, invariantes SQL concorrentes, build) e `npm run test:e2e` (Playwright contra `wrangler dev --local`). Compra real no sandbox funcionou em 10/12/2026. A evidência da jornada obrigatória em D1 real está sendo reunida em [docs/11](11-TESTES-E-HOMOLOGACAO.md).
+| Frente | Implementado (não equivale a gate encerrado) |
+|---|---|
+| Venda | Catálogo público resumido, preço/parcelas/datas configuráveis, economia estimada, faixa de logos, Avise-me, compra própria/presente, SEO/compartilhamento, interesse de parceiros, FAQ e termos. Retrato, URL limpa, abertura visual unificada. |
+| Assinante | Login por código/Google, aceite 18+, direito por cidade/edição, busca, filtros, proximidade/mapa, favoritos, validade, histórico, economia gamificada, pesquisa pós-resgate, roteiros publicados, PWA/push. QR e código curto, detalhes e cupom abrem no topo. |
+| Parceiro | Operador por unidade, câmera/código, validação e confirmação, recibos/histórico e números por escopo. |
+| Admin Tooru | MFA, cidades/edições, parceiros/unidades/operadores, categorias, ofertas versionadas, fotos/logos/Instagram, importação, cupons promocionais, cortesias completas ou limitadas, compras, reembolso e reversão, indicadores, engajamento, mensagens, roteiros, limites e auditoria. Filtro global por cidade/campanha. Relatório de repasse entre as partes, sem split financeiro automático. |
+| Pagamento/resgate | Webhook autenticado, inbox idempotente, verificação na API oficial do Asaas, conciliação periódica, revogação por estorno e suspensão por contestação. Resgate protegido por constraints SQL e batch atômico, recibo e estorno auditado. Teste concorrente no D1 remoto ainda obrigatório. |
 
-## Pendências para a produção
+DEC-064 a DEC-068 reunidas no PR #25 (origens #21, #23, #22, #24): logos/Instagram, cortesias, economia, pesquisa e roteiros. Migrations efetivas: 0001–0014 e 0016; 0015 reservada, sem arquivo. Deploy #36 confirmou nenhuma migration pendente. Não criar migration para documentação ou ajustes exclusivamente visuais.
 
-Lista completa e ordenada em docs/14, seção 7. As que dependem do proprietário:
-1. Comprar o domínio e apontar para a Cloudflare.
-2. Workers Paid e MFA na conta Cloudflare.
-3. Conta Asaas de produção aprovada, com chave Pix, site cadastrado, nota fiscal e webhook.
-4. Google OAuth publicado, Turnstile e Resend no domínio.
-5. Texto final dos termos e da privacidade (advogado).
-6. Planilha final de parceiros e ofertas.
-7. Mover os segredos para o nível do repositório e privatizar o GitHub.
-8. Autorização explícita da publicação, com o SHA.
+## 4. Evidências e histórico recente
 
-## Consolidação em branch isolada
+CI #99: 199 Vitest aprovados (1 live separado da suíte), 7 SQL, 18 Playwright = **224 testes aprovados**; tipos, lint, build e npm audit sem vulnerabilidades detectadas. Deploy #36: npm check aprovado, marcador de restauração registrado, nenhuma migration pendente, Worker publicado, teste live Analytics aprovado separadamente, Asaas sandbox/webhook HTTP 200, health ok. Resend consulta HTTP 401 por chave restrita a envio; não comprova falha de envio nem entrega bem-sucedida. Google OAuth e envio real ainda precisam de evidência. CI verde não substitui jornada real nem restauração.
 
-Integração dos PRs #21, #23, #22 e #24 em `integration/homolog-consolidada-2026-12-11`. Funcionalidades DEC-064 a DEC-068 reunidas no candidato; migrations 0013, 0014 e 0016 (0015 reservada, sem entrega confirmada). Primeiro CI integrado aprovado no SHA dd7d27b9ad497cf28a11e300f4452699758497cb (execução 48912088208, PR #25). CI consolidado 48912710162 aprovado no SHA publicado 97ec38a. Publicação autorizada e confirmada na execução 48914100258 (#29), com marcador de recuperação, Asaas sandbox e Analytics validados; binding AI presente, Google OAuth e envio real de e-mail pendentes de teste. P8 ainda aberta. A retirada do bloco “Se paga em N usos” passou no CI 48915442832 (SHA 4f67254). Otimizações e animações passaram no CI 48917278292 (214 testes), SHA 9f5eaed, publicado na execução 48917632386. Indicador de carregamento e responsividade aprovados no CI #91 (215 testes) e publicados na execução #31. Limpeza de parâmetros de rastreamento em novo candidato; ainda não publicada.
+| Publicação | SHA (abreviado) | Execução | Entrega |
+|---|---|---|---|
+| #29 | 97ec38a | 48914100258 | consolidação DEC-064–068 e proteções de recuperação |
+| #30 | 9f5eaed | 48917632386 | remoção do bloco de retorno por usos, desempenho e animações |
+| #31 | 46531b6 | 48962276872 | indicador visual e responsividade desktop |
+| #32 | 464a6a6 | 48967439925 | URL limpa, AI_EMPTY, retrato comercial |
+| #34 | aac13e9 | 48969597104 | retrato/sol alinhados no mobile (#33 também aprovado) |
+| #35 | be3a117 | 48971413439 | nota de cálculo retirada do card e movida para FAQ |
+| #36 | a4717c8 | 48975615667 | abertura unificada da venda, oferta/QR no topo, foco da busca |
 
-## Próxima ação
+Histórico detalhado: [CHANGELOG](../CHANGELOG.md), commits e comentários do PR #25, incluindo [checkpoint #36](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/pull/25#issuecomment-7651832579). Não repetir os ajustes já publicados sem novo problema reproduzível.
 
-Revisar e validar o candidato do PR #25, fechar as evidências de docs/11 na homologação mediante autorização e, com as contas prontas, preencher os `PREENCHER_*` do `wrangler.toml` em PR próprio. Nenhum merge de liberação ou deploy sem gate.
+## 5. Próxima ação e riscos abertos
 
-## Registro de publicações em produção
+**Prioridade: fechar P8 com evidências reais em docs/11.** Não começar P9 antes dos gates. As próximas atividades seguras são revisar/testar a jornada e registrar resultados. Não considerar relatos parciais como aceite final.
+
+- Testar compra sandbox completa e resgate em dois celulares; confirmação simultânea no D1 remoto, tentativa de reuso, consistência dos três históricos e permissões. Validar webhook perdido, estorno, contestação e pagamento fora da vigência.
+- Testar iPhone/Android e desktop: câmera, PWA/push, proximidade, carregamento inicial em rede lenta, retrato, busca e rolagem. Testes de layout automatizados passaram; aceitação visual e desempenho em dispositivo real pendentes.
+- Roteiros: AI_EMPTY corrigido defensivamente, com segunda tentativa sob cota e alternativa AUTO identificada. A resposta original do provedor não foi capturada; falta reteste real Workers AI e verificação do contador. Não confundir binding ou teste simulado com IA real aprovada.
+- Recuperação: ensaiar exportação cifrada e restauração isolada, comparação de dados, manutenção/drenagem, reconciliação e rollback. Marcador de Time Travel não prova restore. Sem restauração destrutiva automática; reconciliador não recria registros locais apagados. Não há evidência de journal independente capaz de reconstruir todas as transações perdidas.
+- Promoções com limite: concorrência de checkouts e confirmação tardia exigem política de reserva/liberação antes de mudar regra comercial. Revisar com proprietário; não decidir silenciosamente. A auditoria anterior também exige revisão jurídica dos reembolsos com benefícios consumidos (ver decisões vigentes e termos finais).
+- Conciliação: janela de pendentes e capacidade sob volume; confirmação durante edição vigente ou janela de segurança pós-compra testada localmente. Verificar em homologação; não declarar cobertura ilimitada.
+- Contador anônimo de visitas pode sofrer inflação; indicador, não prova de vendas. Página de venda escolhe hoje a primeira cidade retornada; a regra de seleção em cenário multicidade sem campanha não foi redefinida. Não mudar sem decisão.
+- Risco de exposição: GitHub público (incluindo logs e histórico). Revisar segredos, dados, assets e titularidade antes de privatizar. O registro privado integral das DEC não foi localizado nos arquivos acessíveis nesta revisão; não reconstruí-lo por suposição. Preservar arquivos originais em espaço restrito.
+
+## 6. Dependências do proprietário e calendário
+
+Conferir checklist integral e datas em docs/10 e docs/14; são pendências a comprovar, não afirmar que contas inexistem sem consulta. Domínio próprio, conta Cloudflare/Workers Paid/MFA, titularidade GitHub independente, Asaas MEI real aprovado, Pix e emissão fiscal, credenciais exclusivas, Google OAuth/Turnstile/Resend verificados no domínio, revisão jurídica, catálogo final, privatização e segredos no nível do repositório, CI na main e autorização explícita do SHA. Não inserir valores comerciais, credenciais ou documentos internos no Git público.
+
+## 7. Registro de publicações de produção
 
 | Data | SHA | Execução | Marcador Time Travel | Resultado | Autorizado por |
 |---|---|---|---|---|---|
-| — | — | — | — | nenhuma publicação | — |
+| — | — | — | — | nenhuma publicação registrada | — |
 
-## Ajuste de IA — 12/12/2026
-Relato de AI_EMPTY em homologação: resposta sem roteiro aceito. Resposta real do provedor não foi capturada; correção defensiva e testes simulados em candidato, aguardando CI, publicação autorizada e reteste real. A limpeza de URL passou no CI 48964000742; ainda não publicada junto a este ajuste.
+## 8. Regra de manutenção da documentação
 
-## Retrato da página de vendas — 12/12/2026
-Imagem fornecida pelo proprietário para exposição comercial na venda, otimizada em WebP transparente e incorporada aos assets públicos. Layout mobile-first, preço e compra preservados. Candidato inclui URL limpa (CI #92) e correção de IA (CI #93); nova publicação depende do CI deste SHA. Último deploy confirmado permanece #31.
-
-## Ajuste do retrato — 12/12/2026
-Homologação #32 (48967439925) publicada com sucesso no SHA 464a6a66117ded4f72f8df8255466e361ebdb0b1, CI #94 aprovado, incluindo limpeza da URL, robustez da IA e retrato. Ajuste posterior solicitado: alinhar sol e retrato no mobile, mantendo desktop; candidato em validação, sem publicação. Reteste real da IA e revisão visual em aparelhos permanecem pendentes.
-
-Ajuste posterior: retirada da nota de economia do card principal e transferência à FAQ, sem alterar cálculo ou valores. Novo candidato aguardando validação e publicação em homologação.
-
-Ajuste de entrada comercial: loading unificado até dados e ativos visuais iniciais, com limites de espera e retry; sessão privada independente. Candidato em validação, sem publicação. Conferência real de redes lentas e dispositivos pendente.
-
-Ajustes solicitados no assinante: abrir oferta e código no topo; corrigir foco duplicado na busca. Implementados no candidato junto ao carregamento unificado da venda; pendente CI e homologação.
+Atualizar o checkpoint após entrega/deploy, substituindo estado atual em vez de acumular parágrafos contraditórios. CHANGELOG mantém histórico de funcionalidade; docs/11 guarda evidências e gates; docs/07 arquitetura; docs/09 design; docs/12 operação; docs/14 produção. Registrar autorização e evidências em PR, sem dados sensíveis. Não redeployar só para atualizar documentos.

@@ -1,6 +1,6 @@
 # 11 — Testes e homologação (gate P8)
 
-Estado: **em andamento** · Atualizado em 11/12/2026 · Homologação: `clube-role-homolog` em workers.dev, Asaas sandbox, dados fictícios.
+Estado: **em andamento** · Atualizado em 12/12/2026 · Homologação: `clube-role-homolog` em workers.dev, Asaas sandbox, dados fictícios.
 
 Este documento guarda a **evidência** que libera o pedido de produção ([docs/14](14-SUBIDA-EM-PRODUCAO.md), seção 7). Tela renderizada não aprova fluxo (docs/10, seção 4). Cada linha só vira "ok" com data, SHA publicado, número da execução do workflow ou registro no banco, e quem conferiu.
 
@@ -13,6 +13,8 @@ Este documento guarda a **evidência** que libera o pedido de produção ([docs/
 | `CF_LIVE=1 npx vitest run tests/live` | leitura real das métricas da Cloudflare (só com token, roda no workflow de homologação) |
 
 Os testes locais não substituem o D1 real nem o Asaas sandbox: por isso a seção 2.
+
+**Evidência atual:** CI #99 (48973065614), SHA `a4717c8be632a4166bef0b4314f8c913d330d6de`: 199 unitários, 7 SQL e 18 E2E = 224 aprovados; 1 live separado da suíte; tipos, lint, build e npm audit 0 vulnerabilidades detectadas. Deploy #36 (48975615667), mesmo SHA, 12/12 às 12:44 UTC: teste live Analytics aprovado, health ok/homolog, Asaas/webhook HTTP 200, sem migrations pendentes, ponto de restauração registrado. [Registro do PR](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/pull/25#issuecomment-7651832579). Resend HTTP 401 na consulta por chave somente de envio; entrega real pendente. Esta evidência não fecha os itens de jornada real abaixo.
 
 ## 2. Jornada obrigatória em homologação
 
@@ -35,7 +37,8 @@ Os testes locais não substituem o D1 real nem o Asaas sandbox: por isso a seç�
 
 ## Testes adicionais do candidato consolidado (P8)
 
-- [ ] DEC-064 a DEC-068: regressão conjunta de logo/Instagram, cortesias, economia, pesquisa e roteiros; validar Workers AI real e limites.
+- [ ] DEC-064 a DEC-068: regressão conjunta de logo/Instagram, cortesias, economia, pesquisa e roteiros; retestar AI_EMPTY com Workers AI real e limites. Testes simulados passaram; resposta original não capturada.
+- [ ] Dispositivos reais e rede lenta: carregamento unificado, retrato alinhado, URL limpa, card de preço sem nota, FAQ, busca com foco acessível, detalhes/QR no topo. CI #99 cobre retenção de catálogo/retrato, retry, foco e rolagem; não substitui conferência física.
 - [ ] Recuperação: ensaiar manutenção, drenagem, comparação de snapshots em cópias isoladas e preservação do consumo.
 - [ ] Conciliação: compra antiga durante edição vigente; verificar funcionamento e capacidade sob volume esperado.
 - [ ] Gates: validar preflight, segredos obrigatórios, smoke e CI no SHA aprovado sem executar publicação de produção.

@@ -162,4 +162,11 @@ Tipografia: Manrope (OFL), pesos 500, 700 e 800. O ícone fica ao lado do nome "
 1. ~~Migrar `src/web` dos tokens v1 (`design/tokens/`) para os tokens V2 (`design/v2-por-do-sol/`), trocando as fontes Rubik/Inter por Outfit, Anton, Permanent Marker e Sedgwick Ave Display.~~ **Feito em 10/12/2026** (ver `docs/00-ESTADO-ATUAL.md`).
 2. Redesenho vetorial manual do logo, se for preciso imprimir em formato grande. A arte diz "De Rolê TL" e o nome comercial é Clube do Rolê.
 3. Identidade definitiva da Tooru Soluções (vale o padrão provisório até lá).
-4. Estados de carregamento, vazio e erro de cada tela; splash da PWA.
+4. Indicador central compartilhado, estados de espera e entrada unificada na venda implementados; revisar estados de vazio/erro restantes e splash da PWA em dispositivos reais.
+
+## Refinamentos publicados em 12/12/2026
+- Mobile-first, desktop funcional e responsivo, preservada a linguagem V2. Retrato comercial WebP transparente à direita; sol acompanha base e centro no mobile. Não sobrepor texto nem recortar mãos/cabeça.
+- Card principal sem bloco de retorno por número de usos nem nota extensa; metodologia da economia na FAQ. Preço, parcelas, estimativa e CTA preservados.
+- Indicador central existente, sem tempo mínimo artificial; dados e ativos iniciais antes da revelação, com saída por timeout/retry. Animações curtas com redução de movimento.
+- Detalhes e QR começam no topo, busca com contorno externo único. Manter feedback acessível.
+- Evidência automatizada e versão publicada em docs/00 e docs/11; validação física pendente.
