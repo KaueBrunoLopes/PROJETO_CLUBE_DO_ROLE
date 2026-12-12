@@ -108,13 +108,12 @@ export function Venda({ loggedIn }: { loggedIn?: boolean }) {
                 <span className="v">{brl(edition.priceCents)}</span>
                 {parcela && <span className="vd-mes">ou <b>{edition.maxInstallments}x de {brl(parcela)}</b>{catalog.data?.priceHook && <> <span className="vd-hook">({catalog.data.priceHook})</span></>}</span>}
                 {!!catalog.data?.estimatedCents && (
-                  <p className="vd-economia"><Icon name="flame" size={18} /><span>Até <b>{brl(catalog.data.estimatedCents)}</b> de economia usando todos os benefícios*</span></p>
+                  <p className="vd-economia"><Icon name="flame" size={18} /><span>Até <b>{brl(catalog.data.estimatedCents)}</b> de economia usando todos os benefícios</span></p>
                 )}
                 {onSale
                   ? <a className="cr-btn cr-btn-primary cr-btn-block" href={`#/comprar/${edition.id}`}>Quero ser do Clube</a>
                   : <><Tag>{edition.saleStartsAt > Date.now() ? `Vendas abrem em ${date(edition.saleStartsAt)}` : 'Vendas encerradas'}</Tag>{city && <AviseMe city={city.slug} />}</>}
                 <span className="cr-caption cr-muted">{parcelas}. Vale de {date(edition.validFrom)} até {date(edition.validUntil - 1)}.</span>
-                {!!catalog.data?.estimatedCents && <span className="vd-nota">* Calculado com a economia média informada pelos parceiros em {plural(catalog.data.estimatedOffers ?? 0, 'benefício', 'benefícios')}, com todos os usos permitidos na edição. O valor real depende do que você consumir.</span>}
                 <span className="cr-caption cr-muted vd-seguro"><Icon name="shield" size={16} /> Pagamento seguro pelo Asaas.</span>
               </div>
             )}
@@ -191,6 +190,7 @@ export function Venda({ loggedIn }: { loggedIn?: boolean }) {
                 <details><summary>Como uso no balcão?</summary><p>Escolha o benefício, toque em usar e mostre o código ao atendente. Ele confirma no celular dele e pronto: o desconto está garantido.</p></details>
                 <details><summary>Quem pode usar?</summary><p>O titular da conta, maior de 18 anos. O acompanhante aproveita junto quando a regra do benefício permitir (por exemplo, 2 por 1), mas só o titular gera o código.</p></details>
                 <details><summary>Quantas vezes posso usar cada benefício?</summary><p>Cada benefício mostra o limite de usos na edição. Em geral, uma vez por benefício.</p></details>
+                {!!catalog.data?.estimatedCents && <details><summary>Como é calculada a economia estimada?</summary><p>Calculada com a economia média informada pelos parceiros em {plural(catalog.data.estimatedOffers ?? 0, 'benefício', 'benefícios')}, com todos os usos permitidos na edição. O valor real depende do que você consumir.</p></details>}
                 <details><summary>Posso dar de presente?</summary><p>Pode. Em "Dar de presente" você paga e recebe um código de ativação por e-mail. Quem ganhar ativa o código na própria conta.</p></details>
                 <details><summary>Já tenho uma conta. Como entro?</summary><p><a href="#/conta">Acesse sua conta</a> com um código enviado ao seu e-mail.</p></details>
                 {instagram && <details><summary>Como falo com vocês?</summary><p>Mande uma mensagem no nosso Instagram: <a href={igUrl(instagram)} target="_blank" rel="noreferrer">@{instagram}</a>.</p></details>}

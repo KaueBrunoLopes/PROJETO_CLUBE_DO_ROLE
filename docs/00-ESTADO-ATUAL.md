@@ -7,7 +7,7 @@ Data: 11/12/2026 · Etapa: **construção do MVP em homologação (P3 a P7), pre
 | Item | Situação |
 |---|---|
 | Branch de trabalho | `claude/project-thread-ce5dcv` (recebe os PRs de funcionalidade; vai para a `main` antes da produção) |
-| Homologação | `https://clube-role-homolog.kbl-empresas.workers.dev`, Asaas sandbox, Resend, Turnstile. Última publicação confirmada: 12/12/2026 10:18 UTC, SHA `46531b6a580b159f7c4f2ff6c97110c2db8957e0`, execução 48962276872 (#31), migrations 0013, 0014 e 0016 já incorporadas; CI 48955714109 aprovado |
+| Homologação | `https://clube-role-homolog.kbl-empresas.workers.dev`, Asaas sandbox, Resend, Turnstile. Última publicação confirmada: 12/12/2026 11:38 UTC, SHA `aac13e96cc98a9766a3c6c08cf53b76dc56ad2c7`, execução 48969597104 (#34), sem migrations pendentes; CI 48968761432 aprovado (222 testes) |
 | Produção | não existe. Roteiro completo em [docs/14](14-SUBIDA-EM-PRODUCAO.md); workflow "Publicar PRODUÇÃO" pronto, nunca executado |
 | Repositório | público até antes do lançamento (DEC-BASE-08); passos para privatizar em docs/14, seção 6 |
 | Decisões | estruturais e de design em [docs/01](01-DECISOES.md); comerciais (DEC-001 em diante) fora do Git, por o repositório ser público |
@@ -62,3 +62,5 @@ Imagem fornecida pelo proprietário para exposição comercial na venda, otimiza
 
 ## Ajuste do retrato — 12/12/2026
 Homologação #32 (48967439925) publicada com sucesso no SHA 464a6a66117ded4f72f8df8255466e361ebdb0b1, CI #94 aprovado, incluindo limpeza da URL, robustez da IA e retrato. Ajuste posterior solicitado: alinhar sol e retrato no mobile, mantendo desktop; candidato em validação, sem publicação. Reteste real da IA e revisão visual em aparelhos permanecem pendentes.
+
+Ajuste posterior: retirada da nota de economia do card principal e transferência à FAQ, sem alterar cálculo ou valores. Novo candidato aguardando validação e publicação em homologação.

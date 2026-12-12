@@ -21,6 +21,13 @@ test('venda: prova ao vivo, parcelas, sem bloco de retorno por uso, economia est
   await expect(page.getByRole('list', { name: 'Parceiros em destaque' }).getByRole('img', { name: 'Bar da Lagoa (fictício)' })).toHaveCount(1);
   // 65 + 30×2 + 30 = R$ 155,00 de economia média cadastrada no seed.
   await expect(page.getByText(/R\$\s155,00/)).toBeVisible();
+  await expect(page.locator('.cr-price')).not.toContainText('O valor real depende');
+  await expect(page.locator('.cr-price .vd-economia')).toContainText('de economia usando todos os benefícios');
+  await expect(page.locator('.cr-price .vd-economia')).not.toContainText('*');
+  const economiaFaq = page.getByText('Como é calculada a economia estimada?', { exact: true });
+  await economiaFaq.click();
+  await expect(page.getByText(/O valor real depende do que você consumir/)).toBeVisible();
+  await economiaFaq.click();
   await expect(page.getByRole('heading', { name: 'Por que assinar' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Dê o rolê de presente' })).toBeVisible();
   // Vitrine no mesmo ticket do app: um ticket por benefício.

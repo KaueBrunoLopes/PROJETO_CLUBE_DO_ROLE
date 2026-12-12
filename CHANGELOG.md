@@ -1,4 +1,7 @@
 # Histórico
+## Card de venda mais limpo — 12/12/2026
+Retirada da nota de metodologia e do asterisco do card principal; explicação da economia estimada transferida para Dúvidas frequentes. Preço, parcelas, cálculo e CTA preservados. Sem migration.
+
 ## Alinhamento do retrato mobile — 12/12/2026
 O sol listrado do cabeçalho passa a acompanhar o retrato em telas abaixo de 600px, com a base e o centro alinhados à foto. Proporção original preservada, sem corte por CSS e sem sobreposição do texto. Desktop preservado. Teste geométrico nas larguras 320, 360, 393 e 480px. Sem migration.
 
