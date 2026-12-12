@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { CrApp, CrLoading } from './cliente';
 import '../../design/v2-por-do-sol/tokens.css';
 import '../../design/tokens/tooru.css';
 import './temas.css';
@@ -8,5 +9,10 @@ import './styles.css';
 import './cliente.css';
 import './instalar'; // escuta o convite de instalação do navegador desde o início
 
-createRoot(document.getElementById('root')!).render(<React.StrictMode><App /></React.StrictMode>);
-if ('serviceWorker' in navigator && import.meta.env.PROD) void navigator.serviceWorker.register('/sw.js');
+createRoot(document.getElementById('root')!).render(<React.StrictMode><Suspense fallback={<CrApp><CrLoading /></CrApp>}><App /></Suspense></React.StrictMode>);
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  const register = () => { void navigator.serviceWorker.register('/sw.js').catch(() => undefined); };
+  // A instalação do PWA não disputa recursos com a primeira renderização.
+  if (document.readyState === 'complete') register();
+  else window.addEventListener('load', register, { once: true });
+}

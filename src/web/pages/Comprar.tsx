@@ -3,7 +3,7 @@ import { get, post } from '../api';
 import { brl, date, useAction, useLoad } from '../ui';
 import { CrApp, CrError, CrLoading, Head, Tag } from '../cliente';
 import { Icon } from '../icons';
-import { useTurnstile } from './Login';
+import { useTurnstile } from '../turnstile';
 import type { City } from './Venda';
 
 export type Me = {

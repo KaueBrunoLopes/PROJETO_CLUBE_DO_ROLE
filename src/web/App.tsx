@@ -2,15 +2,18 @@ import { lazy, Suspense } from 'react';
 import { get, post } from './api';
 import { ErrorBox, go, Loading, Shell, useLoad, useRoute } from './ui';
 import { Venda } from './pages/Venda';
-import { Login } from './pages/Login';
-import { Comprar, CompraStatus, type Me } from './pages/Comprar';
-import { Conta } from './pages/Conta';
-import { Termos } from './pages/Termos';
-import { SejaParceiro } from './pages/SejaParceiro';
+import type { Me } from './pages/Comprar';
 import { ApiFail } from './api';
 import { CrApp, CrError, CrLoading, Head } from './cliente';
 
-// Painéis do parceiro e do admin carregam sob demanda (câmera, planilha), deixando o app do assinante leve.
+// A venda é a rota de entrada: recursos das áreas internas só são baixados quando necessários.
+const Login = lazy(() => import('./pages/Login').then(m => ({ default: m.Login })));
+const Comprar = lazy(() => import('./pages/Comprar').then(m => ({ default: m.Comprar })));
+const CompraStatus = lazy(() => import('./pages/Comprar').then(m => ({ default: m.CompraStatus })));
+const Conta = lazy(() => import('./pages/Conta').then(m => ({ default: m.Conta })));
+const Termos = lazy(() => import('./pages/Termos').then(m => ({ default: m.Termos })));
+const SejaParceiro = lazy(() => import('./pages/SejaParceiro').then(m => ({ default: m.SejaParceiro })));
+// Painéis do parceiro e do admin carregam sob demanda (câmera, planilha).
 const Parceiro = lazy(() => import('./pages/Parceiro').then(m => ({ default: m.Parceiro })));
 const Admin = lazy(() => import('./pages/Admin').then(m => ({ default: m.Admin })));
 const SocioRepasse = lazy(() => import('./pages/Repasse').then(m => ({ default: m.SocioRepasse })));
@@ -31,8 +34,10 @@ export function App() {
   );
   const needLogin = ['conta', 'comprar', 'compra', 'parceiro', 'admin', 'repasse'].includes(r0 ?? '');
   // Cliente (venda, entrada, compra, conta, termos): visual da jornada, sem a barra do painel.
-  if (me.loading && !me.data) return <CrApp><CrLoading /></CrApp>;
-  if (me.error) return <CrApp><div className="cr-scroll"><CrError error={me.error} onRetry={me.reload} /></div></CrApp>;
+  // A sessão é indispensável apenas nas rotas privadas. A venda e os documentos públicos
+  // podem renderizar enquanto a sessão está sendo consultada, mesmo se ela falhar.
+  if (needLogin && me.loading && !me.data) return <CrApp><CrLoading /></CrApp>;
+  if (needLogin && me.error) return <CrApp><div className="cr-scroll"><CrError error={me.error} onRetry={me.reload} /></div></CrApp>;
   if (needLogin && !user) return <Login next={window.location.hash || '#/conta'} />;
   if (r0 === 'comprar' && r1) return <Comprar me={user!} editionId={r1} gift={r2 === 'presente'} reloadMe={me.reload} />;
   if (r0 === 'compra' && r1) return <CompraStatus id={r1} />;

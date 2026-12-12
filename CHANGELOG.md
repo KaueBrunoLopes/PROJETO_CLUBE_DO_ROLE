@@ -1,4 +1,7 @@
 # Histórico
+## Desempenho e fluidez — 11/12/2026
+Venda pública independente da espera de sessão, carregamento sob demanda de rotas e gerador QR, leituras públicas simultâneas e deduplicação em voo, proteção contra respostas antigas, animações leves com redução de movimento e pausa da faixa fora da tela. Sem mudanças nas regras de acesso, preços ou resgates; sem migration.
+
 ## Página de vendas — 11/12/2026
 Removido o bloco promocional “Se paga em N usos” por solicitação do proprietário; preservados preço, parcelas, economia total estimada e respectivas ressalvas. Sem migration.
 

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import QRCode from 'qrcode';
 import { get, post } from '../api';
 import { brl, date, dateTime, go, useAction, useLoad } from '../ui';
 import { BottomNav, Brand, Categorias, CrApp, CrError, CrLoading, Foot, Head, LOGO, Passos, RoundBack, Tag, arte, benefitTag, grafite, initials, seal, type NavTab } from '../cliente';
@@ -338,14 +337,23 @@ function Cupom({ coupon, offer, onClose, onRenew }: { coupon: { challengeId: str
   const [svg, setSvg] = useState('');
   const [left, setLeft] = useState(Math.max(0, coupon.expiresAt - Date.now()));
   const [status, setStatus] = useState<{ status: string; receipt: Receipt | null; survey?: boolean }>({ status: 'ISSUED', receipt: null });
-  useEffect(() => { void QRCode.toString(coupon.qr, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }).then(setSvg); }, [coupon.qr]);
+  useEffect(() => {
+    let active = true;
+    setSvg('');
+    // Código curto aparece imediatamente; gerador gráfico baixa só ao abrir o cupom.
+    void import('qrcode').then(m => m.default.toString(coupon.qr, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' })).then(
+      value => { if (active) setSvg(value); },
+      () => { /* o código curto permanece disponível se o QR gráfico falhar */ },
+    );
+    return () => { active = false; };
+  }, [coupon.qr]);
   useEffect(() => {
     const t = setInterval(() => setLeft(Math.max(0, coupon.expiresAt - Date.now())), 1000);
     let stop = false;
     const poll = async () => {
       if (stop) return;
-      try { const s = await get<{ status: string; receipt: Receipt | null; survey?: boolean }>(`/api/challenges/${coupon.challengeId}`); setStatus(s); if (s.status !== 'ISSUED') return; } catch { /* tenta de novo */ }
-      setTimeout(poll, 2500);
+      try { const s = await get<{ status: string; receipt: Receipt | null; survey?: boolean }>(`/api/challenges/${coupon.challengeId}`); if (stop) return; setStatus(s); if (s.status !== 'ISSUED') return; } catch { /* tenta de novo */ }
+      if (!stop) setTimeout(poll, 2500);
     };
     void poll();
     return () => { stop = true; clearInterval(t); };

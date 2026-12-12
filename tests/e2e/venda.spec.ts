@@ -67,3 +67,27 @@ test('venda: rodapé com parceria, termos, privacidade, pagamento e Tooru; formu
   await expect(page.getByRole('heading', { name: 'Cancelamento e reembolso' })).toBeInViewport();
   await expect(page.getByText(/até 7 dias da compra/)).toBeVisible();
 });
+
+// Venda pública não precisa esperar a sessão, nem baixar o código de áreas internas.
+test('venda: renderiza catálogo e preço com sessão pendente; movimento reduzido', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  let finish!: () => void;
+  const gate = new Promise<void>(resolve => { finish = resolve; });
+  const scripts: string[] = [];
+  page.on('request', req => { if (req.resourceType() === 'script') scripts.push(req.url()); });
+  await page.route('**/api/me', async route => {
+    await gate;
+    await route.fulfill({ status: 401, contentType: 'application/json', body: '{"error":"UNAUTHENTICATED"}' });
+  });
+  try {
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByText('3 parceiros · 3 benefícios').first()).toBeVisible();
+    await expect(page.getByText(/ou 3x de R\$\s33,00/).first()).toBeVisible();
+    expect(scripts.some(url => /\/(Conta|Comprar|Login|Admin|Parceiro|mapa)-[^/]+\.js/.test(url))).toBe(false);
+    expect(await page.locator('.cr-greet').evaluate(el => getComputedStyle(el).animationName)).toBe('none');
+    await page.goto('/#/conta');
+    await expect(page.getByRole('status').filter({ hasText: 'Carregando' })).toBeVisible();
+    finish();
+    await expect(page.getByRole('button', { name: 'Receber código' })).toBeVisible();
+  } finally { finish(); }
+});

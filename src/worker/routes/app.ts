@@ -18,15 +18,17 @@ import { describeDays, formatMinutes, isValidToday, isWithinSchedule } from '../
 import { DEFAULT_MAP_STYLE, DEFAULT_RADIUS_KM, parseRadiusOptions } from '../../shared/geo';
 
 export async function publicConfig(env: Env) {
-  const terms = await env.DB.prepare("SELECT value FROM settings WHERE key='terms_version'").first<{ value: string }>();
-  const radius = await env.DB.prepare("SELECT value FROM settings WHERE key='geo_radius_km'").first<{ value: string }>();
-  const radiusKm = parseRadiusOptions(radius?.value);
-  return json({ env: env.APP_ENV, termsVersion: terms?.value, turnstileSiteKey: env.TURNSTILE_SITE_KEY ?? null, google: !!env.GOOGLE_CLIENT_ID, geo: { radiusKm: radiusKm.length ? radiusKm : DEFAULT_RADIUS_KM, mapStyle: env.MAP_STYLE_URL || DEFAULT_MAP_STYLE } });
+  const result = await env.DB.prepare("SELECT key,value FROM settings WHERE key IN ('terms_version','geo_radius_km')").all<{ key: string; value: string }>();
+  const cfg = new Map(result.results.map(r => [r.key, r.value]));
+  const radiusKm = parseRadiusOptions(cfg.get('geo_radius_km'));
+  return json({ env: env.APP_ENV, termsVersion: cfg.get('terms_version'), turnstileSiteKey: env.TURNSTILE_SITE_KEY ?? null, google: !!env.GOOGLE_CLIENT_ID, geo: { radiusKm: radiusKm.length ? radiusKm : DEFAULT_RADIUS_KM, mapStyle: env.MAP_STYLE_URL || DEFAULT_MAP_STYLE } });
 }
 
 export async function publicCities(env: Env) {
-  const cities = await env.DB.prepare('SELECT id,slug,name,uf,timezone FROM cities WHERE active=1 ORDER BY name').all<{ id: string; slug: string; name: string; uf: string; timezone: string }>();
-  const editions = await env.DB.prepare("SELECT * FROM editions WHERE status='PUBLISHED' AND valid_until>? ORDER BY valid_from").bind(now()).all<Edition>();
+  const [cities, editions] = await Promise.all([
+    env.DB.prepare('SELECT id,slug,name,uf,timezone FROM cities WHERE active=1 ORDER BY name').all<{ id: string; slug: string; name: string; uf: string; timezone: string }>(),
+    env.DB.prepare("SELECT * FROM editions WHERE status='PUBLISHED' AND valid_until>? ORDER BY valid_from").bind(now()).all<Edition>(),
+  ]);
   return json({
     cities: cities.results.map(c => ({
       ...c,
@@ -43,18 +45,20 @@ export async function publicCatalog(env: Env, request: Request) {
   const slug = new URL(request.url).searchParams.get('city') ?? '';
   const city = await env.DB.prepare('SELECT id,name,uf FROM cities WHERE slug=? AND active=1').bind(slug).first<{ id: string; name: string; uf: string }>();
   if (!city) fail(404, 'CITY_NOT_FOUND');
-  const rows = await env.DB.prepare(
+  const [rows, sale, locs] = await Promise.all([
+    env.DB.prepare(
     `SELECT p.id pid,p.name,p.description,p.instagram,p.photo_url photo,p.logo_url logo,p.featured,c.name category,c.color category_color,o.id oid,v.title,v.type,v.value,v.ref_value_cents,v.usage_limit,o.published_at
      FROM partners p JOIN categories c ON c.id=p.category_id
      JOIN offers o ON o.partner_id=p.id AND o.city_id=? AND o.status='PUBLISHED' JOIN offer_versions v ON v.id=o.current_version_id
      WHERE p.active=1 ORDER BY c.sort,p.name`).bind(city!.id)
-    .all<{ pid: string; name: string; description: string | null; instagram: string | null; photo: string | null; logo: string | null; featured: number; category: string; category_color: string | null; oid: string; title: string; type: OfferType; value: number | null; ref_value_cents: number | null; usage_limit: number; published_at: number | null }>();
-  const sale = await saleExtras(env, city!.id);
-  // DEC-036: visitante também vê onde ficam as unidades (dado público do estabelecimento) para calcular distância no aparelho.
-  const locs = await env.DB.prepare(
+    .all<{ pid: string; name: string; description: string | null; instagram: string | null; photo: string | null; logo: string | null; featured: number; category: string; category_color: string | null; oid: string; title: string; type: OfferType; value: number | null; ref_value_cents: number | null; usage_limit: number; published_at: number | null }>(),
+    saleExtras(env, city!.id),
+    // DEC-036: visitante também vê onde ficam as unidades (dado público do estabelecimento) para calcular distância no aparelho.
+    env.DB.prepare(
     `SELECT DISTINCT l.id,l.partner_id,l.name,l.address,l.district,l.lat,l.lng FROM locations l JOIN offer_locations ol ON ol.location_id=l.id
      JOIN offers o ON o.id=ol.offer_id AND o.status='PUBLISHED' WHERE l.city_id=? AND l.active=1 ORDER BY l.name`).bind(city!.id)
-    .all<{ id: string; partner_id: string; name: string; address: string; district: string | null; lat: number | null; lng: number | null }>();
+    .all<{ id: string; partner_id: string; name: string; address: string; district: string | null; lat: number | null; lng: number | null }>(),
+  ]);
   type PubLoc = { id: string; name: string; address: string; district: string | null; lat: number | null; lng: number | null };
   const partners = new Map<string, { id: string; name: string; description: string | null; instagram: string | null; photo: string | null; logo: string | null; featured: boolean; category: string; categoryColor: string; offers: { id: string; title: string; kind: string; value: number | null; isNew: boolean }[]; locations: PubLoc[] }>();
   for (const r of rows.results) {
@@ -70,22 +74,22 @@ export async function publicCatalog(env: Env, request: Request) {
   return json({ city, partners: [...partners.values()], estimatedCents, estimatedOffers: priced.length, avgUseCents, priceHook: sale.priceHook, instagram: sale.instagram });
 }
 
-async function setting(env: Env, key: string, fallback: string) {
-  return (await env.DB.prepare('SELECT value FROM settings WHERE key=?').bind(key).first<{ value: string }>())?.value ?? fallback;
-}
-
 /** Parâmetros públicos da venda: selo "Nova" (DEC-044, mesma regra do assinante), economia estimada (DEC-050) e Instagram (DEC-054). */
 async function saleExtras(env: Env, cityId: string) {
   const t = now();
-  const days = Number(await setting(env, 'new_offer_days', '15'));
-  const ed = await env.DB.prepare("SELECT valid_from FROM editions WHERE city_id=? AND status='PUBLISHED' AND valid_until>? ORDER BY valid_from LIMIT 1").bind(cityId, t).first<{ valid_from: number }>();
+  const [settings, ed] = await Promise.all([
+    env.DB.prepare("SELECT key,value FROM settings WHERE key IN ('new_offer_days','sale_show_total','club_instagram','sale_price_hook')").all<{ key: string; value: string }>(),
+    env.DB.prepare("SELECT valid_from FROM editions WHERE city_id=? AND status='PUBLISHED' AND valid_until>? ORDER BY valid_from LIMIT 1").bind(cityId, t).first<{ valid_from: number }>(),
+  ]);
+  const values = new Map(settings.results.map(r => [r.key, r.value]));
+  const days = Number(values.get('new_offer_days') ?? '15');
   const newSince = Math.max(t - Math.max(0, days) * 86400000, ed?.valid_from ?? 0);
   return {
     isNew: (publishedAt: number | null) => days > 0 && publishedAt !== null && publishedAt > newSince,
-    showTotal: (await setting(env, 'sale_show_total', '1')) === '1',
-    instagram: (await setting(env, 'club_instagram', '')).replace(/^@/, '') || null,
+    showTotal: (values.get('sale_show_total') ?? '1') === '1',
+    instagram: (values.get('club_instagram') ?? '').replace(/^@/, '') || null,
     // Frase ao lado das parcelas (ex.: "menos que um café por mês"). Editável no painel; vazio = não mostra.
-    priceHook: (await setting(env, 'sale_price_hook', '')).trim() || null,
+    priceHook: (values.get('sale_price_hook') ?? '').trim() || null,
   };
 }
 

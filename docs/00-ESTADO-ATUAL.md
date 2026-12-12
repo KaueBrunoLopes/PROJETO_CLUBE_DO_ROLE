@@ -42,7 +42,7 @@ Lista completa e ordenada em docs/14, seção 7. As que dependem do proprietári
 
 ## Consolidação em branch isolada
 
-Integração dos PRs #21, #23, #22 e #24 em `integration/homolog-consolidada-2026-12-11`. Funcionalidades DEC-064 a DEC-068 reunidas no candidato; migrations 0013, 0014 e 0016 (0015 reservada, sem entrega confirmada). Primeiro CI integrado aprovado no SHA dd7d27b9ad497cf28a11e300f4452699758497cb (execução 48912088208, PR #25). CI consolidado 48912710162 aprovado no SHA publicado 97ec38a. Publicação autorizada e confirmada na execução 48914100258 (#29), com marcador de recuperação, Asaas sandbox e Analytics validados; binding AI presente, Google OAuth e envio real de e-mail pendentes de teste. P8 ainda aberta. O ajuste de retirada do bloco “Se paga em N usos” está em novo candidato, aguardando CI e publicação manual.
+Integração dos PRs #21, #23, #22 e #24 em `integration/homolog-consolidada-2026-12-11`. Funcionalidades DEC-064 a DEC-068 reunidas no candidato; migrations 0013, 0014 e 0016 (0015 reservada, sem entrega confirmada). Primeiro CI integrado aprovado no SHA dd7d27b9ad497cf28a11e300f4452699758497cb (execução 48912088208, PR #25). CI consolidado 48912710162 aprovado no SHA publicado 97ec38a. Publicação autorizada e confirmada na execução 48914100258 (#29), com marcador de recuperação, Asaas sandbox e Analytics validados; binding AI presente, Google OAuth e envio real de e-mail pendentes de teste. P8 ainda aberta. A retirada do bloco “Se paga em N usos” passou no CI 48915442832 (SHA 4f67254). O candidato também recebe otimizações de carregamento e animações leves, com CI e publicação manual ainda necessários. O SHA publicado permanece 97ec38a.
 
 ## Próxima ação
 

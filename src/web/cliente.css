@@ -368,7 +368,7 @@ a.cr-chip { text-decoration: none; min-height: var(--toque-minimo); padding: 0 1
 .vd-faixa-item { flex: none; }
 .vd-faixa-lista > .vd-faixa-item:last-child { margin-right: 14px; }
 /* Vidro: fundo quase transparente com desfoque; o logo aparece suave e acende ao passar o mouse. */
-.vd-logo { display: flex; align-items: center; justify-content: center; width: 58px; height: 58px; border-radius: 50%; background: color-mix(in srgb, var(--giz) 12%, transparent); border: 1px solid color-mix(in srgb, var(--giz) 30%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); object-fit: contain; padding: 4px; box-sizing: border-box; opacity: .9; transition: opacity .3s; }
+.vd-logo { display: flex; align-items: center; justify-content: center; width: 58px; height: 58px; border-radius: 50%; background: color-mix(in srgb, var(--giz) 12%, transparent); border: 1px solid color-mix(in srgb, var(--giz) 30%, transparent); object-fit: contain; padding: 4px; box-sizing: border-box; opacity: .9; transition: opacity .3s; }
 .vd-faixa:hover .vd-logo { opacity: 1; }
 .vd-logo.foto { object-fit: cover; padding: 0; }
 .vd-logo.ini { font: 400 17px/1 var(--font-numero); color: var(--giz); padding: 0; }
@@ -431,10 +431,6 @@ a.cr-chip { text-decoration: none; min-height: var(--toque-minimo); padding: 0 1
 .vd-assine { font: 700 13px/1 var(--font-texto); letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-suave); margin-bottom: -4px; }
 .vd-mes b { font-weight: 800; }
 .vd-hook { white-space: nowrap; color: var(--tinta-suave); }
-.vd-payback { display: flex; align-items: center; gap: 12px; background: var(--sol); border: var(--borda-fina); border-radius: var(--radius-card-lista); padding: 10px 12px; box-shadow: 3px 3px 0 var(--asfalto); }
-.vd-payback .n { flex: none; width: 48px; height: 48px; border-radius: 50%; background: var(--asfalto); color: var(--sol); display: grid; place-items: center; font: 400 28px/1 var(--font-numero); transform: rotate(-6deg); }
-.vd-payback > span:last-child { display: flex; flex-direction: column; gap: 2px; font-size: 13px; line-height: 1.35; }
-.vd-payback b { font: 400 20px/1.1 var(--font-numero); letter-spacing: .01em; text-transform: uppercase; }
 
 /* Tela de economia (gamificada) e pesquisa pós-resgate. Só tokens V2. */
 .ec-hero { display: flex; flex-direction: column; gap: 4px; }
@@ -482,3 +478,19 @@ a.cr-chip { text-decoration: none; min-height: var(--toque-minimo); padding: 0 1
 .ec-pesquisa .cr-field input { width: 100%; }
 .ec-pesquisa-ok { display: flex; align-items: center; gap: 8px; margin: 0; }
 @media (prefers-reduced-motion: reduce) { .ec-barra > span, .ec-pesquisa .faces button { transition: none; } }
+
+/* P8: movimento leve de entrada, sem atrasar ações ou alterar a geometria.
+   Nunca animar o contêiner do app, que contém navegação e CTAs fixos. */
+.vd-faixa[data-visible="false"] .vd-faixa-lista { animation-play-state: paused; }
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes cr-entrada-suave {
+    from { opacity: .9; translate: 0 6px; }
+    to { opacity: 1; translate: 0 0; }
+  }
+  .cr-head > :is(.cr-brand, .cr-topbar, .cr-greet, .vd-sub),
+  .cr-scroll > :is(.cr-card, .cr-search, .cr-destaque),
+  .venda .vd-side > .cr-price,
+  .venda .vd-main > section:nth-child(-n+2) {
+    animation: cr-entrada-suave 180ms ease-out;
+  }
+}

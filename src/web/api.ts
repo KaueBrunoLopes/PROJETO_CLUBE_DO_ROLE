@@ -72,7 +72,16 @@ export async function api<T = Record<string, unknown>>(method: string, path: str
   if (!r.ok) throw new ApiFail(r.status, String(out.error ?? 'INTERNAL'), out.detail);
   return out as T;
 }
-export const get = <T = Record<string, unknown>>(p: string) => api<T>('GET', p);
+// Deduplica somente leituras públicas em voo. Não guarda respostas nem dados de sessão.
+const publicPending = new Map<string, Promise<unknown>>();
+export function get<T = Record<string, unknown>>(p: string): Promise<T> {
+  if (!(p === '/api/public/config' || p === '/api/public/cities' || p.startsWith('/api/public/catalog?'))) return api<T>('GET', p);
+  const pending = publicPending.get(p);
+  if (pending) return pending as Promise<T>;
+  const request = api<T>('GET', p).finally(() => publicPending.delete(p));
+  publicPending.set(p, request);
+  return request;
+}
 export const post = <T = Record<string, unknown>>(p: string, d: unknown = {}) => api<T>('POST', p, d);
 export const put = <T = Record<string, unknown>>(p: string, d: unknown) => api<T>('PUT', p, d);
 export const del = <T = Record<string, unknown>>(p: string) => api<T>('DELETE', p);

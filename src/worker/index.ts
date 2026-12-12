@@ -212,7 +212,8 @@ async function serveAsset(env: Env, request: Request, url: URL): Promise<Respons
   const res = await env.ASSETS!.fetch(request);
   if ((url.pathname !== '/' && url.pathname !== '/index.html') || request.method !== 'GET' || !res.ok || !res.headers.get('content-type')?.includes('text/html')) return res;
   try {
-    const html = injectSeo(await res.text(), await loadSeo(env), origin, production);
+    const [source, metadata] = await Promise.all([res.text(), loadSeo(env)]);
+    const html = injectSeo(source, metadata, origin, production);
     const h = new Headers(res.headers); h.delete('content-length'); h.delete('etag'); h.set('cache-control', 'no-cache');
     return new Response(html, { status: res.status, headers: h });
   } catch (e) {

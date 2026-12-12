@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { message } from './api';
 
 /** Rota por hash (#/conta, #/parceiro...). Funciona em PWA e sem configuração de servidor. */
@@ -13,11 +13,19 @@ export const go = (path: string) => { window.location.hash = path; };
 /** Carrega dados com estado de carregando/erro e função de recarga. */
 export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   const [state, set] = useState<{ data?: T; error?: unknown; loading: boolean }>({ loading: true });
+  const seq = useRef(0);
   const reload = useCallback(() => {
-    set(s => ({ ...s, loading: true }));
-    fn().then(data => set({ data, loading: false }), error => set({ error, loading: false }));
+    const current = ++seq.current;
+    set(s => ({ ...s, loading: true, error: undefined }));
+    fn().then(
+      data => { if (seq.current === current) set({ data, loading: false }); },
+      error => { if (seq.current === current) set({ error, loading: false }); },
+    );
   }, deps);
-  useEffect(reload, [reload]);
+  useEffect(() => {
+    reload();
+    return () => { seq.current++; };
+  }, [reload]);
   return { ...state, reload };
 }
 

@@ -8,7 +8,7 @@ import { Icon } from '../icons';
 import { RodapeVenda } from '../rodape';
 import { Bairros, Mapa, PertoBar, distanceLabel, districtsOf, usePerto, useGeoConfig, type GeoLoc, type MapPoint } from '../perto';
 import { byProximity, isValidLatLng } from '../../shared/geo';
-import { useTurnstile } from './Login';
+import { useTurnstile } from '../turnstile';
 
 export type Edition = { id: string; name: string; validFrom: number; validUntil: number; saleStartsAt: number; saleEndsAt: number; priceCents: number; maxInstallments: number; onSale: boolean };
 export type City = { id: string; slug: string; name: string; uf: string; editions: Edition[] };
@@ -56,9 +56,9 @@ export function Venda({ loggedIn }: { loggedIn?: boolean }) {
   const partners = near ? near.map(n => n.item) : filtered;
   const totalVitrine = partners.reduce((n, p) => n + p.offers.length, 0);
   const km = new Map(near?.map(n => [n.item.id, n.km]) ?? []);
-  const points: MapPoint[] = partners.flatMap(p => (p.locations ?? []).filter(l => isValidLatLng(l)).map(l => ({
+  const points: MapPoint[] = view === 'mapa' ? partners.flatMap(p => (p.locations ?? []).filter(l => isValidLatLng(l)).map(l => ({
     id: l.id, lat: l.lat!, lng: l.lng!, title: p.name, subtitle: `${l.district ?? l.name} — ${p.offers.map(o => o.title).join(' · ')}`, dest: l,
-  })));
+  }))) : [];
   const offers = all.reduce((n, p) => n + p.offers.length, 0);
   const instagram = catalog.data?.instagram ?? null;
   const onSale = !!edition?.onSale;
@@ -217,7 +217,17 @@ export function Venda({ loggedIn }: { loggedIn?: boolean }) {
  * Com "reduzir movimento" no aparelho, vira uma fileira parada que rola com o dedo.
  */
 function FaixaParceiros({ partners }: { partners: Partner[] }) {
-  if (!partners.length) return null;
+  const track = useRef<HTMLDivElement | null>(null);
+  const [visible, setVisible] = useState(true);
+  const hasPartners = partners.length > 0;
+  useEffect(() => {
+    const el = track.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(([entry]) => setVisible(!!entry?.isIntersecting));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasPartners]);
+  if (!hasPartners) return null;
   // Repete até encher a largura de um computador; a segunda cópia fecha o laço sem emenda.
   const base: Partner[] = [];
   while (base.length < 12) base.push(...partners);
@@ -228,7 +238,7 @@ function FaixaParceiros({ partners }: { partners: Partner[] }) {
     </li>
   );
   return (
-    <div className="vd-faixa" style={{ '--vd-faixa-dur': `${base.length * 3.2}s` } as React.CSSProperties}>
+    <div ref={track} className="vd-faixa" data-visible={visible ? 'true' : 'false'} style={{ '--vd-faixa-dur': `${base.length * 3.2}s` } as React.CSSProperties}>
             <div className="vd-faixa-trilho">
         <ul className="vd-faixa-lista" aria-label="Parceiros em destaque">
           {base.map((p, i) => item(p, i, false))}
