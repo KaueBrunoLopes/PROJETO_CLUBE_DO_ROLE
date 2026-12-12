@@ -88,7 +88,7 @@ export function seal(type: string, value: number | null): [string, string] {
 
 export function CrError({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   if (!error) return null;
-  return <div className="cr-alert bad" role="alert">{typeof error === 'string' ? error : message(error)} {onRetry && <button className="cr-link" onClick={onRetry}>Tentar de novo</button>}</div>;
+  return <div className="cr-alert bad" role="alert">{typeof error === 'string' ? error : message(error)} {onRetry && <button type="button" className="cr-link" onClick={onRetry}>Tentar de novo</button>}</div>;
 }
 export function CrLoading({ label = 'Carregando…' }: { label?: string }) { return <LoadingMark label={label} />; }
 

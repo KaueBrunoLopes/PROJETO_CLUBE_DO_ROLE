@@ -14,6 +14,8 @@ test('venda: prova ao vivo, parcelas, sem bloco de retorno por uso, economia est
   // Card de preço: parcelas e frase do painel, sem promessa de retorno por número de usos.
   await expect(page.getByText(/ou 3x de R\$\s33,00/).first()).toBeVisible();
   await expect(page.getByText('(menos que um café por mês)')).toBeVisible();
+  await expect(page.locator('.cr-price')).toContainText('Compra única, sem renovação automática.');
+  await expect(page.getByRole('button', { name: 'Conheça os parceiros e benefícios' })).toBeVisible();
   await expect(page.locator('.vd-payback')).toHaveCount(0);
   await expect(page.getByText(/Se paga em \d+ usos?/i)).toHaveCount(0);
   // DEC-058: faixa de destaques com os parceiros marcados no painel (leitor de tela ouve cada um uma vez).

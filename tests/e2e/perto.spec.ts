@@ -68,5 +68,16 @@ test('assinante: distância na lista e Como chegar na oferta', async ({ browser 
   const go = page.getByRole('link', { name: 'Como chegar' }).first();
   await expect(go).toHaveAttribute('href', /destination=-20\.7935%2C-51\.712/);
   await expect(page.getByRole('link', { name: 'Waze' }).first()).toHaveAttribute('href', /waze\.com\/ul\?ll=-20\.7935%2C-51\.712/);
+  await page.getByRole('button', { name: 'Voltar' }).click();
+  await expect(page.getByRole('button', { name: 'Perto de mim' })).toHaveAttribute('aria-pressed', 'true');
+  await search.fill('LÁGOA');
+  await expect(page.locator('.cr-orow')).toHaveCount(1);
+  await page.locator('.cr-orow').first().click();
+  await page.getByRole('button', { name: 'Voltar' }).click();
+  await expect(search).toHaveValue('LÁGOA');
+  await expect(page.locator('.cr-orow')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Limpar filtros' }).click();
+  await expect(search).toHaveValue('');
+  await expect(page.getByRole('button', { name: 'Perto de mim' })).toHaveAttribute('aria-pressed', 'false');
   await ctx.close();
 });

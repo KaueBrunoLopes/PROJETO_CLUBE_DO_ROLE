@@ -32,11 +32,11 @@ export function useTurnstile(siteKey: string | null | undefined) {
     if (!el) { id.current = undefined; setToken(undefined); }
     node.current = el;
     if (!el || !siteKey) return;
-    loadTurnstile().then(() => {
+    void loadTurnstile().then(() => {
       if (node.current === el && window.turnstile && !id.current) {
         id.current = window.turnstile.render(el, { sitekey: siteKey, callback: (t: string) => { setFailed(false); setToken(t); }, 'expired-callback': () => { setToken(undefined); setFailed(true); }, 'error-callback': () => { setToken(undefined); setFailed(true); }, language: 'pt-br' });
       }
-    }, () => setFailed(true));
+    }).catch(() => { if (node.current === el) setFailed(true); });
   }, [siteKey]);
   const reset = () => { setToken(undefined); if (window.turnstile && id.current) window.turnstile.reset(id.current); };
   const retry = () => { setFailed(false); setToken(undefined); setAttempt(n => n + 1); };

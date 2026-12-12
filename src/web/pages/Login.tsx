@@ -20,6 +20,7 @@ export function Login({ next = '#/conta' }: { next?: string }) {
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (a.busy || config.loading || config.error || !ts.ready) return;
     const ok = await a.run(() => post('/api/auth/email/start', { email, turnstileToken: ts.token }));
     ts.reset();
     if (ok) { setSent(true); setCode(''); setClock(Date.now()); setResendAt(Date.now() + 30000); }
@@ -54,8 +55,8 @@ export function Login({ next = '#/conta' }: { next?: string }) {
             <label className="cr-field"><span>Código</span><input required inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} className="cr-otp" /></label>
             <button className="cr-btn cr-btn-primary cr-btn-block" disabled={a.busy || code.length !== 6}>{a.busy ? 'Entrando…' : 'Entrar'}</button>
             <p className="cr-caption cr-muted">Não chegou? Confira spam e se o endereço está correto.</p>
-            <button type="button" className="cr-link" disabled={remaining > 0 || a.busy} onClick={() => { setSent(false); setCode(''); a.setError(null); }}>{remaining > 0 ? `Reenviar em ${remaining}s` : 'Reenviar código'}</button>
-            <button type="button" className="cr-link" onClick={() => { setSent(false); setCode(''); a.setError(null); }}>Usar outro e-mail</button>
+            <button type="button" className="cr-link" disabled={remaining > 0 || a.busy} onClick={() => { setSent(false); setCode(''); a.setError(null); }}>{remaining > 0 ? `Reenviar em ${remaining}s` : 'Solicitar novo código'}</button>
+            <button type="button" className="cr-link" disabled={a.busy} onClick={() => { setSent(false); setCode(''); a.setError(null); }}>Usar outro e-mail</button>
           </form>
         )}
         <CrError error={a.error} />

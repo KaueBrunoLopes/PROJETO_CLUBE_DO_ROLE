@@ -9,6 +9,13 @@ test('admin passa pelo MFA, cria edição com datas locais e vê indicadores', a
   await page.getByLabel('Código').fill(totp(secret));
   await page.getByRole('button', { name: 'Confirmar' }).click();
   await expect(page.getByRole('heading', { name: 'Indicadores' })).toBeVisible();
+  const menu = page.getByRole('navigation', { name: 'Seções do painel' });
+  await expect(menu.getByRole('link')).toHaveCount(19);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(menu.getByRole('link')).toHaveCount(0);
+  await menu.getByRole('button', { name: /Menu/ }).click();
+  await expect(menu.getByRole('link')).toHaveCount(19);
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByRole('tab', { name: 'Parceiros e ofertas' }).click();
   await expect(page.getByRole('heading', { name: 'Parceiros', exact: true })).toBeVisible();
 

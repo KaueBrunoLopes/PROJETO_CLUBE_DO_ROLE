@@ -105,14 +105,14 @@ function Inicio({ me, first, active, upcoming, suspended, onOpen, lista, perto, 
         </Head>}
       <div className="cr-scroll lift">
         {active && (
-          <label className="cr-search">
+          <div className="cr-search">
             <Icon name="search" size={20} />
             <input type="search" aria-label="Buscar parceiro ou benefício" placeholder="Buscar" value={q} onChange={e => setQ(e.target.value)} />
             {q && <button type="button" className="ux-clear" aria-label="Limpar busca" onClick={() => setQ('')}><Icon name="x" size={18} /></button>}
             {city && <span className="cidade"><Icon name="pin" size={14} />{city}</span>}
-          </label>
+          </div>
         )}
-        {!lista && active && <PrimeiroRole />}
+        {!lista && active && !q && <PrimeiroRole />}
         {!lista && <Convite />}
         {active && cortesiaLimitada(active) && <AvisoCortesia e={active} />}
         {active ? <Catalogo citySlug={active.city_slug} q={q} onOpen={onOpen} until={active.valid_until} edition={active.edition} lista={lista} perto={perto} favs={favs} refresh={refresh} clearSearch={() => setQ('')} />
@@ -120,7 +120,7 @@ function Inicio({ me, first, active, upcoming, suspended, onOpen, lista, perto, 
             <div className="cr-destaque"><div><div className="k">Acesso garantido</div><div className="m" style={{ textAlign: 'left' }}>{upcoming.edition} · {upcoming.city}</div></div><span className="v">{date(upcoming.valid_from)}</span></div>
             <p className="cr-alert">Sua assinatura está confirmada. Os cupons ficam disponíveis a partir de {date(upcoming.valid_from)}. <a className="cr-link" href="#/">Ver parceiros</a></p>
           </>
-          : suspended ? <div className="cr-card sombra cr-pad cr-stack"><div><Tag tone="bad">Acesso suspenso</Tag></div><p style={{ margin: 0 }}>Fale com o suporte do clube.</p></div>
+          : suspended ? <div className="cr-card sombra cr-pad cr-stack"><div><Tag tone="bad">Acesso suspenso</Tag></div><p style={{ margin: 0 }}>Confira a situação do pagamento ou fale com o clube pelos canais informados na página de vendas.</p><a className="cr-btn cr-btn-quiet" href="#/conta/compras">Compras e pagamentos</a><a className="cr-link" href="#/">Informações e contato do clube</a></div>
           : <div className="cr-card sombra cr-pad cr-stack">
             <div><Tag>Sem acesso ativo</Tag></div>
             <h2 className="cr-title">Assine para ver e usar os cupons</h2>
@@ -560,6 +560,8 @@ function Perfil({ me, plan, logout }: { me: Me; plan?: Ent; logout: () => void }
           {plan && <button className="cr-row" onClick={() => setSugerir(true)}><Icon name="plus" /><div className="grow">Sugerir um lugar para o clube</div><Icon name="right" /></button>}
           {me.operatorLocations > 0 && <a className="cr-row" href="#/parceiro"><Icon name="scan" /><div className="grow">Validar cupom (parceiro)</div><Icon name="right" /></a>}
           {me.admin && <a className="cr-row" href="#/admin"><Icon name="chart" /><div className="grow">Painel administrativo</div><Icon name="right" /></a>}
+          <a className="cr-row" href="#/cancelamento"><Icon name="card" /><div className="grow">Ajuda com cancelamento e reembolso</div><Icon name="right" /></a>
+          <a className="cr-row" href="#/"><Icon name="info" /><div className="grow">Dúvidas e contato do clube</div><Icon name="right" /></a>
           <a className="cr-row" href="#/termos"><Icon name="shield" /><div className="grow">Privacidade e termos</div><Icon name="right" /></a>
           <button className="cr-row danger" onClick={logout}><Icon name="logout" /><div className="grow">Sair</div></button>
         </nav>
