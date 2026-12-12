@@ -234,3 +234,21 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
 .tooru .cortesia-form .check input[type=radio] { flex: none; width: 20px; height: 20px; min-height: 0; padding: 0; box-shadow: none; background: none; }
 .cortesia-form fieldset { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 10px; }
 .btn.disabled { background: var(--surface-sunken); color: var(--ink-muted-strong); box-shadow: none; pointer-events: none; }
+
+/* Indicador visual compartilhado pelas telas e pela casca HTML. */
+.cdr-loading { display: grid; place-items: center; align-content: center; min-height: 112px; width: 100%; padding: 20px; }
+.cdr-loading-mark { width: 48px; height: 48px; display: grid; place-items: center; position: relative; border-radius: 50%; color: var(--asfalto, #140d0a); }
+.cdr-loading-mark::before { content: ''; position: absolute; inset: 0; border: 3px solid color-mix(in srgb, currentColor 15%, transparent); border-top-color: currentColor; border-right-color: currentColor; border-radius: 50%; animation: cdr-spin .85s linear infinite; }
+.cdr-loading-mark > span { width: 22px; height: 22px; background: var(--sol, #ffc320); border: 2px solid currentColor; border-radius: 50%; }
+@keyframes cdr-spin { to { transform: rotate(360deg); } }
+.cdr-loading-boot { min-height: 100vh; min-height: 100dvh; }
+.tooru .cdr-loading-mark { color: var(--acao-ink); }
+.tooru .cdr-loading-mark > span { background: currentColor; }
+.page > .cdr-loading:only-child { flex: 1; }
+@media (prefers-reduced-motion: reduce) { .cdr-loading-mark::before { animation: none; } }
+/* Painel central: largura útil para tabelas e navegação sem rolar a página inteira. */
+@media (min-width: 1100px) {
+  .app.tooru .page { max-width: 1480px; padding-inline: clamp(24px, 3vw, 48px); }
+  .admin { grid-template-columns: 220px minmax(0, 1fr); }
+  .admin .side { max-height: calc(100dvh - 104px); overflow-y: auto; scrollbar-width: thin; }
+}

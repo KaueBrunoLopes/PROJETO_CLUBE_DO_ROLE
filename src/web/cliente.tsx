@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { LoadingMark } from './loading';
 import { message } from './api';
 import { Icon, Scene, categoryIcon } from './icons';
 
@@ -89,7 +90,7 @@ export function CrError({ error, onRetry }: { error: unknown; onRetry?: () => vo
   if (!error) return null;
   return <div className="cr-alert bad" role="alert">{typeof error === 'string' ? error : message(error)} {onRetry && <button className="cr-link" onClick={onRetry}>Tentar de novo</button>}</div>;
 }
-export function CrLoading({ label = 'Carregando…' }: { label?: string }) { return <p className="cr-muted" role="status" style={{ textAlign: 'center', padding: 24, margin: 0 }}>{label}</p>; }
+export function CrLoading({ label = 'Carregando…' }: { label?: string }) { return <LoadingMark label={label} />; }
 
 export function Foot({ instagram }: { instagram?: string | null }) {
   return <footer className="cr-foot"><a href="#/termos">Termos de uso</a> · <a href="#/privacidade">Privacidade</a>{instagram && <> · <a href={`https://www.instagram.com/${instagram}/`} target="_blank" rel="noreferrer">@{instagram}</a></>} · Clube do Rolê</footer>;

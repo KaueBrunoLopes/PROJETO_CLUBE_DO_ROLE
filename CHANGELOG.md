@@ -1,4 +1,7 @@
 # Histórico
+## Carregamento visual e adaptação desktop — 11/12/2026
+Indicador centralizado compartilhado, sem texto visual, com rótulo acessível e respeito à redução de movimento. Área do assinante adaptada a telas grandes, grades de ofertas, painel parceiro ampliado, login e modais dimensionados, painel central com largura útil. Mobile continua prioritário. Sem migration.
+
 ## Desempenho e fluidez — 11/12/2026
 Venda pública independente da espera de sessão, carregamento sob demanda de rotas e gerador QR, leituras públicas simultâneas e deduplicação em voo, proteção contra respostas antigas, animações leves com redução de movimento e pausa da faixa fora da tela. Sem mudanças nas regras de acesso, preços ou resgates; sem migration.
 

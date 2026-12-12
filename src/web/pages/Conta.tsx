@@ -62,7 +62,7 @@ export function Conta({ me, tab, reloadMe, logout }: { me: Me; tab?: string; rel
   // Oferta aberta: tela própria, sem a navegação (botão fixo embaixo); o cupom é sempre Noite.
   if (open) return <Detalhe offer={open} onBack={() => setOpen(null)} perto={perto} favs={favs} />;
   return (
-    <CrApp nav={<BottomNav on={on} />}>
+    <CrApp className={t === 'inicio' || t === 'cupons' ? 'cr-catalog-wide' : 'cr-account-wide'} nav={<BottomNav on={on} />}>
       {(t === 'inicio' || t === 'cupons') && <Inicio me={me} first={first} active={active} upcoming={upcoming} suspended={suspended} onOpen={setOpen} lista={t === 'cupons'} perto={perto} favs={favs} />}
       {t === 'economia' && <EconomiaTela />}
       {t === 'compras' && <><Head title="Compras e pagamentos" back="#/conta/perfil" lifted /><div className="cr-scroll lift"><Compras /></div></>}
@@ -180,8 +180,8 @@ function Catalogo({ citySlug, q, onOpen, until, edition, lista, perto, favs }: {
       {view === 'lista' && resto.length > 0 && <>
         <div className="cr-sec"><h2>{near ? 'Mais perto de você' : soFav ? 'Seus favoritos' : hoje ? 'Valem hoje' : lista ? 'Benefícios' : destaque.length || novas.length ? 'Mais benefícios' : 'Benefícios'}</h2><span className="cr-caption cr-muted">{shown.length} de {offers.length}</span></div>
         {lista
-          ? <div className="cr-stack">{resto.map(o => <OfferTicket key={o.id} o={o} onOpen={onOpen} km={km.get(o.id)} fav={favs.is(o)} />)}</div>
-          : <div className="cr-stack">{resto.map(o => <OfferRow key={o.id} o={o} onOpen={onOpen} km={km.get(o.id)} fav={favs.is(o)} />)}</div>}
+          ? <div className="cr-stack cr-offer-grid">{resto.map(o => <OfferTicket key={o.id} o={o} onOpen={onOpen} km={km.get(o.id)} fav={favs.is(o)} />)}</div>
+          : <div className="cr-stack cr-offer-grid">{resto.map(o => <OfferRow key={o.id} o={o} onOpen={onOpen} km={km.get(o.id)} fav={favs.is(o)} />)}</div>}
       </>}
       {!shown.length && <p className="cr-muted" style={{ textAlign: 'center' }}>{soFav ? 'Toque no coração de um benefício para guardar aqui.' : hoje ? 'Nenhum benefício vale mais hoje.' : 'Nenhum benefício encontrado.'}</p>}
       {!lista && <SugerirLugar citySlug={citySlug} />}

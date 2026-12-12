@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { message } from './api';
+import { LoadingMark } from './loading';
 
 /** Rota por hash (#/conta, #/parceiro...). Funciona em PWA e sem configuração de servidor. */
 export function useRoute(): string[] {
@@ -56,7 +57,7 @@ export function Shell({ children, nav, tone }: { children: ReactNode; nav?: Reac
     </div>
   );
 }
-export function Loading({ label = 'Carregando…' }: { label?: string }) { return <p className="muted" role="status">{label}</p>; }
+export function Loading({ label = 'Carregando…' }: { label?: string }) { return <LoadingMark label={label} />; }
 export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   if (!error) return null;
   return <div className="alert bad" role="alert">{typeof error === 'string' ? error : message(error)} {onRetry && <button className="link" onClick={onRetry}>Tentar de novo</button>}</div>;

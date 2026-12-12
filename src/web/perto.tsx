@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { get } from './api';
 import { Icon } from './icons';
+import { LoadingMark } from './loading';
 import { DEFAULT_MAP_STYLE, DEFAULT_RADIUS_KM, directionsLinks, formatDistance, isValidLatLng, type LatLng } from '../shared/geo';
 
 /**
@@ -101,5 +102,5 @@ export type MapPoint = { id: string; lat: number; lng: number; title: string; su
 const MapaLazy = lazy(() => import('./mapa'));
 /** Mapa visual (MapLibre, carregado só quando a pessoa abre o mapa). */
 export function Mapa(props: { points: MapPoint[]; origin: LatLng | null; styleUrl: string; city?: string; openLabel?: string }) {
-  return <Suspense fallback={<div className="cr-mapa" role="status"><p className="cr-muted" style={{ padding: 24 }}>Carregando mapa…</p></div>}><MapaLazy {...props} /></Suspense>;
+  return <Suspense fallback={<div className="cr-mapa"><LoadingMark label="Carregando mapa…" /></div>}><MapaLazy {...props} /></Suspense>;
 }

@@ -25,7 +25,7 @@ export function Login({ next = '#/conta' }: { next?: string }) {
     if (await a.run(() => post('/api/auth/email/verify', { email, code }))) { go(next.replace(/^#/, '')); window.location.reload(); }
   };
   return (
-    <CrApp>
+    <CrApp className="cr-login-wide">
       <Head scene="cidade">
         <Brand />
         <h1 className="cr-greet">Seu rolê com desconto</h1>

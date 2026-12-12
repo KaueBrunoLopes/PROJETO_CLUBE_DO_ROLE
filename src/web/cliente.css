@@ -494,3 +494,35 @@ a.cr-chip { text-decoration: none; min-height: var(--toque-minimo); padding: 0 1
     animation: cr-entrada-suave 180ms ease-out;
   }
 }
+
+/* Mobile-first: indicador ocupa o centro da área que está carregando, não bloqueia conteúdo pronto. */
+.cr-app > .cdr-loading { flex: 1; }
+.cr-app > .cdr-loading:only-child { min-height: 100dvh; }
+.cr-mapa > .cdr-loading { height: 100%; }
+.noite .cdr-loading-mark { color: var(--giz); }
+.cr-scroll > .cdr-loading:only-child { min-height: clamp(180px, 38vh, 360px); }
+@media (min-width: 600px) {
+  .cr-app.cr-login-wide { max-width: 560px; }
+  .cr-app.cr-account-wide { max-width: 760px; }
+  .cr-app.cr-partner-wide { max-width: 860px; }
+  .cr-app.cr-catalog-wide { max-width: 1080px; }
+  .cr-account-wide > .cr-scroll, .cr-partner-wide > .cr-scroll { padding-inline: clamp(24px, 4vw, 40px); }
+  .cr-catalog-wide > .cr-scroll { padding-inline: clamp(24px, 4vw, 48px); }
+  .cr-catalog-wide .cr-head, .cr-account-wide .cr-head, .cr-partner-wide .cr-head { padding-inline: clamp(24px, 4vw, 48px); }
+  .cr-catalog-wide .cr-greet { max-width: 75%; }
+  .cr-catalog-wide .cr-carousel { margin-inline: 0; padding-inline: 4px; scrollbar-width: thin; }
+  .cr-catalog-wide .cr-carousel::-webkit-scrollbar { display: block; height: 6px; }
+  .cr-catalog-wide .cr-perto .cr-chips { flex-wrap: wrap; margin-inline: 0; padding-inline: 0; }
+  .cr-catalog-wide .cr-offer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; align-items: start; }
+  .cr-catalog-wide .cr-offer-grid > * { min-width: 0; }
+  .cr-partner-validar > .cr-scroll > section { width: 100%; max-width: 520px; align-self: center; }
+  .cr-partner-wide .cr-scanner { max-height: 420px; width: 100%; object-fit: contain; }
+  .cr-partner-wide .cr-chips { flex-wrap: wrap; }
+}
+@media (min-width: 960px) {
+  .cr-catalog-wide .cr-head.scene { min-height: 310px; }
+  .cr-catalog-wide .cr-carousel .cr-ocard { width: 250px; }
+  .cr-account-wide .ec-conquistas ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cr-sheet-back { align-items: center; padding: 24px; }
+  .cr-sheet { border: var(--borda-adesivo); border-radius: var(--radius-card); max-height: calc(100dvh - 48px); overflow-y: auto; }
+}
