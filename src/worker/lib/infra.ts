@@ -2,6 +2,7 @@ import type { Env } from './env';
 import { enqueueEmailStmt, layout } from './email';
 import { enqueueUserPushStmt } from './push';
 import { newId, now } from './util';
+import { AI_FREE_NEURONS_DAY, aiSettings, aiUsageToday } from './ia';
 
 /**
  * Uso da Cloudflare contra os limites do plano (DEC-062).
@@ -18,7 +19,7 @@ export type InfraSettings = {
 };
 export type Period = 'day' | 'month' | 'now';
 export type Usage = {
-  key: string; label: string; group: 'site' | 'banco' | 'arquivos' | 'email';
+  key: string; label: string; group: 'site' | 'banco' | 'arquivos' | 'email' | 'ia';
   used: number; limit: number; unit: 'count' | 'bytes' | 'ms'; period: Period;
   projected: number | null; source: 'cloudflare' | 'sistema'; help: string;
 };
@@ -273,6 +274,12 @@ export async function collectSnapshot(env: Env, s: InfraSettings, t = now(), f: 
     u({ key: 'emailDay', label: 'E-mails enviados hoje', group: 'email', used: emailDay, limit: s.emailDayLimit, unit: 'count', period: 'day', projected: dayProj(emailDay), source: 'sistema', help: 'Cota diária do provedor de e-mail (Resend grátis: 100 por dia). Passou, os e-mails, inclusive códigos de login, falham até o dia seguinte.' }),
     u({ key: 'emailMonth', label: 'E-mails enviados no mês', group: 'email', used: emailMonth, limit: s.emailMonthLimit, unit: 'count', period: 'month', projected: project(emailMonth, monthStart, cycleBounds(t, 1).end, t), source: 'sistema', help: 'Cota mensal do provedor de e-mail (Resend grátis: 3.000 por mês).' }),
   );
+  // IA dos roteiros (DEC-064): contador próprio contra o orçamento diário do painel (que fica abaixo da cota grátis da conta).
+  const [ai, aiCfg] = await Promise.all([aiUsageToday(env, t), aiSettings(env)]);
+  if (env.AI || ai.neurons > 0) {
+    snap.usage.push(u({ key: 'aiDay', label: 'IA usada hoje (sugestões de roteiro)', group: 'ia', used: ai.neurons, limit: aiCfg.budget, unit: 'count', period: 'day', source: 'sistema',
+      help: `Orçamento diário deste ambiente em "neurons" da Cloudflare (${ai.calls} pedido(s) hoje). A conta tem ${AI_FREE_NEURONS_DAY.toLocaleString('pt-BR')} grátis por dia, somando homologação e produção; o sistema recusa novos pedidos antes de passar do orçamento. Zera às 20h (horário de MS).` }));
+  }
   return snap;
 }
 
@@ -292,7 +299,7 @@ export function evaluate(snap: Snapshot, s: InfraSettings, previous: Array<{ clo
     if (!u.limit || u.key === 'cpu') continue;
     const ratio = u.used / u.limit;
     const level = ratio * 100 >= s.critPct ? 'CRIT' : ratio * 100 >= s.warnPct ? 'WARN' : null;
-    const consequence = u.group === 'email' ? 'e-mails podem deixar de sair' : paidCost && u.key !== 'dbSize' ? 'passa a ter cobrança extra' : 'o sistema pode parar até o limite zerar';
+    const consequence = u.group === 'email' ? 'e-mails podem deixar de sair' : u.group === 'ia' ? 'novas sugestões por IA ficam bloqueadas até 20h (MS), sem custo; a sugestão automática continua' : paidCost && u.key !== 'dbSize' ? 'passa a ter cobrança extra' : 'o sistema pode parar até o limite zerar';
     if (level) {
       out.push({ key: `${u.key}:${level}:${periodKey(u.period)}`, metric: u.key, level, value: u.used, limit: u.limit,
         message: `${u.label}: ${fmt(u.used, u.unit)} de ${fmt(u.limit, u.unit)} (${pct(ratio)}). Se chegar a 100%, ${consequence}.` });

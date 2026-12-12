@@ -6,6 +6,10 @@ workers_dev = false
 preview_urls = false
 [vars]
 APP_ENV = "production"
+# Workers AI (DEC-064): roteiros sugeridos no painel, dentro da cota gratuita.
+[ai]
+binding = "AI"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "clube-role-production"

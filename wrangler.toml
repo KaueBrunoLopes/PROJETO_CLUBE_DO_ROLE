@@ -37,6 +37,10 @@ APP_ENV = "homolog"
 EMAIL_PROVIDER = "resend"
 [env.homolog.triggers]
 crons = ["*/5 * * * *"]
+# Workers AI (DEC-064): roteiros sugeridos no painel, só dentro da cota gratuita (orçamento próprio no painel).
+# Fica fora da configuração local: lá as sugestões usam a regra automática, sem IA e sem login na Cloudflare.
+[env.homolog.ai]
+binding = "AI"
 [[env.homolog.d1_databases]]
 binding = "DB"
 database_name = "clube-role-homolog"
@@ -52,6 +56,8 @@ APP_ENV = "production"
 EMAIL_PROVIDER = "resend"
 [env.production.triggers]
 crons = ["*/5 * * * *"]
+[env.production.ai]
+binding = "AI"
 [[env.production.d1_databases]]
 binding = "DB"
 database_name = "clube-role-prod"
