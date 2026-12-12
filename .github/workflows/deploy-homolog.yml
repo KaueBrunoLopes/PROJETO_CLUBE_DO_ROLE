@@ -1,0 +1,17 @@
+name: Publicar homologação
+# Registro do acionamento manual na branch padrão. A implementação real
+# está na branch candidata selecionada no menu Run workflow.
+# Não publicar código, aplicar migrations ou carregar credenciais a partir deste arquivo.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  selecionar-candidato:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Bloquear publicação pela branch padrão
+        run: |
+          echo "::error::Selecione a branch candidata aprovada no menu Run workflow. A main não publica homologação neste estágio."
+          exit 1
