@@ -39,6 +39,7 @@ export function App() {
   if (r0 === 'conta') return <Conta me={user!} tab={r1} reloadMe={me.reload} logout={logout} />;
   if (r0 === 'termos') return <Termos />;
   if (r0 === 'privacidade') return <Termos secao="privacidade" />;
+  if (r0 === 'cancelamento') return <Termos secao="cancelamento" />;
   if (r0 === 'seja-parceiro') return <SejaParceiro />;
   if (r0 !== 'parceiro' && r0 !== 'admin' && r0 !== 'repasse') return <Venda loggedIn={!!user} />;
   // Painel do parceiro: marca Clube do Rolê (V2). Só o painel central (admin) usa a identidade Tooru.

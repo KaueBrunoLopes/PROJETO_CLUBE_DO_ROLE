@@ -116,7 +116,7 @@ export function Venda({ loggedIn }: { loggedIn?: boolean }) {
                   : <><Tag>{edition.saleStartsAt > Date.now() ? `Vendas abrem em ${date(edition.saleStartsAt)}` : 'Vendas encerradas'}</Tag>{city && <AviseMe city={city.slug} />}</>}
                 <span className="cr-caption cr-muted">{parcelas}. Vale de {date(edition.validFrom)} até {date(edition.validUntil - 1)}.</span>
                 {!!catalog.data?.estimatedCents && <span className="vd-nota">* Calculado com a economia média informada pelos parceiros em {plural(catalog.data.estimatedOffers ?? 0, 'benefício', 'benefícios')}{usosParaPagar ? '' : ', com todos os usos permitidos na edição'}. O valor real depende do que você consumir.</span>}
-                <span className="cr-caption cr-muted vd-seguro"><Icon name="shield" size={16} /> Pagamento seguro pelo Asaas. 7 dias para desistir.</span>
+                <span className="cr-caption cr-muted vd-seguro"><Icon name="shield" size={16} /> Pagamento seguro pelo Asaas.</span>
               </div>
             )}
             {!cities.loading && !edition && !cities.error && (
@@ -144,7 +144,7 @@ export function Venda({ loggedIn }: { loggedIn?: boolean }) {
                 <li><span className="bola bg-sol" aria-hidden="true"><Icon name="smartphone" size={22} /></span><div><b>Tudo no celular</b><span>Funciona direto no navegador e fica na tela inicial. Nada de baixar app de loja.</span></div></li>
                 <li><span className="bola bg-ceu" aria-hidden="true"><Icon name="calendar" size={22} /></span><div><b>Vale a edição inteira</b><span>{edition ? `De ${date(edition.validFrom)} até ${date(edition.validUntil - 1)}, com ofertas novas entrando ao longo do caminho.` : 'Do início ao fim da edição, com ofertas novas entrando ao longo do caminho.'}</span></div></li>
                 <li><span className="bola bg-brasa" aria-hidden="true"><Icon name="users" size={22} /></span><div><b>Leve companhia</b><span>No 2 por 1, quem vai com você aproveita junto. Só o titular gera o código.</span></div></li>
-                <li><span className="bola bg-laranja" aria-hidden="true"><Icon name="shield" size={22} /></span><div><b>Compra sem risco</b><span>{parcelas}, no ambiente seguro do Asaas. Mudou de ideia? Você tem 7 dias para desistir.</span></div></li>
+                <li><span className="bola bg-laranja" aria-hidden="true"><Icon name="shield" size={22} /></span><div><b>Pagamento seguro</b><span>{parcelas}, no ambiente seguro do Asaas. A nota fiscal chega automaticamente.</span></div></li>
               </ul>
             </section>
 
@@ -193,7 +193,6 @@ export function Venda({ loggedIn }: { loggedIn?: boolean }) {
                 <details><summary>Quem pode usar?</summary><p>O titular da conta, maior de 18 anos. O acompanhante aproveita junto quando a regra do benefício permitir (por exemplo, 2 por 1), mas só o titular gera o código.</p></details>
                 <details><summary>Quantas vezes posso usar cada benefício?</summary><p>Cada benefício mostra o limite de usos na edição. Em geral, uma vez por benefício.</p></details>
                 <details><summary>Posso dar de presente?</summary><p>Pode. Em "Dar de presente" você paga e recebe um código de ativação por e-mail. Quem ganhar ativa o código na própria conta.</p></details>
-                <details><summary>E se eu me arrepender?</summary><p>Você pode cancelar em até 7 dias da compra, pela própria conta. Se ainda não usou nenhum cupom, o valor volta automaticamente; se já usou, a equipe analisa o pedido e responde por e-mail.</p></details>
                 <details><summary>Já tenho uma conta. Como entro?</summary><p><a href="#/conta">Acesse sua conta</a> com um código enviado ao seu e-mail.</p></details>
                 {instagram && <details><summary>Como falo com vocês?</summary><p>Mande uma mensagem no nosso Instagram: <a href={igUrl(instagram)} target="_blank" rel="noreferrer">@{instagram}</a>.</p></details>}
               </div>
