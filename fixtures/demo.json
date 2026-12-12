@@ -1,0 +1,41 @@
+{
+  "notice": "Fictitious only; run node scripts/generate-fixtures.mjs for full dataset",
+  "customers": [
+    {
+      "id": "demo_c1",
+      "email": "example@example.invalid"
+    }
+  ],
+  "partners": [
+    {
+      "id": "demo_p1",
+      "name": "Parceiro fictício"
+    }
+  ],
+  "offers": [
+    {
+      "id": "demo_o1",
+      "partnerId": "demo_p1",
+      "label": "Oferta de teste"
+    }
+  ],
+  "paymentEvents": [
+    {
+      "id": "evt_demo",
+      "event": "PAYMENT_RECEIVED",
+      "payment": {
+        "id": "pay_demo"
+      }
+    }
+  ],
+  "redemptionCases": [
+    {
+      "id": "case1",
+      "scenario": "first-use"
+    },
+    {
+      "id": "case2",
+      "scenario": "duplicate"
+    }
+  ]
+}

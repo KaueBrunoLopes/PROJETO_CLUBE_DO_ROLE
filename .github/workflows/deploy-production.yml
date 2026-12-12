@@ -1,0 +1,121 @@
+name: Publicar PRODUÇÃO
+# Publica a PRODUÇÃO (domínio próprio, Asaas real). Só manual, só a partir da main e só com a frase de confirmação.
+# Rodar SOMENTE com autorização explícita do Kaue registrada no PR/thread (AGENTS.md). Passo a passo: docs/14-SUBIDA-EM-PRODUCAO.md.
+#
+# Segredos de REPOSITÓRIO (não de environment): no GitHub Free, segredos de environment deixam de funcionar quando o
+# repositório vira privado (DEC-BASE-08). Por isso todos os segredos de produção usam o prefixo PROD_ no nível do repositório.
+on:
+  workflow_dispatch:
+    inputs:
+      confirmacao:
+        description: 'Digite exatamente: PUBLICAR PRODUCAO'
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.PROD_CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.PROD_CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Trava (só main e só com a frase)
+        env:
+          CONFIRMACAO: ${{ inputs.confirmacao }}
+        run: |
+          [ "$GITHUB_REF" = "refs/heads/main" ] || { echo "Produção só é publicada a partir da main (recebido: $GITHUB_REF)."; exit 1; }
+          [ "$CONFIRMACAO" = "PUBLICAR PRODUCAO" ] || { echo "Frase de confirmação incorreta; nada foi feito."; exit 1; }
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run check
+      - name: Conferir configuração
+        run: |
+          echo "SHA publicado: $GITHUB_SHA"
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Falta o segredo PROD_CLOUDFLARE_API_TOKEN"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Falta o segredo PROD_CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+          prod=$(sed -n '/^\[env.production\]/,$p' wrangler.toml)
+          ! grep -q 'PREENCHER' <<<"$prod" || { echo "Ainda há PREENCHER_* na seção de produção do wrangler.toml"; exit 1; }
+          origin=$(grep -E '^APP_ORIGIN' <<<"$prod" | sed -E 's/.*"(.*)".*/\1/')
+          [[ "$origin" =~ ^https://[a-z0-9.-]+$ ]] || { echo "APP_ORIGIN de produção inválido: $origin"; exit 1; }
+          echo "ORIGIN=$origin" >> "$GITHUB_ENV"
+      - name: Ponto de restauração do banco (Time Travel)
+        run: |
+          # Guarda no log o marcador de agora, antes das migrations. Para voltar: docs/12-OPERACAO-E-RECUPERACAO.md, seção 3.
+          npx wrangler d1 time-travel info clube-role-prod --env production
+      - name: Migrations do banco de produção
+        run: npx wrangler d1 migrations apply clube-role-prod --remote --env production
+      - name: Publicar Worker de produção
+        run: npx wrangler deploy --env production
+      - name: Segredos do Worker (só os que existirem no GitHub)
+        env:
+          DATA_ENC_KEY: ${{ secrets.PROD_DATA_ENC_KEY }}
+          ASAAS_API_KEY: ${{ secrets.PROD_ASAAS_API_KEY }}
+          ASAAS_WEBHOOK_TOKEN: ${{ secrets.PROD_ASAAS_WEBHOOK_TOKEN }}
+          GOOGLE_CLIENT_ID: ${{ secrets.PROD_GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.PROD_GOOGLE_CLIENT_SECRET }}
+          TURNSTILE_SITE_KEY: ${{ secrets.PROD_TURNSTILE_SITE_KEY }}
+          TURNSTILE_SECRET: ${{ secrets.PROD_TURNSTILE_SECRET }}
+          EMAIL_API_KEY: ${{ secrets.PROD_EMAIL_API_KEY }}
+          EMAIL_FROM: ${{ secrets.PROD_EMAIL_FROM }}
+          ADMIN_BOOTSTRAP_EMAILS: ${{ secrets.PROD_ADMIN_BOOTSTRAP_EMAILS }}
+          CF_ANALYTICS_TOKEN: ${{ secrets.PROD_CF_ANALYTICS_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.PROD_CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          # A chave de cifra (DATA_ENC_KEY) só é enviada na PRIMEIRA publicação. Depois disso nunca é trocada por aqui:
+          # trocar tornaria ilegíveis os dados já cifrados. Guarde uma cópia fora do GitHub (gerenciador de senhas).
+          code=$(curl -sS -o "$RUNNER_TEMP/existing.json" -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/clube-role/secrets")
+          [ "$code" = "200" ] || { echo "Não consegui listar os segredos do Worker (HTTP $code); nada foi alterado."; exit 1; }
+          has_key=$(jq -e '[.result[]?.name] | index("DATA_ENC_KEY")' "$RUNNER_TEMP/existing.json" >/dev/null && echo 1 || echo 0)
+          echo "Segredos já existentes: $(jq -r '[.result[]?.name] | join(", ")' "$RUNNER_TEMP/existing.json")"
+          rm -f "$RUNNER_TEMP/existing.json"
+          if [ "$has_key" = 0 ] && [ -z "$DATA_ENC_KEY" ]; then
+            echo "Falta PROD_DATA_ENC_KEY para a primeira publicação (openssl rand -base64 32)."; exit 1
+          fi
+          HAS_KEY=$has_key node -e '
+            const keys = ["DATA_ENC_KEY","ASAAS_API_KEY","ASAAS_WEBHOOK_TOKEN","GOOGLE_CLIENT_ID","GOOGLE_CLIENT_SECRET","TURNSTILE_SITE_KEY","TURNSTILE_SECRET","EMAIL_API_KEY","EMAIL_FROM","ADMIN_BOOTSTRAP_EMAILS","CF_ANALYTICS_TOKEN","CF_ACCOUNT_ID"]
+              .filter(k => !(k === "DATA_ENC_KEY" && process.env.HAS_KEY === "1"));
+            const out = Object.fromEntries(keys.filter(k => process.env[k]).map(k => [k, process.env[k]]));
+            require("fs").writeFileSync(process.env.RUNNER_TEMP + "/secrets.json", JSON.stringify(out));
+            console.log("Segredos enviados:", Object.keys(out).join(", ") || "nenhum");
+          '
+          npx wrangler secret bulk "$RUNNER_TEMP/secrets.json" --env production
+          rm -f "$RUNNER_TEMP/secrets.json"
+      - name: Conferir o Asaas de produção (só leitura)
+        env:
+          ASAAS_API_KEY: ${{ secrets.PROD_ASAAS_API_KEY }}
+          ASAAS_WEBHOOK_TOKEN: ${{ secrets.PROD_ASAAS_WEBHOOK_TOKEN }}
+        run: |
+          [ -n "$ASAAS_API_KEY" ] || { echo "Sem PROD_ASAAS_API_KEY: a venda real não vai funcionar."; exit 1; }
+          [ ${#ASAAS_WEBHOOK_TOKEN} -ge 32 ] || { echo "PROD_ASAAS_WEBHOOK_TOKEN ausente ou com menos de 32 caracteres"; exit 1; }
+          A=https://api.asaas.com/v3
+          code=$(curl -sS -o /tmp/acc.json -w '%{http_code}' -H "access_token: $ASAAS_API_KEY" -H 'User-Agent: clube-prod-ci' "$A/customers?limit=1")
+          echo "Chave Asaas produção: HTTP $code"; [ "$code" = 200 ] || exit 1
+          curl -sS -o /tmp/wh.json -H "access_token: $ASAAS_API_KEY" -H 'User-Agent: clube-prod-ci' "$A/webhooks"
+          jq -c --arg u "$ORIGIN/api/webhooks/asaas" '[.data[]? | {url_ok: (.url == $u), enabled, interrupted, hasAuthToken, cobranca: ([.events[]?|select(startswith("PAYMENT_"))]|length), checkout: ([.events[]?|select(startswith("CHECKOUT_"))]|length)}]' /tmp/wh.json \
+            || echo "Resposta dos webhooks em formato inesperado (conteúdo omitido)"
+          rm -f /tmp/acc.json /tmp/wh.json
+      - name: Conferir o e-mail (Resend), sem enviar nada
+        env:
+          EMAIL_API_KEY: ${{ secrets.PROD_EMAIL_API_KEY }}
+        run: |
+          [ -n "$EMAIL_API_KEY" ] || { echo "Sem PROD_EMAIL_API_KEY: login por código não vai funcionar."; exit 1; }
+          curl -sS -H "Authorization: Bearer $EMAIL_API_KEY" https://api.resend.com/domains | jq -c '[.data[]? | {name, status}]' || true
+      - name: Teste de fumaça
+        run: |
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            out=$(curl -fsS "$ORIGIN/api/health") && break; sleep 10
+          done
+          echo "health: $out"
+          jq -e '.status == "ok" and .env == "production"' <<<"$out" >/dev/null || { echo "/api/health não respondeu como produção"; exit 1; }
+          curl -fsS "$ORIGIN/robots.txt" | head -5
+          curl -fsS -o /dev/null -w 'página inicial: HTTP %{http_code}\n' "$ORIGIN/"
+          curl -fsS "$ORIGIN/api/public/config" | jq -c '{env, google, turnstile: (.turnstileSiteKey != null)}'

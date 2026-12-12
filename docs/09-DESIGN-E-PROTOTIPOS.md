@@ -1,6 +1,6 @@
 # 09 — Design e protótipos
 
-Data: 09/12/2026 · Estado: **referência visual em revisão**. Não é identidade final aprovada; a identidade fecha na Rodada 8 da entrevista.
+Data: 10/12/2026 · Estado: **identidade visual V2 "Pôr do Sol" aprovada pelo proprietário em 10/12/2026 (DEC-DESIGN-01)**. Ela substitui a linguagem visual da referência de 09/12/2026 (v1) na área do cliente, na página de venda e no painel do parceiro. O painel central Tooru não muda.
 
 ## Escopo
 
@@ -17,10 +17,14 @@ Nome comercial: **Clube do Rolê** (definido pelo proprietário em 09/12/2026).
 
 | Caminho | O que é |
 |---|---|
-| `design/tokens/tokens.json` | Tokens: cores (temas Dia e Noite), tipografia, espaçamento, raios e sombras |
+| `design/v2-por-do-sol/tokens.json` | **V2 (vigente)**: cores, fontes, raios, contornos, sombras duras, rotações, espaçamento e ícones |
+| `design/v2-por-do-sol/tokens.css` | **V2 (vigente)**: os mesmos tokens como variáveis CSS (`--sol`, `--asfalto`, `--sombra-adesivo`…) |
+| `design/v2-por-do-sol/prototipo.html` | **V2 (vigente)**: telas Início, Oferta, Cupom (QR), Explorar e Perfil em 390×844, ligadas entre si (abrir no navegador) |
+| `design/marca/clube-do-role-adesivo.png` | Logo em adesivo (contorno branco, fundo transparente), usado nas telas V2 |
+| `design/tokens/tokens.json` | v1 (substituída, em uso no `src/web` até a migração). Tokens: cores (temas Dia e Noite), tipografia, espaçamento, raios e sombras |
 | `design/tokens/tokens.css` | Os mesmos tokens como variáveis CSS (`--laranja-500`, `--space-4`…); tema escuro por `data-theme="dark"` |
 | `design/tokens/componentes.css` | Classes de referência (`cr-*`) usadas nos protótipos: botão, busca, campo, selo, card de oferta, lista, navegação, QR |
-| `design/prototipos/jornada.html` | Fluxo visual completo da jornada, com telas em escala (abrir no navegador) |
+| `design/prototipos/jornada.html` | v1: fluxos e regras de jornada continuam valendo; o visual segue a V2. Fluxo visual completo da jornada, com telas em escala (abrir no navegador) |
 | `design/marca/` | Logo: `clube-do-role.svg` (vetor), PNG transparente 2048 px e ícones 512 e 192 px |
 | `design/marca/tooru/` | Ícone TOORU em bordô (SVG) |
 | `design/tokens/tooru.css` | Tokens do painel central Tooru |
@@ -31,9 +35,58 @@ Os protótipos são HTML estático de referência, não código de produção. N
 
 - **Paleta**: extraída do logo (grafite com pôr do sol, palmeiras e skyline) e da referência de estilo Tom's Chef (só referência, não é marca do clube), depois ajustada para contraste.
 - **Layout**: padrões genéricos de apps de cupons (cabeçalho curvo, busca em pílula, ladrilhos de categoria, cards arredondados, navegação flutuante). Nenhum arquivo, tela, imagem ou ícone de terceiros foi copiado.
-- **Custo zero**: fontes Google (Rubik e Inter sob OFL; Permanent Marker sob Apache 2.0) e ícones no estilo Lucide (`lucide-react`, ISC).
+- **Custo zero**: fontes Google (V2: Outfit, Anton e Sedgwick Ave Display sob OFL e Permanent Marker sob Apache 2.0; v1 usava Rubik e Inter, sob OFL) e ícones no estilo Lucide (`lucide-react`, ISC).
 
-## Fundamentos
+## Linguagem visual V2 "Pôr do Sol" (vigente)
+
+Escolhida pelo proprietário em 10/12/2026 entre três versões da tela inicial: V1 Muro Noturno, **V2 Pôr do Sol** e V3 Sticker Bomb. A fonte editável é o canvas de design do proprietário (privado); este repositório guarda os tokens e o protótipo de referência.
+
+**Ideia**: o app é o logo em tela. O cabeçalho repete a cena do logo (sol listrado, skyline e palmeira sobre o asfalto) e o resto da tela é creme, com peças de "adesivo": contorno preto grosso, sombra dura e leve rotação.
+
+**Cor (função fixa)**
+
+| Token | Valor | Uso | Texto sobre ela |
+|---|---|---|---|
+| `asfalto` | #0D0C12 | cabeçalho, navegação, telas de resgate (Cupom), contornos e sombras duras | `giz` 18,4:1 |
+| `giz` | #FFF8EC | fundo da página (creme), texto sobre asfalto | `asfalto` 18,4:1 |
+| `papel` | #FFFFFF | cards, campos, listas | `asfalto` 19,5:1; `tinta-suave` 9,4:1 |
+| `sol` | #FFC21A | ação principal (**um botão principal por tela**), item ativo da navegação, botão central do cupom | `asfalto` 12,0:1 |
+| `laranja` | #FF7A1A | faixas do sol, palmeira, sombra do ingresso nas telas Noite, categoria | `asfalto` 7,5:1 |
+| `brasa` | #F0412A | selo de desconto, favorito, sombra do botão central. **Nunca erro** | `asfalto` 5,1:1 |
+| `spray` | #7A3CF0 | assinante, avatar, arte de oferta | `giz` 5,3:1 |
+| `ceu` | #2E8BFF | informação, "você está aqui" no mapa, categoria | `asfalto` 5,8:1 |
+| `tinta-suave` | #4A4453 | texto secundário sobre giz e papel | 8,9:1 / 9,4:1 |
+| `giz-suave` | #CFC8BC | texto secundário e ícone inativo sobre asfalto | 11,7:1 |
+
+Nunca texto branco ou creme sobre `sol`, `laranja` ou `brasa`. Estado nunca só por cor: todo selo tem texto. Estados de sucesso e erro continuam com `success` e `danger` da v1 até a migração definir os equivalentes V2.
+
+**Tipografia** (todas gratuitas, Google Fonts / Fontsource)
+
+| Papel | Fonte | Onde |
+|---|---|---|
+| Grafite | Sedgwick Ave Display (OFL) | arte da oferta ("Burger", "Chopp"); no máximo uma por tela, 40px ou mais |
+| Marcador | Permanent Marker (Apache 2.0) | saudação, título de tela e de seção, selinhos manuscritos (18–32px) |
+| Número | Anton (OFL) | descontos (-40%, 2x1), código de resgate, valores, passos numerados |
+| Texto | Outfit (OFL), 400–800 | todo texto de interface: nome do parceiro 800, botão 800, rótulo 700, corpo 400–600; mínimo 12px |
+
+**Forma e peças**
+
+- Contorno `3px asfalto` em peças de destaque (busca, cards, botão principal, ícones de categoria); `2px` em chips de informação.
+- Sombra dura: `4px 4px 0 asfalto` (busca, botão), `5px 5px 0 asfalto` (card de oferta), `6px 6px 0 laranja` (ingresso do cupom no tema Noite). Nada de sombra borrada.
+- Raios: pílula (999px) em botões, campos e chips; cards 20px (lista 18px); cabeçalho com cantos inferiores 32px; bottom sheet 28px; navegação 24px.
+- Rotação: selos de desconto de −10° a 8°; ícones de categoria de −7° a 7°; logo −6°; card de destaque até −2°. Texto corrido, campos e listas nunca giram.
+- Selo de desconto: círculo `brasa` com contorno 3px, desconto em Anton e rótulo curto ("OFF", "NO COMBO").
+- Navegação: barra flutuante `asfalto` (16px das bordas, 70px de altura), item ativo `sol`, inativo `giz-suave`; botão central do cupom em `sol`, 62px, acima da barra, com sombra `brasa`.
+- Tela de resgate (Cupom) é sempre Noite: fundo `asfalto`, ingresso creme com picote, QR sobre `papel`, código em Anton e contador em `sol`.
+- Ícones: traço estilo Lucide (`lucide-react`, ISC), 2px inativo e 2,2–2,4px ativo, 20px em listas, 24px na navegação, 26px em categorias.
+- Toque mínimo de 44px; margem de tela de 20px; foco visível em todo elemento interativo.
+
+**Telas de referência** (`design/v2-por-do-sol/prototipo.html`): Início, Oferta (arte, regras e "Como funciona"), Cupom (QR e código), Explorar (mapa ilustrado com selos e lista) e Perfil (carteirinha, economia e conta). Faltam Favoritos, venda, cadastro e painel do parceiro, que seguem as mesmas regras.
+
+## Fundamentos da v1 (substituídos pela V2)
+
+Mantidos só como histórico e porque o `src/web` ainda usa estes tokens até a migração para a V2.
+
 
 **Cor (função fixa)**
 
@@ -88,6 +141,8 @@ O conteúdo das telas (parceiros, nomes, valores, horários, números) é fictí
 
 O logo vem de um bitmap de 150 px enviado pelo proprietário. O fundo cinza quadriculado, que estava embutido na imagem, foi removido. Depois a imagem foi ampliada e vetorizada automaticamente (`design/marca/clube-do-role.svg`). O resultado é fiel em tamanhos de tela; de muito perto as cores aparecem em faixas. Use sobre `palco` ou `surface-page`, com tamanho mínimo de 64 px, sem recolorir nem esticar.
 
+Nas telas V2 o logo aparece como adesivo (`design/marca/clube-do-role-adesivo.png`): contorno branco grosso, fundo transparente e leve rotação (−6° a −8°). A arte continua dizendo "DEROLÊ TL"; o nome Clube do Rolê aparece em texto ao lado (Permanent Marker).
+
 ## Painel central Tooru (padrão provisório)
 
 | Token | Valor | Uso |
@@ -104,6 +159,7 @@ Tipografia: Manrope (OFL), pesos 500, 700 e 800. O ícone fica ao lado do nome "
 
 ## Pendências de design
 
-1. Redesenho vetorial manual do logo, se for preciso imprimir em formato grande. A arte diz "De Rolê TL" e o nome comercial é Clube do Rolê.
-2. Identidade definitiva da Tooru Soluções (vale o padrão provisório até lá).
-3. Estados de carregamento, vazio e erro de cada tela; splash da PWA.
+1. ~~Migrar `src/web` dos tokens v1 (`design/tokens/`) para os tokens V2 (`design/v2-por-do-sol/`), trocando as fontes Rubik/Inter por Outfit, Anton, Permanent Marker e Sedgwick Ave Display.~~ **Feito em 10/12/2026** (ver `docs/00-ESTADO-ATUAL.md`).
+2. Redesenho vetorial manual do logo, se for preciso imprimir em formato grande. A arte diz "De Rolê TL" e o nome comercial é Clube do Rolê.
+3. Identidade definitiva da Tooru Soluções (vale o padrão provisório até lá).
+4. Estados de carregamento, vazio e erro de cada tela; splash da PWA.

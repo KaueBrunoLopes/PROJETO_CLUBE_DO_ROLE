@@ -1,0 +1,21 @@
+# Copie para .dev.vars (local) — nunca commite valores reais.
+# Em homologação e produção os segredos vão pelo GitHub (HOMOLOG_* e PROD_*) e são enviados pelos workflows de publicação (docs/14).
+APP_ORIGIN=http://127.0.0.1:8787
+ASAAS_API_KEY=
+ASAAS_WEBHOOK_TOKEN=
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+TURNSTILE_SITE_KEY=
+TURNSTILE_SECRET=
+EMAIL_API_KEY=
+EMAIL_FROM=
+# 32 bytes em base64 (openssl rand -base64 32). Obrigatória fora do ambiente local.
+DATA_ENC_KEY=
+# E-mails (separados por vírgula) que viram admin no primeiro login.
+ADMIN_BOOTSTRAP_EMAILS=
+# Opcionais. Painel "Uso e limites": token só de leitura (Account Analytics: Read) e ID da conta Cloudflare.
+CF_ANALYTICS_TOKEN=
+CF_ACCOUNT_ID=
+# Estilo do mapa (vazio = OpenFreeMap).
+MAP_STYLE_URL=
+# NÃO definir ASAAS_BASE_URL em produção: o endereço real é escolhido por APP_ENV.

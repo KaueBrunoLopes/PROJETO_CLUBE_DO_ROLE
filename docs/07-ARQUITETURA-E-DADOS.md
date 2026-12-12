@@ -102,6 +102,30 @@ D1 não oferece transação interativa (BEGIN … COMMIT com lógica no meio). E
 - **CPF (DEC-017):** o cadastro não pede CPF; quem coleta é o checkout do Asaas. O sistema guarda apenas o vínculo com o cliente do Asaas. Detecção de contas duplicadas pelo CPF do pagador só depois do pagamento, a validar no sandbox.
 - **Observabilidade:** logs estruturados e redigidos (sem token, cartão, CPF completo ou payload bruto), métricas de webhook, reconciliação e resgates negados por motivo.
 
+### 2.5 Proximidade, "como chegar" e mapa (DEC-035 a DEC-039, 10/12/2026)
+
+- **Dados:** `locations` ganhou `lat`, `lng`, `geo_source` (LINK, MANUAL, SUGESTAO), `geo_checked_at` e `maps_url` (migration aditiva `0003_geo.sql`). Coordenada é dado público do estabelecimento. Unidade sem ponto continua funcionando, só fica sem distância.
+- **Origem do ponto:** a planilha traz a coluna `link_google_maps` (link do lugar ou "latitude, longitude"). Link curto (`maps.app.goo.gl`) é resolvido no servidor, seguindo só redirecionamentos para hosts do Google. Onde não houver link, o admin pede uma sugestão pelo endereço ao Nominatim (OpenStreetMap), no máximo 1 por segundo, com User-Agent próprio e atribuição. Nada importado ou sugerido nasce conferido: o admin confirma cada ponto. Sem API paga de geocodificação.
+- **Localização do cliente:** pedida só quando a pessoa toca em "Perto de mim", nunca ao abrir o app. Distância, raio e ordenação são calculados no aparelho (`src/shared/geo.ts`); a posição não vai para o servidor nem é gravada. `Permissions-Policy: geolocation=(self)`. A política de privacidade precisa citar esse uso local.
+- **Ordem:** a ordem do admin continua como padrão; por distância só com "Perto de mim". Raios do filtro ficam em `settings.geo_radius_km` (padrão 2 e 5 km, mais "cidade toda"), editáveis no painel. Combina com "válido agora", que usa os dias e horários estruturados das ofertas.
+- **Sem localização:** permissão negada, sem GPS ou fora da cidade cai para o filtro por bairro. Nenhuma tela depende da localização.
+- **Como chegar:** links universais do Google Maps, Waze e Apple Maps com o ponto (ou o endereço, se faltar o ponto). Sem API e sem custo.
+- **Vitrine pública:** o catálogo público devolve as unidades com endereço, bairro e ponto, para o visitante ver o que há perto (DEC-036). Regras completas e cupons continuam só para assinantes.
+- **Mapa visual:** implementado com MapLibre GL ("Ver mapa" na vitrine e na área do assinante, carregado só quando aberto). O estilo vem de `MAP_STYLE_URL` (padrão OpenFreeMap, gratuito e sem chave, sem garantia de serviço). Para a produção, recomendado servir PMTiles da região pelo R2 do próprio clube (sem custo por uso nem rastreamento de terceiros), o que exige o domínio próprio (DEC-034) para cache de borda. Atribuição OpenStreetMap aparece no mapa.
+- **API admin:** `POST /api/admin/geo/resolve` (link → ponto, sem gravar), `POST /api/admin/locations/:id/geo-suggest` (sugestão pelo endereço, sem gravar), `POST /api/admin/locations/:id/geo-confirm`, `POST /api/admin/geo/fill-pending` (lote após a importação: links curtos e sugestões, até 8 por chamada), `POST /api/admin/settings/geo` (raios). `PUT /api/admin/locations/:id` aceita o bloco opcional `geo`; sem ele, o ponto gravado é mantido.
+- **Fora de escopo:** notificação por proximidade, rota desenhada dentro do app, histórico de onde o cliente esteve, mapa de calor com localização de clientes.
+
+### 2.6 Engajamento: "Vale hoje", selo "Nova", favoritos, "Sugira um lugar" e notificações (DEC-043 a DEC-047, 10/12/2026)
+
+- **Vale hoje (DEC-043):** `isValidToday` (`src/shared/schedule.ts`) diz se o cupom ainda pode ser usado entre agora e o fim do dia local, a partir dos dias e horários da oferta no fuso da cidade. O catálogo do assinante devolve `validToday`; a tela tem o filtro "Vale hoje" e o selo "Mais tarde hoje". Convive com "Válido agora".
+- **Nova (DEC-044):** `offers.published_at` guarda a primeira publicação (gatilhos no banco; pausar e voltar não renova). Nova = publicada nos últimos N dias **e** depois do início da edição, para o catálogo de abertura não sair todo como novo. N fica em `settings.new_offer_days` (padrão 15, 0 desliga), editável em "Notificações e sugestões".
+- **Favoritos (DEC-046):** tabela `favorites` (conta × oferta), `POST /api/favorites/:offerId {on}`. Coração no detalhe da oferta e filtro "Favoritos" no catálogo. Não há aba nova na navegação.
+- **Sugira um lugar (DEC-047):** tabela `place_suggestions`, `POST /api/suggestions` (logado, até 10 por dia, repetição da mesma pessoa não conta). O admin vê os pedidos agrupados por nome normalizado, com contagem e comentários, e arquiva.
+- **Notificações (DEC-045):** Web Push padrão (VAPID RFC 8292 + cifra aes128gcm RFC 8291) implementado com WebCrypto, sem dependência e sem custo por envio (`src/worker/lib/webpush.ts`). As chaves VAPID são geradas uma vez e guardadas em `settings.vapid_keys`, com a parte privada cifrada pela `DATA_ENC_KEY`: não pedem segredo novo e não mudam entre publicações. `push_subscriptions` guarda um registro por aparelho (endpoint do serviço de push e chaves públicas do aparelho). Só endpoints de serviços conhecidos (Google, Mozilla, Apple, Microsoft) são aceitos. Os envios entram na `outbox` como `PUSH`, um por aparelho, e saem pelo cron em lotes de 40 (cabe no plano grátis; no Workers Paid pode subir). Aparelho que cancelou (404/410) é apagado.
+  - Gatilhos: primeira publicação de oferta (uma oferta: o nome dela; várias de uma vez: um resumo), aviso de vencimento junto com o e-mail, e aviso manual do admin para a cidade. Os automáticos podem ser desligados no painel. Só recebe quem tem acesso ativo na cidade e ligou neste aparelho.
+  - No iPhone exige iOS 16.4+ e o app instalado na tela inicial. A permissão só é pedida depois de um toque.
+- **Convite ao entrar (pedido do proprietário, 11/12/2026):** no Início, no celular, um aviso discreto convida a adicionar o site à tela inicial (botão "Instalar" no Android/Chrome; instrução Compartilhar › Adicionar à Tela de Início no iPhone). Depois de instalado, ou dispensado, o convite passa a ser o das notificações. Não volta para quem instalou, ligou ou tocou em "Agora não"/"Entendi".
+
 ## 3. Fluxos críticos
 
 ### 3.1 Contratação e pagamento
@@ -178,12 +202,12 @@ Erros padronizados: 401, 403, 404 (para evitar enumeração), 409 (conflito ou c
 |---|---|---|---|
 | Onde roda | máquina local (wrangler) | conta Cloudflare do clube | conta Cloudflare do clube |
 | Banco | D1 local | D1 homolog | D1 prod |
-| Arquivos | R2 local | R2 homolog | R2 prod |
+| Arquivos | no D1 (fotos e logos) | no D1 | no D1 (R2 só se o mapa passar a ser servido pelo clube) |
 | Asaas | sandbox | sandbox | real (somente após autorização) |
 | Dados | fictícios | fictícios ou tratados | reais |
 | Publicação | livre | após CI verde no SHA | após gate P9 e autorização explícita do proprietário |
 
-Segredos fora do código, um conjunto por ambiente; MFA nas contas privilegiadas; menor privilégio em tokens de deploy. Nenhuma credencial, banco, bucket, Worker ou pipeline compartilhado com projetos anteriores (APROVADO).
+Segredos fora do código, um conjunto por ambiente (GitHub `HOMOLOG_*` e `PROD_*`, enviados ao Worker pelos workflows manuais; passo a passo em docs/14); MFA nas contas privilegiadas; menor privilégio em tokens de deploy. Nenhuma credencial, banco, bucket, Worker ou pipeline compartilhado com projetos anteriores (APROVADO).
 
 ## 7. Migração do clube impresso
 
@@ -203,3 +227,11 @@ O clube já funciona em papel. A versão digital precisa receber o que existe, s
 ## 9. Relação com o kit de fundação (PR #1)
 
 O PR #1 (rascunho) traz uma fundação técnica com caixa de entrada de webhook Asaas, sessões e testes. Ele é coerente com esta arquitetura, mas usa numeração própria de documentos (`docs/07-GLOSSARIO.md`, `docs/01-DECISOES.md`). A consolidação final segue a numeração do Prompt Mestre (este arquivo é o 07 oficial) e será feita sem duplicar fonte de verdade quando o PR #1 for revisado.
+
+## Uso da Cloudflare e avisos de limite (DEC-062, 11/12/2026)
+- Painel Tooru › **Uso e limites** (`#/admin/sistema`). Código: `src/worker/lib/infra.ts`, `src/worker/routes/admin-infra.ts`, `src/web/pages/AdminInfra.tsx`, migration `0010_infra`.
+- A rotina de 5 min lê no máximo 1 vez por hora a GraphQL Analytics API (`workersInvocationsAdaptive`, `d1AnalyticsAdaptiveGroups`, `d1StorageAdaptiveGroups`, `r2*AdaptiveGroups`) com token **só de leitura** (Account › Account Analytics › Read) no segredo `CF_ANALYTICS_TOKEN` e o ID da conta em `CF_ACCOUNT_ID`. São 2 chamadas externas por leitura.
+- Sem token, a tela mostra o contador próprio de e-mails (`infra_counters`) e o tamanho do banco (`meta.size_after` do D1).
+- Os limites são da conta: homologação e produção somam. Grátis: diários, zeram 00:00 UTC (20h em MS). Pago: mensais, no dia da assinatura (configurável); passar do incluído gera cobrança, não queda.
+- Avisos: atenção/crítico por percentual (padrão 70/90), projeção acima do limite, acessos que estouraram CPU, erros ≥5% na última hora e 3 falhas seguidas de leitura. Chave única por métrica/nível/período (`infra_alerts.dedupe_key`): um e-mail/notificação por período.
+- Conferência real: o workflow de homologação roda `CF_LIVE=1 npx vitest run tests/live` quando o segredo `HOMOLOG_CF_ANALYTICS_TOKEN` existe.

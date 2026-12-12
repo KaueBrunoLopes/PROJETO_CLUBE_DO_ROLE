@@ -1,0 +1,14 @@
+{
+  "name": "Clube do Rolê",
+  "short_name": "Clube do Rolê",
+  "start_url": "/#/conta",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fff8ee",
+  "theme_color": "#140d0a",
+  "lang": "pt-BR",
+  "icons": [
+    { "src": "/marca/clube-do-role-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/marca/clube-do-role-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

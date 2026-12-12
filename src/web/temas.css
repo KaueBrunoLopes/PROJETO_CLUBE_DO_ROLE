@@ -1,0 +1,68 @@
+/* Tokens complementares do app. Cores-base vêm de design/v2-por-do-sol/tokens.css (cliente, venda, parceiro)
+   e design/tokens/tooru.css (painel central). Aqui só ficam apelidos e o que a V2 ainda não definiu. */
+:root {
+  /* Estados de sucesso e erro: mantidos da v1 até a V2 definir os equivalentes (docs/09). */
+  --success: #1a7041;      /* sobre giz/papel: 6,4:1 */
+  --success-soft: #e4f3ea;
+  --danger: #b02e28;       /* sobre giz/papel: 6,1:1 */
+  --danger-soft: #fbe8e6;
+  --success-noite: #7fd6a2; /* sobre asfalto: 11:1 */
+  --danger-noite: #ff9a8f;  /* sobre asfalto: 9:1 */
+  --picote: #c9bfa9;        /* linha tracejada do ingresso (decorativa) */
+  --vidro-giz: color-mix(in srgb, var(--giz) 14%, transparent);
+}
+
+/* Painel central Tooru (admin): o layout de painel (styles.css) usa estes nomes; aqui apontam para bordô e bege. */
+.tooru {
+  --surface-page: var(--tooru-bege-100);
+  --surface-card: var(--tooru-bege-50);
+  --surface-sunken: var(--tooru-bege-200);
+  --line: var(--tooru-bege-200);
+  --ink: var(--tooru-ink);
+  --ink-muted: var(--tooru-muted);
+  --ink-muted-strong: var(--tooru-muted);
+  --palco: var(--tooru-bordo);
+  --on-palco: var(--tooru-bege-50);
+  --acao: var(--tooru-bordo);
+  --on-acao: var(--tooru-bege-50);
+  --acao-suave: var(--tooru-bordo-100);
+  --acao-ink: var(--tooru-bordo);
+  --contorno: var(--tooru-ink);
+  --foco: var(--tooru-bordo);
+  --shadow-card: 0 1px 3px color-mix(in srgb, var(--tooru-ink) 10%, transparent);
+  --font-display: var(--tooru-font);
+  --font-sans: var(--tooru-font);
+  --font-marker: var(--tooru-font);
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-pill: 999px;
+}
+
+/* Uso e limites (DEC-062): estado "atenção" em âmbar, contraste AA sobre o bege. */
+.tooru { --warning: #7a4d00; --warning-soft: #fbefd5; }
+.infra-status { display: flex; flex-direction: column; gap: 4px; padding: 14px 18px; border-radius: var(--radius-lg); background: var(--success-soft); color: var(--success); }
+.infra-status span { color: var(--ink); font-size: 14px; }
+.infra-status.warn { background: var(--warning-soft); color: var(--warning); }
+.infra-status.crit { background: var(--danger-soft); color: var(--danger); }
+.meters { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px 24px; }
+.meter { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.meter-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.meter-track { position: relative; height: 14px; background: var(--surface-sunken); border-radius: 7px; overflow: hidden; }
+.meter-track span { display: block; height: 100%; background: var(--success); border-radius: 7px; }
+.meter.warn .meter-track span { background: var(--warning); }
+.meter.crit .meter-track span { background: var(--danger); }
+.meter-track i { position: absolute; top: 0; bottom: 0; width: 2px; background: color-mix(in srgb, var(--ink) 35%, transparent); }
+.meter-nums { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.meter .proj { font-size: 13px; color: var(--ink-muted); }
+.meter .proj.over { color: var(--warning); font-weight: 700; }
+.meter.crit .proj.over { color: var(--danger); }
+.infra-alerts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.infra-alerts li { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-page); }
+.infra-alerts li.crit { background: var(--danger-soft); }
+.infra-alerts li.warn { background: var(--warning-soft); }
+.infra-alerts.past li { background: none; padding: 4px 0; }
+.infra-banner { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; padding: 12px 16px; margin-bottom: 16px; border-radius: var(--radius-md); text-decoration: none; font-size: 14px; background: var(--warning-soft); color: var(--warning) !important; }
+.infra-banner.crit { background: var(--danger-soft); color: var(--danger) !important; }
+.infra-banner span { color: var(--ink); }

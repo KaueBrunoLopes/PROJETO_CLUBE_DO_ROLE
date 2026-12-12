@@ -1,0 +1,61 @@
+import { expect, test } from '@playwright/test';
+import { login } from './helpers';
+
+// Perto da unidade "Lagoa Maior" (pontos fictícios do seed-local).
+const NA_LAGOA = { latitude: -20.7936, longitude: -51.7118 };
+
+test('visitante: Perto de mim ordena por distância e filtra por raio', async ({ browser }) => {
+  const ctx = await browser.newContext({ geolocation: NA_LAGOA, permissions: ['geolocation'] });
+  const page = await ctx.newPage();
+  await page.goto('/');
+  // Vitrine da venda no layout de ticket: um item por benefício.
+  const rows = page.getByRole('list', { name: 'Benefícios dos parceiros' }).getByRole('listitem');
+  await expect(rows.first()).toContainText('Cantina Exemplo');
+  await page.getByRole('button', { name: 'Perto de mim' }).click();
+  await expect(page.getByText('Sua localização fica só neste aparelho.')).toBeVisible();
+  await expect(rows.first()).toContainText('Bar da Lagoa');
+  await expect(rows.first()).toContainText(/a \d+ m/);
+  await expect(rows.nth(1)).toContainText(/Cantina Exemplo.*|a 1,\d km/);
+  await expect(rows.last()).toContainText('Studio Bem-Estar'); // sem ponto: vai para o fim
+  await page.getByRole('button', { name: 'Até 2 km' }).click();
+  await expect(rows).toHaveCount(2);
+  await page.getByRole('button', { name: 'Ver mapa' }).click();
+  await expect(page.getByRole('region', { name: 'Mapa dos parceiros' })).toBeVisible();
+  await expect(page.locator('.cr-mapa-pin')).toHaveCount(2);
+  await expect(page.locator('.cr-mapa-eu')).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await ctx.close();
+});
+
+test('sem permissão de localização, o filtro por bairro resolve', async ({ browser }) => {
+  const ctx = await browser.newContext({ permissions: [] });
+  const page = await ctx.newPage();
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Perto de mim' }).click();
+  await expect(page.getByText(/Localização não liberada|Não deu para achar/)).toBeVisible();
+  await page.getByLabel('Filtrar por bairro').selectOption('Jardim');
+  const rows = page.getByRole('list', { name: 'Benefícios dos parceiros' }).getByRole('listitem');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('Studio Bem-Estar');
+  await ctx.close();
+});
+
+test('assinante: distância na lista e Como chegar na oferta', async ({ browser }) => {
+  const ctx = await browser.newContext({ geolocation: NA_LAGOA, permissions: ['geolocation'] });
+  const page = await ctx.newPage();
+  await login(page, 'ana@exemplo.test');
+  const terms = page.getByLabel('Declaro que tenho 18 anos ou mais.');
+  if (await terms.isVisible().catch(() => false)) {
+    await terms.check();
+    await page.getByRole('checkbox', { name: /Li e aceito/ }).check();
+    await page.getByRole('button', { name: 'Continuar' }).click();
+  }
+  await page.getByRole('button', { name: 'Perto de mim' }).click();
+  await expect(page.getByRole('heading', { name: 'Mais perto de você' })).toBeVisible();
+  await expect(page.locator('.cr-orow').first()).toContainText('Bar da Lagoa');
+  await page.locator('.cr-orow').first().click();
+  const go = page.getByRole('link', { name: 'Como chegar' }).first();
+  await expect(go).toHaveAttribute('href', /destination=-20\.7935%2C-51\.712/);
+  await expect(page.getByRole('link', { name: 'Waze' }).first()).toHaveAttribute('href', /waze\.com\/ul\?ll=-20\.7935%2C-51\.712/);
+  await ctx.close();
+});

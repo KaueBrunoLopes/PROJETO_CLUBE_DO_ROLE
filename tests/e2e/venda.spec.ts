@@ -1,0 +1,68 @@
+import { expect, test } from '@playwright/test';
+
+// Página de vendas (DEC-049..053): dados fictícios do seed local.
+test('venda: prova ao vivo, parcelas, se paga em N usos, economia estimada, motivos, presente e barra fixa', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByText('3 parceiros · 3 benefícios').first()).toBeVisible();
+  // Card de preço: parcelas com a frase do painel e "se paga em N usos" (99,00 ÷ média 41,67 = 3 usos).
+  await expect(page.getByText(/ou 3x de R\$\s33,00/).first()).toBeVisible();
+  await expect(page.getByText('(menos que um café por mês)')).toBeVisible();
+  await expect(page.getByText('Se paga em 3 usos')).toBeVisible();
+  // DEC-058: faixa de destaques com os parceiros marcados no painel (leitor de tela ouve cada um uma vez).
+  await expect(page.getByRole('list', { name: 'Parceiros em destaque' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Parceiros em destaque' }).getByRole('img', { name: 'Bar da Lagoa (fictício)' })).toHaveCount(1);
+  // 65 + 30×2 + 30 = R$ 155,00 de economia média cadastrada no seed.
+  await expect(page.getByText(/R\$\s155,00/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Por que assinar' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Dê o rolê de presente' })).toBeVisible();
+  // Vitrine no mesmo ticket do app: um ticket por benefício.
+  await expect(page.getByRole('list', { name: 'Benefícios dos parceiros' }).getByRole('listitem')).toHaveCount(3);
+  // Até 5 tickets aparecem direto; com 3, não há "Ver todos".
+  await expect(page.getByRole('button', { name: /Ver todos/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Instagram de Cantina Exemplo (fictício)' })).toHaveAttribute('href', 'https://www.instagram.com/cantinaexemplo/');
+  // Um só botão sol visível: a barra fixa só aparece quando o cartão de preço sai da tela.
+  await expect(page.getByRole('region', { name: 'Comprar acesso' })).toHaveCount(0);
+  await page.getByRole('heading', { name: 'Dúvidas frequentes' }).scrollIntoViewIfNeeded();
+  await expect(page.getByRole('region', { name: 'Comprar acesso' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Mandar para um amigo|Copiar link/ }).first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('venda: metatags de compartilhamento e homologação fora do Google', async ({ request }) => {
+  const html = await (await request.get('/')).text();
+  expect(html).toContain('property="og:image"');
+  expect(html).toContain('Clube do Rolê Três Lagoas');
+  expect(html).toContain('noindex');
+  expect(await (await request.get('/robots.txt')).text()).toContain('Disallow: /');
+  expect((await request.get('/og/clube-do-role.png')).ok()).toBe(true);
+});
+
+test('venda: rodapé com parceria, termos, privacidade, pagamento e Tooru; formulário de parceiro', async ({ page }) => {
+  await page.goto('/');
+  const rod = page.getByRole('contentinfo', { name: 'Rodapé' });
+  await rod.scrollIntoViewIfNeeded();
+  await expect(rod.getByRole('link', { name: 'Termos de uso' })).toHaveAttribute('href', '#/termos');
+  await expect(rod.getByRole('link', { name: 'Política de privacidade' })).toHaveAttribute('href', '#/privacidade');
+  // Prazo de arrependimento não fica explícito na venda: só nos termos, com link no rodapé.
+  await expect(page.getByText(/7 dias/)).toHaveCount(0);
+  await expect(rod.getByRole('link', { name: 'Cancelamento e reembolso' })).toHaveAttribute('href', '#/cancelamento');
+  await expect(rod.getByRole('list', { name: 'Formas de pagamento' })).toContainText('Pix');
+  await expect(rod).toContainText('Uma solução');
+  await expect(rod).toContainText('TOORU');
+  await rod.getByRole('link', { name: 'Quero ser parceiro' }).click();
+  await expect(page.getByRole('heading', { name: /Quero ser parceiro/ })).toBeVisible();
+  await page.getByLabel('Nome do estabelecimento').fill('Bar E2E (fictício)');
+  await page.getByLabel('Seu nome').fill('Fulana');
+  await page.getByLabel('WhatsApp com DDD').fill('(67) 99999-0000');
+  const enviar = page.getByRole('button', { name: 'Enviar contato' });
+  await expect(enviar).toBeDisabled();
+  await page.getByRole('checkbox').check();
+  await enviar.click();
+  await expect(page.getByRole('status')).toContainText('Recebemos seu contato');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.goto('/#/privacidade');
+  await expect(page.getByRole('heading', { name: 'Política de Privacidade' })).toBeInViewport();
+  await page.goto('/#/cancelamento');
+  await expect(page.getByRole('heading', { name: 'Cancelamento e reembolso' })).toBeInViewport();
+  await expect(page.getByText(/até 7 dias da compra/)).toBeVisible();
+});

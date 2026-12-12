@@ -1,0 +1,163 @@
+import { useEffect, useRef, useState } from 'react';
+import jsQR from 'jsqr';
+import { get, post } from '../api';
+import { dateTime, useAction, useLoad } from '../ui';
+import { Brand, CrApp, CrError, CrLoading, Head, Tag } from '../cliente';
+import { ParceiroNumeros } from './ParceiroNumeros';
+import { Icon } from '../icons';
+
+type Lookup = {
+  challengeId: string; customerFirstName: string; usesLeft: number; withinSchedule: boolean; expiresAt: number;
+  offer: { title: string; partner: string; benefit: string; minPeople: number | null; eligibleItems: string | null; excludedItems: string | null; rules: string | null };
+  locations: Array<{ id: string; name: string }>;
+};
+type Receipt = { receiptCode: string; at: number; offerTitle: string; customerFirstName: string; useNumber: number; usageLimit: number };
+type BD = { detect: (s: CanvasImageSource) => Promise<Array<{ rawValue: string }>> };
+
+/** Leitura do QR pela câmera: BarcodeDetector nativo quando existe, jsQR nos demais. */
+function Scanner({ onCode }: { onCode: (v: string) => void }) {
+  const video = useRef<HTMLVideoElement>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    let stream: MediaStream | null = null, raf = 0, stop = false;
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const W = window as unknown as { BarcodeDetector?: new (o: { formats: string[] }) => BD };
+    const detector = W.BarcodeDetector ? new W.BarcodeDetector({ formats: ['qr_code'] }) : null;
+    const loop = async () => {
+      if (stop) return;
+      const v = video.current;
+      if (v && v.readyState >= 2) {
+        try {
+          let value: string | undefined;
+          if (detector) value = (await detector.detect(v))[0]?.rawValue;
+          else if (ctx) {
+            canvas.width = v.videoWidth; canvas.height = v.videoHeight;
+            ctx.drawImage(v, 0, 0);
+            value = jsQR(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height, { inversionAttempts: 'dontInvert' })?.data;
+          }
+          if (value) { onCode(value); return; }
+        } catch { /* quadro ruim */ }
+      }
+      raf = requestAnimationFrame(() => void loop());
+    };
+    navigator.mediaDevices?.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
+      .then(s => { stream = s; if (video.current) { video.current.srcObject = s; void video.current.play(); } void loop(); })
+      .catch(() => setErr('Não foi possível abrir a câmera. Permita o acesso ou digite o código.'));
+    return () => { stop = true; cancelAnimationFrame(raf); stream?.getTracks().forEach(t => t.stop()); };
+  }, [onCode]);
+  return err ? <p className="cr-alert">{err}</p> : <video ref={video} className="cr-scanner" muted playsInline aria-label="Câmera para ler o QR" />;
+}
+
+/** Painel do atendente/parceiro (V2, marca Clube do Rolê): validar pelo QR ou pelo código curto e ver o histórico. */
+export function Parceiro() {
+  const me = useLoad(() => get<{ email: string; locations: Array<{ id: string; name: string; partner: string }> }>('/api/operator/me'));
+  const [tab, setTab] = useState<'validar' | 'historico' | 'numeros'>('validar');
+  return (
+    <CrApp>
+      <Head>
+        <Brand right={<a className="cr-pill-link" href="#/conta">Minha conta</a>} />
+        <div className="cr-stack" style={{ gap: 4 }}>
+          <span className="cr-caption" style={{ fontWeight: 700 }}>Painel do parceiro</span>
+          <h1 className="cr-h1">Validar cupom</h1>
+          {me.data && <span className="cr-caption cr-muted">{me.data.locations.map(l => `${l.partner} · ${l.name}`).join(' / ')}</span>}
+        </div>
+      </Head>
+      <div className="cr-scroll">
+        {me.loading ? <CrLoading /> : me.error ? <CrError error={me.error} onRetry={me.reload} /> : <>
+          <div className="cr-chips" role="group" aria-label="Seção">
+            <button type="button" className="cr-chip" aria-pressed={tab === 'validar'} onClick={() => setTab('validar')}><Icon name="scan" size={16} />Validar</button>
+            <button type="button" className="cr-chip" aria-pressed={tab === 'historico'} onClick={() => setTab('historico')}><Icon name="clock" size={16} />Histórico</button>
+            <button type="button" className="cr-chip" aria-pressed={tab === 'numeros'} onClick={() => setTab('numeros')}><Icon name="chart" size={16} />Números</button>
+          </div>
+          {tab === 'validar' ? <Validar /> : tab === 'numeros' ? <ParceiroNumeros /> : <Historico locations={me.data!.locations} />}
+        </>}
+      </div>
+    </CrApp>
+  );
+}
+
+function Validar() {
+  const [mode, setMode] = useState<'idle' | 'scan'>('idle');
+  const [short, setShort] = useState('');
+  const [found, setFound] = useState<Lookup | null>(null);
+  const [loc, setLoc] = useState('');
+  const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const idem = useRef('');
+  const a = useAction();
+  const lookup = async (input: { qr?: string; shortCode?: string }) => {
+    setMode('idle');
+    const r = await a.run(() => post<Lookup>('/api/operator/lookup', input));
+    if (r) { setFound(r); setLoc(r.locations[0]?.id ?? ''); idem.current = crypto.randomUUID(); }
+  };
+  const confirm = async () => {
+    const r = await a.run(() => post<Receipt>('/api/operator/confirm', { challengeId: found!.challengeId, locationId: loc, idempotencyKey: idem.current }));
+    if (r) { setReceipt(r); setFound(null); setShort(''); }
+  };
+  const reset = () => { setReceipt(null); setFound(null); setShort(''); a.setError(null); };
+
+  if (receipt) return (
+    <section className="cr-card sombra cr-pad cr-stack cr-center">
+      <div className="cr-okmark"><Icon name="check" size={48} /></div>
+      <Tag tone="ok">Resgate confirmado</Tag>
+      <h2 className="cr-title">{receipt.offerTitle}</h2>
+      <p style={{ margin: 0 }}>Cliente: <b>{receipt.customerFirstName}</b></p>
+      <p className="cr-code">{receipt.receiptCode}</p>
+      <small className="cr-caption cr-muted">{dateTime(receipt.at)} · uso {receipt.useNumber} de {receipt.usageLimit}</small>
+      <button className="cr-btn cr-btn-primary cr-btn-block" onClick={reset}>Validar outro</button>
+    </section>
+  );
+  if (found) return (
+    <section className="cr-card sombra cr-pad cr-stack">
+      <p className="cr-caption cr-muted" style={{ margin: 0 }}>Confira com o cliente antes de confirmar</p>
+      <h2 className="cr-title">{found.offer.title}</h2>
+      <p style={{ margin: 0 }}>Cliente: <b>{found.customerFirstName}</b> · {found.offer.benefit}</p>
+      {(found.offer.minPeople || found.offer.eligibleItems || found.offer.excludedItems || found.offer.rules) && (
+        <div className="cr-regras">
+          <b>Regras</b>
+          <ul>
+            {found.offer.minPeople && <li><b>Mínimo de pessoas:</b> {found.offer.minPeople}</li>}
+            {found.offer.eligibleItems && <li><b>Vale para:</b> {found.offer.eligibleItems}</li>}
+            {found.offer.excludedItems && <li><b>Não vale para:</b> {found.offer.excludedItems}</li>}
+            {found.offer.rules && <li style={{ whiteSpace: 'pre-wrap' }}>{found.offer.rules}</li>}
+          </ul>
+        </div>
+      )}
+      {!found.withinSchedule && <p className="cr-alert bad" style={{ margin: 0 }}>Fora do dia ou horário deste benefício.</p>}
+      {found.locations.length > 1 && (
+        <label className="cr-field"><span>Unidade</span><select value={loc} onChange={e => setLoc(e.target.value)}>{found.locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>
+      )}
+      <button className="cr-btn cr-btn-primary cr-btn-block" disabled={a.busy || !found.withinSchedule} onClick={confirm}>{a.busy ? 'Confirmando…' : 'Confirmar uso'}</button>
+      <button className="cr-link" onClick={reset}>Cancelar</button>
+      <CrError error={a.error} />
+    </section>
+  );
+  return (
+    <section className="cr-stack">
+      {mode === 'scan' ? <Scanner onCode={v => void lookup({ qr: v })} /> : <button className="cr-btn cr-btn-primary cr-btn-block" onClick={() => { a.setError(null); setMode('scan'); }}><Icon name="qr" size={20} />Ler QR do cliente</button>}
+      {mode === 'scan' && <button className="cr-link" onClick={() => setMode('idle')}>Fechar câmera</button>}
+      <form className="cr-card sombra cr-pad cr-stack" onSubmit={e => { e.preventDefault(); void lookup({ shortCode: short }); }}>
+        <label className="cr-field"><span>Ou digite o código de 6 caracteres</span>
+          <input className="code-input" value={short} maxLength={6} autoCapitalize="characters" autoComplete="off" onChange={e => setShort(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} /></label>
+        <button className="cr-btn cr-btn-quiet cr-btn-block" disabled={short.length !== 6 || a.busy}>Conferir código</button>
+      </form>
+      <CrError error={a.error} />
+    </section>
+  );
+}
+
+function Historico({ locations }: { locations: Array<{ id: string; name: string }> }) {
+  const [loc, setLoc] = useState(locations[0]?.id ?? '');
+  const l = useLoad(() => get<{ redemptions: Array<{ receiptCode: string; at: number; reversed: boolean; title: string; customer: string }> }>(`/api/operator/history?location=${loc}`), [loc]);
+  return (
+    <section className="cr-stack">
+      {locations.length > 1 && <label className="cr-field"><span>Unidade</span><select value={loc} onChange={e => setLoc(e.target.value)}>{locations.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
+      {l.loading ? <CrLoading /> : <CrError error={l.error} />}
+      {l.data && (l.data.redemptions.length ? (
+        <div className="cr-list">
+          {l.data.redemptions.map(r => <div key={r.receiptCode} className="cr-row"><div className="grow"><span>{r.title}</span><span className="sub">{dateTime(r.at)} · {r.customer} · {r.receiptCode}</span></div>{r.reversed && <Tag tone="bad">Estornado</Tag>}</div>)}
+        </div>
+      ) : <p className="cr-muted" style={{ textAlign: 'center' }}>Nenhum resgate nos últimos 60 dias.</p>)}
+    </section>
+  );
+}

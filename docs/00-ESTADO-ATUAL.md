@@ -1,0 +1,51 @@
+# Estado atual
+
+Data: 11/12/2026 · Etapa: **construção do MVP em homologação (P3 a P7), preparando P8 e P9** · Produção: **não implantada, sem autorização**.
+
+## Onde está cada coisa
+
+| Item | Situação |
+|---|---|
+| Branch de trabalho | `claude/project-thread-ce5dcv` (recebe os PRs de funcionalidade; vai para a `main` antes da produção) |
+| Homologação | `https://clube-role-homolog.kbl-empresas.workers.dev`, Asaas sandbox, Resend, Turnstile. Última publicação: 11/12/2026 ~19:20 UTC, SHA `e3740dc`, execução 48857151183, migrations até `0012` |
+| Produção | não existe. Roteiro completo em [docs/14](14-SUBIDA-EM-PRODUCAO.md); workflow "Publicar PRODUÇÃO" pronto, nunca executado |
+| Repositório | público até antes do lançamento (DEC-BASE-08); passos para privatizar em docs/14, seção 6 |
+| Decisões | estruturais e de design em [docs/01](01-DECISOES.md); comerciais (DEC-001 em diante) fora do Git, por o repositório ser público |
+| Especificação do MVP | aprovada pelo proprietário em 10/12/2026 (gate P2) |
+| Calendário | construção até 24/12, homologação 26–31/12, produção 02–04/01 **só com autorização explícita**, abertura 05/01/2027 (docs/10) |
+
+## O que o sistema já faz
+
+Cloudflare Worker + D1, PWA React. Resumo; o histórico detalhado de cada entrega está no [CHANGELOG](../CHANGELOG.md).
+
+- **Cliente:** página de vendas (vitrine em ticket, faixa de logos, card de preço, Avise-me, SEO, rodapé com termos e parceria), login Google ou código por e-mail com aceite 18+, compra pelo checkout do Asaas (Pix, cartão, parcelado), presente por código, cupom em ticket com QR e código curto, "Usar cupom", histórico, "Perto de mim" e mapa, favoritos, "Vale hoje", notificações push gratuitas.
+- **Parceiro (atendente):** confirma o cupom pela câmera ou pelo código; aba Números com contagens da própria empresa.
+- **Painel Tooru (admin com MFA):** cidades e edições (preço, parcelas e datas no painel), parceiros, unidades, ofertas versionadas, importação de planilha, categorias e cores, operadores, cortesias, cupons promocionais, compras, reembolso, resgates e estorno, indicadores, clientes e engajamento, mensagens e lembretes, interessados em parceria, página de vendas, uso e limites da Cloudflare, repasse entre as partes, auditoria; filtro global por cidade e campanha.
+- **Pagamento:** webhook → caixa de entrada → consulta oficial do Asaas → direito por edição; conciliação a cada 5 min; contestação suspende; reembolso revoga.
+- **Resgate:** uso único garantido no banco (UNIQUE, gatilhos e batch atômico), idempotente, com estorno auditado.
+
+## Testes
+
+`npm run check` (tipos, lint, unitários e jornada sobre D1 simulado, invariantes SQL concorrentes, build) e `npm run test:e2e` (Playwright contra `wrangler dev --local`). Compra real no sandbox funcionou em 10/12/2026. A evidência da jornada obrigatória em D1 real está sendo reunida em [docs/11](11-TESTES-E-HOMOLOGACAO.md).
+
+## Pendências para a produção
+
+Lista completa e ordenada em docs/14, seção 7. As que dependem do proprietário:
+1. Comprar o domínio e apontar para a Cloudflare.
+2. Workers Paid e MFA na conta Cloudflare.
+3. Conta Asaas de produção aprovada, com chave Pix, site cadastrado, nota fiscal e webhook.
+4. Google OAuth publicado, Turnstile e Resend no domínio.
+5. Texto final dos termos e da privacidade (advogado).
+6. Planilha final de parceiros e ofertas.
+7. Mover os segredos para o nível do repositório e privatizar o GitHub.
+8. Autorização explícita da publicação, com o SHA.
+
+## Próxima ação
+
+Concluir as funcionalidades em andamento, fechar a evidência de docs/11 na homologação e, com as contas prontas, preencher os `PREENCHER_*` do `wrangler.toml` em PR próprio.
+
+## Registro de publicações em produção
+
+| Data | SHA | Execução | Marcador Time Travel | Resultado | Autorizado por |
+|---|---|---|---|---|---|
+| — | — | — | — | nenhuma publicação | — |

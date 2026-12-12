@@ -1,0 +1,2 @@
+# Desenvolvimento
+Branches curtas e PRs pequenos. Revisar diffs, instalar dependências e versionar lockfile antes da integração. Executar npm run check e testes E2E; referenciar decisão e requisito no PR. Não misturar redesign, migration e refatoração sem necessidade. Nunca commitar .dev.vars, tokens, dumps, PII ou arquivos de credenciais. Preferir migrations aditivas; rollback de código precisa ser compatível com schema anterior e posterior. Manter arquivos de estado atualizados. 

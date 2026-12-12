@@ -1,0 +1,107 @@
+name: Publicar homologação
+# Publica só a HOMOLOGAÇÃO (workers.dev), autorizada pelo Kaue em 10/12/2026. Nunca publica produção.
+# Só manual (Actions › Publicar homologação › Run workflow): o Kaue pediu em 10/12 que nada seja publicado sem autorização dele.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: deploy-homolog
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: homolog
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run check
+      - name: Conferir configuração
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Falta o segredo CLOUDFLARE_API_TOKEN"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Falta o segredo CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+          ! grep -q 'PREENCHER_APOS_CRIAR' <(sed -n '/\[env.homolog\]/,/\[env.production\]/p' wrangler.toml) || { echo "Preencha o database_id de homologação no wrangler.toml"; exit 1; }
+      - name: Permissões do token (diagnóstico)
+        run: npx wrangler whoami || true
+      - name: Migrations do banco de homologação
+        run: npx wrangler d1 migrations apply clube-role-homolog --remote --env homolog
+      - name: Publicar Worker de homologação
+        run: npx wrangler deploy --env homolog
+      - name: Segredos do Worker (só os que existirem no GitHub)
+        env:
+          DATA_ENC_KEY: ${{ secrets.HOMOLOG_DATA_ENC_KEY }}
+          ASAAS_API_KEY: ${{ secrets.HOMOLOG_ASAAS_API_KEY }}
+          ASAAS_WEBHOOK_TOKEN: ${{ secrets.HOMOLOG_ASAAS_WEBHOOK_TOKEN }}
+          GOOGLE_CLIENT_ID: ${{ secrets.HOMOLOG_GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.HOMOLOG_GOOGLE_CLIENT_SECRET }}
+          TURNSTILE_SITE_KEY: ${{ secrets.HOMOLOG_TURNSTILE_SITE_KEY }}
+          TURNSTILE_SECRET: ${{ secrets.HOMOLOG_TURNSTILE_SECRET }}
+          EMAIL_API_KEY: ${{ secrets.HOMOLOG_EMAIL_API_KEY }}
+          EMAIL_FROM: ${{ secrets.HOMOLOG_EMAIL_FROM }}
+          ADMIN_BOOTSTRAP_EMAILS: ${{ secrets.HOMOLOG_ADMIN_BOOTSTRAP_EMAILS }}
+          # Painel "Uso e limites" (DEC-062): token SÓ de leitura (Account Analytics: Read) e o ID da conta.
+          CF_ANALYTICS_TOKEN: ${{ secrets.HOMOLOG_CF_ANALYTICS_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          node -e '
+            const keys = ["DATA_ENC_KEY","ASAAS_API_KEY","ASAAS_WEBHOOK_TOKEN","GOOGLE_CLIENT_ID","GOOGLE_CLIENT_SECRET","TURNSTILE_SITE_KEY","TURNSTILE_SECRET","EMAIL_API_KEY","EMAIL_FROM","ADMIN_BOOTSTRAP_EMAILS","CF_ANALYTICS_TOKEN","CF_ACCOUNT_ID"];
+            const out = Object.fromEntries(keys.filter(k => process.env[k]).map(k => [k, process.env[k]]));
+            require("fs").writeFileSync(process.env.RUNNER_TEMP + "/secrets.json", JSON.stringify(out));
+            console.log("Segredos enviados:", Object.keys(out).join(", ") || "nenhum");
+          '
+          # Consulta direta na API. A chave DATA_ENC_KEY já existe no Worker desde 10/12/2026 e NUNCA é gerada nem trocada aqui:
+          # trocar tornaria ilegíveis os dados já cifrados. Se ela sumir, a publicação para.
+          code=$(curl -sS -o "$RUNNER_TEMP/existing.json" -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/clube-role-homolog/secrets")
+          [ "$code" = "200" ] || { echo "Não consegui listar os segredos do Worker (HTTP $code); nada foi alterado."; rm -f "$RUNNER_TEMP/secrets.json"; exit 1; }
+          echo "Segredos já existentes: $(jq -r '[.result[]?.name] | join(", ")' "$RUNNER_TEMP/existing.json")"
+          if ! jq -e '[.result[]?.name] | index("DATA_ENC_KEY")' "$RUNNER_TEMP/existing.json" >/dev/null && [ -z "$DATA_ENC_KEY" ]; then
+            echo "DATA_ENC_KEY não encontrada no Worker; publicação interrompida para não criar outra chave."; rm -f "$RUNNER_TEMP/secrets.json"; exit 1
+          fi
+          npx wrangler secret bulk "$RUNNER_TEMP/secrets.json" --env homolog
+          rm -f "$RUNNER_TEMP/secrets.json" "$RUNNER_TEMP/existing.json"
+      - name: Conferir o e-mail (Resend), sem enviar nada
+        env:
+          EMAIL_API_KEY: ${{ secrets.HOMOLOG_EMAIL_API_KEY }}
+          EMAIL_FROM: ${{ secrets.HOMOLOG_EMAIL_FROM }}
+        run: |
+          [ -n "$EMAIL_API_KEY" ] || { echo "Sem HOMOLOG_EMAIL_API_KEY"; exit 0; }
+          from_domain=$(printf '%s' "$EMAIL_FROM" | sed -E 's/.*@([^>[:space:]]+).*/\1/')
+          echo "Domínio do remetente: $from_domain"
+          printf '%s' "$EMAIL_FROM" | sed -E 's/(>|[[:alnum:]])[[:space:].,;]+$/\1/' | grep -Eq '^([^<>]+<)?[^@<>[:space:]]+@[^@<>[:space:]]+>?$' && echo "Formato do remetente: ok" || echo "Formato do remetente: INVÁLIDO (use Nome <email@dominio>, sem pontuação no fim)"
+          code=$(curl -sS -o /tmp/dom.json -w '%{http_code}' -H "Authorization: Bearer $EMAIL_API_KEY" https://api.resend.com/domains)
+          echo "Chave Resend: HTTP $code"
+          jq -c '[.data[]? | {name, status}]' /tmp/dom.json 2>/dev/null || true
+          jq -r '.message? // empty' /tmp/dom.json 2>/dev/null || true
+      - name: Conferir as métricas da Cloudflare (só leitura)
+        env:
+          CF_ANALYTICS_TOKEN: ${{ secrets.HOMOLOG_CF_ANALYTICS_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          [ -n "$CF_ANALYTICS_TOKEN" ] || { echo "Sem HOMOLOG_CF_ANALYTICS_TOKEN: o painel Uso e limites mostra só e-mails e tamanho do banco."; exit 0; }
+          CF_LIVE=1 npx vitest run tests/live || echo "A consulta de métricas falhou (ver acima); a publicação segue."
+      - name: Conferir o Asaas sandbox (só leitura)
+        env:
+          ASAAS_API_KEY: ${{ secrets.HOMOLOG_ASAAS_API_KEY }}
+          ASAAS_WEBHOOK_TOKEN: ${{ secrets.HOMOLOG_ASAAS_WEBHOOK_TOKEN }}
+        run: |
+          [ -n "$ASAAS_API_KEY" ] || { echo "Sem HOMOLOG_ASAAS_API_KEY"; exit 0; }
+          echo "Tamanho do token do webhook: ${#ASAAS_WEBHOOK_TOKEN} (mínimo 32)"
+          A=https://api-sandbox.asaas.com/v3
+          code=$(curl -sS -o /tmp/acc.json -w '%{http_code}' -H "access_token: $ASAAS_API_KEY" -H 'User-Agent: clube-homolog-ci' "$A/customers?limit=1")
+          echo "Chave Asaas sandbox: HTTP $code"; [ "$code" = 200 ] || jq -c '.errors? // .' /tmp/acc.json || true
+          code=$(curl -sS -o /tmp/wh.json -w '%{http_code}' -H "access_token: $ASAAS_API_KEY" -H 'User-Agent: clube-homolog-ci' "$A/webhooks")
+          echo "Webhooks: HTTP $code"
+          jq -c '[.data[]? | {url, enabled, interrupted, apiVersion, sendType, hasAuthToken, eventos: (.events|length), cobranca: ([.events[]?|select(startswith("PAYMENT_"))]|length), checkout: ([.events[]?|select(startswith("CHECKOUT_"))]|length)}]' /tmp/wh.json 2>/dev/null || echo "Resposta dos webhooks em formato inesperado (conteúdo omitido para não expor dados)"
+      - name: Conferir se o site respondeu
+        run: |
+          for i in 1 2 3 4 5 6; do
+            out=$(curl -fsS https://clube-role-homolog.kbl-empresas.workers.dev/api/health) && { echo "$out"; exit 0; }
+            sleep 10
+          done
+          echo "O site não respondeu em /api/health"; exit 1
