@@ -41,10 +41,15 @@ A rotina agendada roda a cada 5 minutos: processa a caixa de entrada do Asaas, c
 5. Ensaiar também a camada 2: exportar a homologação, criar um banco descartável (`npx wrangler d1 create clube-role-restore-teste`), importar com `npx wrangler d1 execute clube-role-restore-teste --remote --file <arquivo>` e apagar o banco descartável depois.
 6. Registrar data, marcadores, comandos e resultado em docs/11.
 
-**Em produção:** a restauração **sobrescreve o banco inteiro** e cancela consultas em andamento. Tudo o que aconteceu depois do marcador (compras, resgates) é perdido no banco, mas continua no Asaas. Por isso:
-1. Só com aprovação do proprietário.
-2. Fechar a venda antes (painel → edição → período de venda), para não entrar compra nova durante a operação.
-3. Restaurar, rodar a conferência das compras (o reconciliador traz de volta os pagamentos confirmados no Asaas depois do marcador) e revisar manualmente os resgates do intervalo perdido com os parceiros.
+**Em qualquer ambiente remoto:** a restauração integral exige autorização, janela de manutenção e plano de reconciliação. O reconciliador consulta compras locais conhecidas; não recria compras apagadas. O histórico de resgates deve ser preservado.
+
+1. Preferir rollback do Worker ou correção aditiva de dados. Restaurar primeiro em banco descartável, isolado do Worker e do Asaas.
+2. Para congelar a operação, ativar `MAINTENANCE_MODE=1` como segredo do Worker do ambiente (sem registrar o valor em arquivos). Confirmar resposta HTTP 503 nas APIs e ausência de novos trabalhos agendados. A fila do Asaas deve preservar os eventos para reprocessamento. Aguardar operações já em voo, verificar checkouts ainda abertos e conciliar pagamentos externos.
+3. Registrar marcador atual, versão do Worker e exportação completa cifrada, com checksum. Manter cópias anterior e atual separadas; não sobrescrever a única cópia boa.
+4. Comparar o candidato recuperado contra a cópia íntegra mais recente, com o mesmo esquema e sem tráfego. Importar os dumps confiáveis em arquivos SQLite locais protegidos e executar `python3 scripts/verify_recovery.py referencia.sqlite candidato.sqlite`. O verificador é somente leitura e não imprime dados pessoais. Divergências impedem a reabertura automática.
+5. Se houver diferenças em compras, pagamentos, direitos, presentes, consumo, auditoria ou outras tabelas, preparar reconciliação controlada em banco isolado com os registros preservados, extrato e API do Asaas; não inventar titularidade, apagar resgates ou liberar novamente cupons já consumidos. A comparação de snapshots não substitui a conciliação dos eventos externos posteriores.
+6. Somente reabrir depois de conferência de integridade, pagamentos e resgates, testes de jornada, reprocessamento de eventos e aprovação registrada. Remover o segredo de manutenção conforme procedimento aprovado e monitorar. Se não houver cópia íntegra ou for impossível provar a preservação dos direitos consumidos, manter a operação suspensa e tratar o incidente; não executar restauração destrutiva por tentativa e erro.
+7. O modo de manutenção impede novas operações do Worker, mas não cancela chamadas já em voo nem checkouts hospedados abertos no Asaas. O ensaio remoto e a evidência da drenagem são obrigatórios.
 
 ## 4. Rollback de versão
 
@@ -63,7 +68,7 @@ As migrations são **aditivas** (só criam tabelas e colunas), então a versão 
 | Contestação de cartão | Automático (DEC-025): o acesso fica suspenso; volta se o clube ganhar e é revogado se perder. Responder a disputa no Asaas. |
 | Login por código não chega | Resend: domínio continua **Verified**? Limite diário atingido (Uso e limites)? Google continua disponível como alternativa. |
 | Site fora do ar ou lento | Uso e limites e logs do Worker. Se começou depois de uma publicação, rollback (seção 4). |
-| Parceiro reclama de cupom duplicado | Impossível no banco (uso único com UNIQUE e batch atômico). Abrir o histórico de resgates do cupom no painel e mostrar o recibo. |
+| Parceiro reclama de cupom duplicado | Conferir recibos, histórico e trilha de auditoria; se houver divergência, bloquear a operação afetada e investigar. As constraints devem impedir duplicidade em operação normal, mas não substituem a conferência de incidentes e restauração. |
 | Resgate feito por engano | Admin estorna o resgate no painel; fica auditado. |
 | Credencial vazou | Trocar **na origem** (Asaas, Google, Resend, Cloudflare, Turnstile), atualizar o segredo `PROD_*` no GitHub e publicar de novo. Para o token do webhook, trocar no Asaas e no GitHub ao mesmo tempo. A `DATA_ENC_KEY` **não** é trocada por esse caminho: exige migração planejada dos dados cifrados. |
 | Precisa parar a venda já | Painel → edição → encerrar o período de venda. Quem já comprou continua usando. |

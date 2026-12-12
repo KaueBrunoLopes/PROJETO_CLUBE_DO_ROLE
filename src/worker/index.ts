@@ -224,11 +224,17 @@ async function serveAsset(env: Env, request: Request, url: URL): Promise<Respons
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
+    if (env.MAINTENANCE_MODE === '1') {
+      const headers = { 'Retry-After': '300', 'Cache-Control': 'no-store' };
+      if (url.pathname.startsWith('/api/')) return secured(json({ error: 'MAINTENANCE' }, 503, headers), true);
+      return secured(noindex(env, new Response('Clube do Rolê em manutenção. Tente novamente em alguns minutos.', { status: 503, headers: { ...headers, 'Content-Type': 'text/plain; charset=utf-8' } })), false, env);
+    }
     if (url.pathname.startsWith('/api/')) return secured(await handleApi(env, request, ctx), true);
     if (!env.ASSETS) return secured(json({ error: 'NOT_FOUND' }, 404), true);
     return secured(noindex(env, await serveAsset(env, request, url)), false, env);
   },
   async scheduled(_c: ScheduledController, env: Env, ctx: ExecutionContext) {
+    if (env.MAINTENANCE_MODE === '1') return;
     const step = (name: string, f: () => Promise<unknown>) => f().catch(e => console.error('cron', name, (e as Error)?.message));
     ctx.waitUntil((async () => {
       await step('inbox', () => drainAsaasInbox(env, 50));

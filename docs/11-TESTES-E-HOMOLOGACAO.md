@@ -33,6 +33,14 @@ Os testes locais não substituem o D1 real nem o Asaas sandbox: por isso a seç�
 | 13 | Rollback de versão ensaiado | docs/12, seção 4 | | pendente |
 | 14 | Permissões: operador só vê a própria unidade; assinante não abre `#/admin` nem `#/parceiro`; sócio do repasse só lê | contas de teste | | pendente |
 
+## Testes adicionais do candidato consolidado (P8)
+
+- [ ] DEC-064 a DEC-068: regressão conjunta de logo/Instagram, cortesias, economia, pesquisa e roteiros; validar Workers AI real e limites.
+- [ ] Recuperação: ensaiar manutenção, drenagem, comparação de snapshots em cópias isoladas e preservação do consumo.
+- [ ] Conciliação: compra antiga durante edição vigente; verificar funcionamento e capacidade sob volume esperado.
+- [ ] Gates: validar preflight, segredos obrigatórios, smoke e CI no SHA aprovado sem executar publicação de produção.
+- CI do primeiro candidato integrado: SHA dd7d27b9ad497cf28a11e300f4452699758497cb, execução 48912088208, sucesso. Alterações posteriores requerem CI próprio.
+
 ## 3. Publicações em homologação
 
 O registro detalhado de cada publicação (data, SHA, execução e migrations) fica em [docs/00](00-ESTADO-ATUAL.md). Toda publicação é manual (Actions → "Publicar homologação") e só com o OK do proprietário.

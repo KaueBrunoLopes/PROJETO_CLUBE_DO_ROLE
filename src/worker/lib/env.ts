@@ -4,6 +4,8 @@ export type Env = {
   ASSETS?: Fetcher;
   APP_ENV: AppEnv;
   APP_ORIGIN?: string;
+  /** Pausa operacional para recuperação: rejeita tráfego dinâmico e suspende novas rotinas. */
+  MAINTENANCE_MODE?: string;
   ASAAS_API_KEY?: string;
   ASAAS_WEBHOOK_TOKEN?: string;
   ASAAS_BASE_URL?: string;

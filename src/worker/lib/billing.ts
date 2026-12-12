@@ -264,15 +264,15 @@ export async function drainAsaasInbox(env: Env, max = 25): Promise<number> {
   return n;
 }
 
-/** Concilia compras pendentes (webhook perdido) e confirmadas recentes (estorno/disputa sem evento). */
+/** Concilia compras pendentes e confirmadas durante toda a vigência da edição, além das recentes. */
 export async function reconcile(env: Env, max = 30): Promise<number> {
   const t = now();
   const rows = await env.DB.prepare(
     `SELECT id FROM purchases WHERE asaas_checkout_id IS NOT NULL AND (
        (status IN ('PENDING','EXPIRED','CANCELLED') AND created_at>? AND updated_at<?)
-       OR (status='CONFIRMED' AND confirmed_at>? AND updated_at<?)
+       OR (status='CONFIRMED' AND updated_at<? AND (confirmed_at>? OR EXISTS (SELECT 1 FROM editions e WHERE e.id=purchases.edition_id AND e.valid_until>?)))
      ) ORDER BY updated_at LIMIT ?`)
-    .bind(t - 3 * 24 * 3600000, t - 5 * 60000, t - 60 * 24 * 3600000, t - 24 * 3600000, max).all<{ id: string }>();
+    .bind(t - 3 * 24 * 3600000, t - 5 * 60000, t - 24 * 3600000, t - 60 * 24 * 3600000, t, max).all<{ id: string }>();
   let n = 0;
   for (const r of rows.results) {
     try { await verifyPurchase(env, r.id, 'reconciler'); n++; } catch { /* próxima rodada */ }

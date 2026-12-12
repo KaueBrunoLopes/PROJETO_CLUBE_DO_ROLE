@@ -42,11 +42,11 @@ Lista completa e ordenada em docs/14, seção 7. As que dependem do proprietári
 
 ## Consolidação em branch isolada
 
-Integração dos PRs #21, #23, #22 e #24 em `integration/homolog-consolidada-2026-12-11`. Funcionalidades DEC-064 a DEC-068 reunidas no candidato; migrations 0013, 0014 e 0016 (0015 reservada, sem entrega confirmada). CI integrado e testes remotos pendentes. A homologação publicada continua em e3740dc, migrations até 0012. Nenhum deploy autorizado por esta consolidação.
+Integração dos PRs #21, #23, #22 e #24 em `integration/homolog-consolidada-2026-12-11`. Funcionalidades DEC-064 a DEC-068 reunidas no candidato; migrations 0013, 0014 e 0016 (0015 reservada, sem entrega confirmada). Primeiro CI integrado aprovado no SHA dd7d27b9ad497cf28a11e300f4452699758497cb (execução 48912088208, PR #25). Alterações posteriores de robustez exigem novo CI no SHA exato; testes remotos pendentes. A homologação publicada continua em e3740dc, migrations até 0012. Nenhum deploy autorizado por esta consolidação.
 
 ## Próxima ação
 
-Concluir as funcionalidades em andamento, fechar a evidência de docs/11 na homologação e, com as contas prontas, preencher os `PREENCHER_*` do `wrangler.toml` em PR próprio.
+Revisar e validar o candidato do PR #25, fechar as evidências de docs/11 na homologação mediante autorização e, com as contas prontas, preencher os `PREENCHER_*` do `wrangler.toml` em PR próprio. Nenhum merge de liberação ou deploy sem gate.
 
 ## Registro de publicações em produção
 
