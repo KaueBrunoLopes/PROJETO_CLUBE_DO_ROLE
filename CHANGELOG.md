@@ -1,4 +1,7 @@
 # Histórico
+## URLs limpas — 12/12/2026
+Remoção automática de parâmetros de rastreamento conhecidos na entrada e nas rotas hash, sem reload; preserva parâmetros funcionais, estado do histórico e rotas. Não altera callbacks de API nem integrações financeiras.
+
 ## Carregamento visual e adaptação desktop — 11/12/2026
 Indicador centralizado compartilhado, sem texto visual, com rótulo acessível e respeito à redução de movimento. Área do assinante adaptada a telas grandes, grades de ofertas, painel parceiro ampliado, login e modais dimensionados, painel central com largura útil. Mobile continua prioritário. Sem migration.
 

@@ -7,7 +7,7 @@ Data: 11/12/2026 · Etapa: **construção do MVP em homologação (P3 a P7), pre
 | Item | Situação |
 |---|---|
 | Branch de trabalho | `claude/project-thread-ce5dcv` (recebe os PRs de funcionalidade; vai para a `main` antes da produção) |
-| Homologação | `https://clube-role-homolog.kbl-empresas.workers.dev`, Asaas sandbox, Resend, Turnstile. Última publicação confirmada: SHA `9f5eaed2aab5be41df96f795de750935e63e80ef`, execução 48917632386 (#30), migrations 0013, 0014 e 0016 já incorporadas |
+| Homologação | `https://clube-role-homolog.kbl-empresas.workers.dev`, Asaas sandbox, Resend, Turnstile. Última publicação confirmada: 12/12/2026 10:18 UTC, SHA `46531b6a580b159f7c4f2ff6c97110c2db8957e0`, execução 48962276872 (#31), migrations 0013, 0014 e 0016 já incorporadas; CI 48955714109 aprovado |
 | Produção | não existe. Roteiro completo em [docs/14](14-SUBIDA-EM-PRODUCAO.md); workflow "Publicar PRODUÇÃO" pronto, nunca executado |
 | Repositório | público até antes do lançamento (DEC-BASE-08); passos para privatizar em docs/14, seção 6 |
 | Decisões | estruturais e de design em [docs/01](01-DECISOES.md); comerciais (DEC-001 em diante) fora do Git, por o repositório ser público |
@@ -42,7 +42,7 @@ Lista completa e ordenada em docs/14, seção 7. As que dependem do proprietári
 
 ## Consolidação em branch isolada
 
-Integração dos PRs #21, #23, #22 e #24 em `integration/homolog-consolidada-2026-12-11`. Funcionalidades DEC-064 a DEC-068 reunidas no candidato; migrations 0013, 0014 e 0016 (0015 reservada, sem entrega confirmada). Primeiro CI integrado aprovado no SHA dd7d27b9ad497cf28a11e300f4452699758497cb (execução 48912088208, PR #25). CI consolidado 48912710162 aprovado no SHA publicado 97ec38a. Publicação autorizada e confirmada na execução 48914100258 (#29), com marcador de recuperação, Asaas sandbox e Analytics validados; binding AI presente, Google OAuth e envio real de e-mail pendentes de teste. P8 ainda aberta. A retirada do bloco “Se paga em N usos” passou no CI 48915442832 (SHA 4f67254). Otimizações e animações passaram no CI 48917278292 (214 testes), SHA 9f5eaed, publicado na execução 48917632386. Novo ajuste de indicador de carregamento e responsividade em validação; não publicado.
+Integração dos PRs #21, #23, #22 e #24 em `integration/homolog-consolidada-2026-12-11`. Funcionalidades DEC-064 a DEC-068 reunidas no candidato; migrations 0013, 0014 e 0016 (0015 reservada, sem entrega confirmada). Primeiro CI integrado aprovado no SHA dd7d27b9ad497cf28a11e300f4452699758497cb (execução 48912088208, PR #25). CI consolidado 48912710162 aprovado no SHA publicado 97ec38a. Publicação autorizada e confirmada na execução 48914100258 (#29), com marcador de recuperação, Asaas sandbox e Analytics validados; binding AI presente, Google OAuth e envio real de e-mail pendentes de teste. P8 ainda aberta. A retirada do bloco “Se paga em N usos” passou no CI 48915442832 (SHA 4f67254). Otimizações e animações passaram no CI 48917278292 (214 testes), SHA 9f5eaed, publicado na execução 48917632386. Indicador de carregamento e responsividade aprovados no CI #91 (215 testes) e publicados na execução #31. Limpeza de parâmetros de rastreamento em novo candidato; ainda não publicada.
 
 ## Próxima ação
 

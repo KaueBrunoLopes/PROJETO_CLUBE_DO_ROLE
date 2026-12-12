@@ -91,3 +91,14 @@ test('venda: renderiza catálogo e preço com sessão pendente; movimento reduzi
     await expect(page.getByRole('button', { name: 'Receber código' })).toBeVisible();
   } finally { finish(); }
 });
+
+test('URL: limpa rastreadores na entrada e nas rotas, preservando parâmetros funcionais', async ({ page }) => {
+  await page.goto('/?utm_source=chatgpt.com&utm_campaign=teste&fbclid=abc');
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('heading', { name: /Seu rolê com desconto/ })).toBeVisible();
+  await page.goto('/?utm_source=chatgpt.com&code=exemplo%2B123&state=a%20b#/privacidade?utm_medium=social&next=%2Fconta');
+  await expect(page).toHaveURL(/\?code=exemplo%2B123&state=a%20b#\/privacidade\?next=%2Fconta$/);
+  await expect(page.getByRole('heading', { name: 'Política de Privacidade' })).toBeVisible();
+  await page.evaluate(() => { location.hash = '/termos?utm_source=chatgpt.com&gclid=abc'; });
+  await expect(page).toHaveURL(/\?code=exemplo%2B123&state=a%20b#\/termos$/);
+});
