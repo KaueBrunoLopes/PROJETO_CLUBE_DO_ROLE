@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { get, post } from '../api';
 import { brl, date, dateTime, go, useAction, useLoad } from '../ui';
@@ -48,6 +48,11 @@ function FavButton({ o, favs, big }: { o: Offer; favs: Favs; big?: boolean }) {
 /** Área do assinante (V2): Início, Economia, Usar cupom, Histórico e Conta, com navegação flutuante. Compras ficam em Conta. */
 export function Conta({ me, tab, reloadMe, logout }: { me: Me; tab?: string; reloadMe: () => void; logout: () => void }) {
   const [open, setOpen] = useState<Offer | null>(null);
+  // A oferta é uma tela própria, mas não muda a rota hash. Reinicia a
+  // rolagem depois da troca de DOM e antes da pintura, sem animação.
+  useLayoutEffect(() => {
+    if (open) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }, [open]);
   // Fica no topo para não perder a localização ao abrir e fechar uma oferta (só em memória, DEC-037).
   const perto = usePerto();
   const favs = useFavs();
@@ -263,6 +268,7 @@ function OfferTicket({ o, onOpen, km, fav }: { o: Offer; onOpen: (o: Offer) => v
 function Detalhe({ offer: o, onBack, perto, favs }: { offer: Offer; onBack: () => void; perto: Perto; favs: Favs }) {
   const [coupon, setCoupon] = useState<{ challengeId: string; qr: string; shortCode: string; expiresAt: number } | null>(null);
   const [confirm, setConfirm] = useState(false);
+  useLayoutEffect(() => { if (coupon) window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); }, [coupon]);
   const a = useAction();
   const gen = () => a.run(async () => { setCoupon(await post(`/api/offers/${o.id}/challenge`)); setConfirm(false); });
   if (coupon) return <Cupom coupon={coupon} offer={o} onClose={onBack} onRenew={gen} />;

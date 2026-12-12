@@ -66,3 +66,5 @@ Homologação #32 (48967439925) publicada com sucesso no SHA 464a6a66117ded4f72f
 Ajuste posterior: retirada da nota de economia do card principal e transferência à FAQ, sem alterar cálculo ou valores. Novo candidato aguardando validação e publicação em homologação.
 
 Ajuste de entrada comercial: loading unificado até dados e ativos visuais iniciais, com limites de espera e retry; sessão privada independente. Candidato em validação, sem publicação. Conferência real de redes lentas e dispositivos pendente.
+
+Ajustes solicitados no assinante: abrir oferta e código no topo; corrigir foco duplicado na busca. Implementados no candidato junto ao carregamento unificado da venda; pendente CI e homologação.

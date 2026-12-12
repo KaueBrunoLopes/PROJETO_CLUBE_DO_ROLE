@@ -1,4 +1,7 @@
 # Histórico
+## Navegação de ofertas e foco de busca — 12/12/2026
+Abertura dos detalhes e da tela de código inicia no topo, após troca do DOM, sem rolagem animada. Busca mantém um único contorno externo de foco, sem a caixa retangular azul no input. Teste de rolagem e foco na jornada do assinante. Sem migration.
+
 ## Carregamento unificado da venda — 12/12/2026
 Tela de carregamento central até cidades/edição, catálogo e recursos visuais iniciais (retratos, logos, fotos e fontes) estarem prontos. Página montada oculta/inert durante a preparação, revelada sem espera mínima. Limite de 15s para dados, retry em erro e 6s para ativos visuais para evitar travamento. Sessão, mapa e expansão da vitrine não bloqueiam a entrada. Testes de catálogo/retrato retidos e retry. Sem migration.
 
