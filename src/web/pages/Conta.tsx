@@ -5,7 +5,7 @@ import { get, post } from '../api';
 import { brl, date, dateTime, go, useAction, useLoad } from '../ui';
 import { BottomNav, Brand, Categorias, CrApp, CrError, CrLoading, Foot, Head, LOGO, Passos, RoundBack, Tag, arte, benefitTag, grafite, initials, seal, type NavTab } from '../cliente';
 import { Icon } from '../icons';
-import { TermsGate, type Me } from './Comprar';
+import { TermsGate, cortesiaLimitada, type Me } from './Comprar';
 import { Bairros, ComoChegar, Mapa, PertoBar, distanceLabel, districtsOf, usePerto, useGeoConfig, type MapPoint, type Perto } from '../perto';
 import { byProximity, distanceKm, isValidLatLng } from '../../shared/geo';
 import { usePush } from '../push';
@@ -90,6 +90,7 @@ function Inicio({ me, first, active, upcoming, suspended, onOpen, lista, perto, 
           </label>
         )}
         {!lista && <Convite />}
+        {active && cortesiaLimitada(active) && <AvisoCortesia e={active} />}
         {active ? <Catalogo citySlug={active.city_slug} q={q} onOpen={onOpen} until={active.valid_until} edition={active.edition} lista={lista} perto={perto} favs={favs} />
           : upcoming ? <>
             <div className="cr-destaque"><div><div className="k">Acesso garantido</div><div className="m" style={{ textAlign: 'left' }}>{upcoming.edition} · {upcoming.city}</div></div><span className="v">{date(upcoming.valid_from)}</span></div>
@@ -105,6 +106,18 @@ function Inicio({ me, first, active, upcoming, suspended, onOpen, lista, perto, 
           </div>}
       </div>
     </>
+  );
+}
+
+/** Cortesia limitada: diz o que está liberado e até quando, com convite para assinar e liberar tudo. */
+function AvisoCortesia({ e }: { e: Ent }) {
+  const n = e.courtesy_offers ?? 0;
+  return (
+    <div className="cr-card sombra cr-pad cr-stack" role="note">
+      <div><Tag tone="sol">Cortesia</Tag></div>
+      <p style={{ margin: 0, fontWeight: 600 }}>{e.scope === 'OFFERS' ? `Sua cortesia libera ${n} ${n === 1 ? 'cupom' : 'cupons'}` : 'Sua cortesia libera todos os cupons'} até {date(e.valid_until - 1)}.</p>
+      <a className="cr-link" style={{ padding: 0, alignSelf: 'flex-start' }} href="#/">Quer todos os cupons durante a edição inteira? Assine o clube</a>
+    </div>
   );
 }
 

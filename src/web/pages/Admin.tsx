@@ -12,6 +12,7 @@ import { AdminRepasse } from './Repasse';
 import { AdminInfra, InfraAviso } from './AdminInfra';
 import { EscopoBar, EscopoProvider, useEscopo } from '../escopo';
 import { AdminClientes } from './AdminClientes';
+import { DarCortesia, EnviarWhatsApp, resumoCortesia, shareFromEntitlement } from './AdminCortesia';
 
 type Row = Record<string, unknown>;
 const SECTIONS: Array<[string, string]> = [
@@ -411,18 +412,17 @@ function Operadores() {
 }
 
 // ---------- Assinantes ----------
-type UserRow = { id: string; email: string; name: string | null; created_at: number; entitlements: Array<Row & { id: string; status: string; source: string; edition: string; valid_until: number }>; purchases: Array<Row & { id: string; status: string; amount_cents: number; edition: string; kind: string }> };
+type UserRow = { id: string; email: string; name: string | null; created_at: number; entitlements: Array<Row & { id: string; status: string; source: string; edition: string; valid_from: number; valid_until: number; city?: string; scope?: string; courtesy_until?: number | null; offers?: Array<{ id: string; partner: string; title: string }> }>; purchases: Array<Row & { id: string; status: string; amount_cents: number; edition: string; kind: string }> };
 function Assinantes() {
   const [q, setQ] = useState('');
   const [users, setUsers] = useState<UserRow[] | null>(null);
   const scope = useEscopo();
   const scoped = !!(scope.city || scope.edition);
-  const [court, setCourt] = useState({ email: '', editionId: '', reason: '' });
+  const [whats, setWhats] = useState<string | null>(null);
   const a = useAction();
   const search = async (e?: React.FormEvent) => { e?.preventDefault(); const r = await a.run(() => get<{ users: UserRow[] }>(scope.url(`/api/admin/users?q=${encodeURIComponent(q)}`))); if (r) setUsers(r.users); };
   // Com cidade ou campanha escolhida, a lista aparece sem precisar buscar.
   useEffect(() => { if (scoped || q.length >= 3) void search(); else setUsers(null); }, [scope.qs]);
-  const grant = async (e: React.FormEvent) => { e.preventDefault(); if (await a.run(() => post('/api/admin/courtesies', { ...court, editionId: court.editionId || scope.edition }))) { setCourt({ email: '', editionId: '', reason: '' }); setQ(court.email); } };
   const setEnt = async (id: string, status: string) => {
     const reason = window.prompt('Motivo (fica na auditoria):');
     if (reason && reason.trim().length >= 3 && (await a.run(() => post(`/api/admin/entitlements/${id}/status`, { status, reason })))) void search();
@@ -436,21 +436,20 @@ function Assinantes() {
       {users?.map(u => (
         <article key={u.id} className="card stack">
           <b>{u.email}</b><small className="muted">{u.name ?? 'sem nome'} · desde {date(u.created_at)}</small>
-          {u.entitlements.map(e => <div key={e.id} className="item"><div className="grow">{e.edition} · {e.source === 'COURTESY' ? 'cortesia' : e.source === 'GIFT' ? 'presente' : 'compra'} · até {date(e.valid_until - 1)}</div>
-            <Badge tone={e.status === 'ACTIVE' ? 'ok' : 'bad'}>{e.status === 'ACTIVE' ? 'Ativo' : e.status === 'SUSPENDED' ? 'Suspenso' : 'Revogado'}</Badge>
-            {e.status === 'ACTIVE' ? <button className="link" onClick={() => setEnt(e.id, 'SUSPENDED')}>Suspender</button> : <button className="link" onClick={() => setEnt(e.id, 'ACTIVE')}>Reativar</button>}
+          {u.entitlements.map(e => <div key={e.id} className="stack" style={{ gap: 8 }}>
+            <div className="item"><div className="grow">{e.edition} · {e.source === 'COURTESY' ? `cortesia (${resumoCortesia(e)})` : e.source === 'GIFT' ? 'presente' : 'compra'} · até {date(e.valid_until - 1)}
+              {e.source === 'COURTESY' && e.scope === 'OFFERS' && !!e.offers?.length && <><br /><small className="muted">{e.offers.map(o => `${o.partner}: ${o.title}`).join(' · ')}</small></>}</div>
+              <Badge tone={e.status === 'ACTIVE' ? 'ok' : 'bad'}>{e.status === 'ACTIVE' ? 'Ativo' : e.status === 'SUSPENDED' ? 'Suspenso' : 'Revogado'}</Badge>
+              {e.source === 'COURTESY' && e.status === 'ACTIVE' && <button className="link" onClick={() => setWhats(whats === e.id ? null : e.id)}>WhatsApp</button>}
+              {e.status === 'ACTIVE' ? <button className="link" onClick={() => setEnt(e.id, 'SUSPENDED')}>Suspender</button> : <button className="link" onClick={() => setEnt(e.id, 'ACTIVE')}>Reativar</button>}
+            </div>
+            {whats === e.id && <EnviarWhatsApp share={shareFromEntitlement(u, e)} onClose={() => setWhats(null)} />}
           </div>)}
           {u.purchases.map(p => <small key={p.id} className="muted">Compra {p.edition}{p.kind === 'GIFT' ? ' (presente)' : ''} · {brl(p.amount_cents)} · {p.status}</small>)}
         </article>
       ))}
       {users && !users.length && <p className="muted">Nenhum usuário encontrado.</p>}
-      <form className="card form-grid" onSubmit={grant}>
-        <h2 className="h3 span">Dar cortesia</h2>
-        <Field label="E-mail"><input type="email" required value={court.email} onChange={e => setCourt({ ...court, email: e.target.value })} /></Field>
-        <Field label="Campanha"><select required value={court.editionId || scope.edition} onChange={e => setCourt({ ...court, editionId: e.target.value })}><option value="">Escolha</option>{scope.cityEditions.map(e => <option key={e.id} value={e.id}>{e.city} · {e.name}</option>)}</select></Field>
-        <Field label="Motivo"><input required minLength={3} value={court.reason} onChange={e => setCourt({ ...court, reason: e.target.value })} /></Field>
-        <button className="btn primary" disabled={a.busy}>Liberar acesso</button>
-      </form>
+      <DarCortesia onDone={email => setQ(email)} />
     </section>
   );
 }

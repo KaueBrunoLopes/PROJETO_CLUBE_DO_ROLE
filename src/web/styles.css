@@ -226,3 +226,11 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
 .cl-switch { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; white-space: nowrap; cursor: pointer; }
 .cl-switch input { width: 20px; height: 20px; accent-color: var(--acao); }
 .cl-modelos { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+
+/* Cortesias (11/12/2026): lista de cupons com rolagem e caixa do WhatsApp. */
+.cortesia-cupons { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px 16px; max-height: 280px; overflow: auto; padding: 12px; border: 1px solid var(--line, #e5ddd0); border-radius: var(--radius-md); }
+.cortesia-whats { padding: 14px; border-radius: var(--radius-md); background: var(--surface-sunken); }
+.cortesia-whats textarea { width: 100%; font: inherit; }
+.tooru .cortesia-form .check input[type=radio] { flex: none; width: 20px; height: 20px; min-height: 0; padding: 0; box-shadow: none; background: none; }
+.cortesia-form fieldset { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 10px; }
+.btn.disabled { background: var(--surface-sunken); color: var(--ink-muted-strong); box-shadow: none; pointer-events: none; }

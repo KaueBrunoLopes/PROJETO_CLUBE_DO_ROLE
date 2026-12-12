@@ -18,6 +18,7 @@ import { repasseRoute } from './repasse';
 import { adminInfraRoute } from './admin-infra';
 import * as CL from './admin-clientes';
 import { exportWaitlist, getSaleSettings, notifyWaitlist, setSaleSettings } from './venda';
+import { courtesyOffersOf, grantCourtesy } from './admin-cortesias';
 import { deletePartnerLead, exportPartnerLeads, listPartnerLeads, setPartnerLeadStatus } from './parceria';
 
 type Ctx = { env: Env; request: Request; auth: Auth; url: URL };
@@ -94,7 +95,9 @@ async function saveEdition({ env, request, auth }: Ctx, id?: string) {
     await env.DB.batch([
       env.DB.prepare('UPDATE editions SET name=?,sale_starts_at=?,sale_ends_at=?,valid_from=?,valid_until=?,price_cents=?,max_installments=?,status=?,updated_at=? WHERE id=? AND city_id=?')
         .bind(i.name, v.saleStart, v.saleEnd, v.validFrom, v.validUntil, i.priceCents, i.maxInstallments, i.status, now(), id, i.cityId),
-      env.DB.prepare("UPDATE entitlements SET valid_from=?,valid_until=?,updated_at=? WHERE edition_id=?").bind(v.validFrom, v.validUntil, now(), id),
+      // Cortesia com prazo próprio guarda o prazo escolhido, sempre dentro das datas da campanha.
+      env.DB.prepare(`UPDATE entitlements SET valid_from=CASE WHEN courtesy_from IS NULL THEN ? ELSE MAX(?,courtesy_from) END,
+        valid_until=CASE WHEN courtesy_until IS NULL THEN ? ELSE MIN(?,courtesy_until) END,updated_at=? WHERE edition_id=?`).bind(v.validFrom, v.validFrom, v.validUntil, v.validUntil, now(), id),
       auditStmt(env.DB, auth.user.id, 'EDITION_UPDATED', 'edition', id, i),
     ]);
   } else {
@@ -512,24 +515,11 @@ async function searchUsers({ env, url }: Ctx) {
   const ids = users.results.map(u => u.id);
   if (!ids.length) return json({ users: [] });
   const marks = ids.map(() => '?').join(',');
-  const ents = await env.DB.prepare(`SELECT e.*,ed.name edition,ed.city_id edition_city_id FROM entitlements e JOIN editions ed ON ed.id=e.edition_id WHERE e.user_id IN (${marks})`).bind(...ids).all<{ user_id: string }>();
+  const ents = await env.DB.prepare(`SELECT e.*,ed.name edition,ed.city_id edition_city_id,c.name city,c.timezone FROM entitlements e JOIN cities c ON c.id=e.city_id JOIN editions ed ON ed.id=e.edition_id WHERE e.user_id IN (${marks})`).bind(...ids).all<{ user_id: string; id: string; scope: string }>();
   const purs = await env.DB.prepare(`SELECT p.id,p.user_id,p.kind,p.status,p.amount_cents,p.created_at,p.confirmed_at,p.cancel_requested_at,p.review_reason,ed.name edition FROM purchases p JOIN editions ed ON ed.id=p.edition_id WHERE p.user_id IN (${marks}) ORDER BY p.created_at DESC`).bind(...ids).all<{ user_id: string }>();
-  return json({ users: users.results.map(u => ({ ...u, entitlements: ents.results.filter(e => e.user_id === u.id), purchases: purs.results.filter(p => p.user_id === u.id) })) });
-}
-async function grantCourtesy({ env, request, auth }: Ctx) {
-  const i = await body(request, z.object({ email: z.string().trim().toLowerCase().email(), editionId: z.string(), reason: z.string().trim().min(3).max(300) }));
-  const ed = await env.DB.prepare('SELECT city_id,valid_from,valid_until FROM editions WHERE id=?').bind(i.editionId).first<{ city_id: string; valid_from: number; valid_until: number }>();
-  if (!ed) fail(404, 'EDITION_NOT_FOUND');
-  const user = await upsertUserByEmail(env, i.email);
-  const id = newId('ent');
-  try {
-    await env.DB.batch([
-      env.DB.prepare(`INSERT INTO entitlements(id,user_id,edition_id,city_id,source,granted_by,reason,status,valid_from,valid_until,created_at,updated_at) VALUES(?,?,?,?,'COURTESY',?,?,'ACTIVE',?,?,?,?)`)
-        .bind(id, user.id, i.editionId, ed!.city_id, auth.user.id, i.reason, ed!.valid_from, ed!.valid_until, now(), now()),
-      auditStmt(env.DB, auth.user.id, 'COURTESY_GRANTED', 'entitlement', id, { email: i.email, reason: i.reason }),
-    ]);
-  } catch { fail(409, 'ALREADY_HAS_ACCESS'); }
-  return json({ id });
+  const cOffers = await courtesyOffersOf(env, ents.results.filter(e => e.scope === 'OFFERS').map(e => e.id));
+  const entsOut = ents.results.map(e => ({ ...e, offers: cOffers.get(e.id) ?? [] }));
+  return json({ users: users.results.map(u => ({ ...u, entitlements: entsOut.filter(e => e.user_id === u.id), purchases: purs.results.filter(p => p.user_id === u.id) })) });
 }
 async function setEntitlementStatus({ env, request, auth }: Ctx, id: string) {
   const i = await body(request, z.object({ status: z.enum(['ACTIVE', 'SUSPENDED', 'REVOKED']), reason: z.string().trim().min(3).max(300) }));
