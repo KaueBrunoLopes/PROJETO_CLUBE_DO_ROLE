@@ -123,7 +123,7 @@ export function CompraStatus({ id }: { id: string }) {
           <div className="cr-okmark"><Icon name="check" size={48} /></div>
           <Tag tone="ok">Pagamento confirmado</Tag>
           <h2 className="cr-h1">{p.kind === 'GIFT' ? 'Presente pronto!' : 'Bem-vindo ao clube!'}</h2>
-          <p className="cr-muted" style={{ margin: 0 }}>{p.kind === 'GIFT' ? 'O código de ativação está em Compras e no seu e-mail.' : 'Seu acesso está garantido. Os cupons aparecem em Início.'}</p>
+          <p className="cr-muted" style={{ margin: 0 }}>{p.kind === 'GIFT' ? 'O código de ativação está em Conta > Compras e pagamentos e no seu e-mail.' : 'Seu acesso está garantido. Os cupons aparecem em Início.'}</p>
           <a className="cr-btn cr-btn-primary cr-btn-block" href={p.kind === 'GIFT' ? '#/conta/compras' : '#/conta'}>{p.kind === 'GIFT' ? 'Ver código do presente' : 'Ver meus cupons'}</a>
         </>}
         {(p?.status === 'PENDING' || p?.status === 'CREATED') && <>

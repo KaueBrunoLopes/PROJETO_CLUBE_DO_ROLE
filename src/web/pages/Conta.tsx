@@ -13,13 +13,14 @@ import { useInstalar } from '../instalar';
 import { Carimbo, Foto, TicketGrande, TicketMini } from '../ticket';
 import { instagramUrl } from '../../shared/instagram';
 import type { TicketCor } from '../../shared/categorias';
+import { EconomiaTela, PesquisaRapida } from '../economia';
 
 type Offer = {
   id: string; title: string; type: string; value: number | null; benefit: string; when: string; availableNow: boolean; validToday: boolean; isNew: boolean; favorite: boolean; remaining: number; usage_limit: number; partner: string; partner_description: string | null; partner_photo: string | null; partner_logo?: string | null; category_color: TicketCor;
   instagram: string | null; category: string; min_people: number | null; eligible_items: string | null; excluded_items: string | null; rules_text: string | null; ref_value_cents: number | null;
   locations: Array<{ id: string; name: string; address: string; district: string | null; hours: string | null; phone: string | null; lat: number | null; lng: number | null }>;
 };
-type Receipt = { receiptCode: string; at: number; offerTitle: string; partner: string; location: string; useNumber: number; usageLimit: number };
+type Receipt = { redemptionId: string; receiptCode: string; at: number; offerTitle: string; partner: string; location: string; useNumber: number; usageLimit: number };
 type Ent = Me['entitlements'][number];
 
 /** Favoritos (DEC-046): troca na hora na tela e grava na conta; se falhar, volta como estava. */
@@ -44,7 +45,7 @@ function FavButton({ o, favs, big }: { o: Offer; favs: Favs; big?: boolean }) {
   );
 }
 
-/** Área do assinante (V2): Início, Compras, Usar cupom, Histórico e Conta, com navegação flutuante. */
+/** Área do assinante (V2): Início, Economia, Usar cupom, Histórico e Conta, com navegação flutuante. Compras ficam em Conta. */
 export function Conta({ me, tab, reloadMe, logout }: { me: Me; tab?: string; reloadMe: () => void; logout: () => void }) {
   const [open, setOpen] = useState<Offer | null>(null);
   // Fica no topo para não perder a localização ao abrir e fechar uma oferta (só em memória, DEC-037).
@@ -55,15 +56,16 @@ export function Conta({ me, tab, reloadMe, logout }: { me: Me; tab?: string; rel
   // Comprou uma edição que ainda não começou: o acesso já é dele, só passa a valer na data da edição (definida no painel).
   const upcoming = active ? undefined : me.entitlements.filter(e => e.status === 'ACTIVE' && e.valid_from > me.now).sort((a, b) => a.valid_from - b.valid_from)[0];
   const suspended = !active && !upcoming && me.entitlements.some(e => e.status === 'SUSPENDED');
-  const t = tab === 'compras' || tab === 'uso' || tab === 'perfil' || tab === 'presente' || tab === 'cupons' ? tab : 'inicio';
-  const on: NavTab = t === 'presente' ? 'perfil' : t;
+  const t = tab === 'compras' || tab === 'economia' || tab === 'uso' || tab === 'perfil' || tab === 'presente' || tab === 'cupons' ? tab : 'inicio';
+  const on: NavTab = t === 'presente' || t === 'compras' ? 'perfil' : t;
   const first = me.user.name?.split(' ')[0];
   // Oferta aberta: tela própria, sem a navegação (botão fixo embaixo); o cupom é sempre Noite.
   if (open) return <Detalhe offer={open} onBack={() => setOpen(null)} perto={perto} favs={favs} />;
   return (
     <CrApp nav={<BottomNav on={on} />}>
       {(t === 'inicio' || t === 'cupons') && <Inicio me={me} first={first} active={active} upcoming={upcoming} suspended={suspended} onOpen={setOpen} lista={t === 'cupons'} perto={perto} favs={favs} />}
-      {t === 'compras' && <><Head title="Compras" lifted /><div className="cr-scroll lift"><Compras /></div></>}
+      {t === 'economia' && <EconomiaTela />}
+      {t === 'compras' && <><Head title="Compras e pagamentos" back="#/conta/perfil" lifted /><div className="cr-scroll lift"><Compras /></div></>}
       {t === 'uso' && <Uso />}
       {t === 'perfil' && <Perfil me={me} plan={active ?? upcoming} logout={logout} />}
       {t === 'presente' && <><Head title="Ativar presente" back="#/conta/perfil" lifted /><div className="cr-scroll lift"><Presente onDone={() => { reloadMe(); go('/conta'); }} /></div></>}
@@ -332,14 +334,14 @@ function Detalhe({ offer: o, onBack, perto, favs }: { offer: Offer; onBack: () =
 function Cupom({ coupon, offer, onClose, onRenew }: { coupon: { challengeId: string; qr: string; shortCode: string; expiresAt: number }; offer: Offer; onClose: () => void; onRenew: () => void }) {
   const [svg, setSvg] = useState('');
   const [left, setLeft] = useState(Math.max(0, coupon.expiresAt - Date.now()));
-  const [status, setStatus] = useState<{ status: string; receipt: Receipt | null }>({ status: 'ISSUED', receipt: null });
+  const [status, setStatus] = useState<{ status: string; receipt: Receipt | null; survey?: boolean }>({ status: 'ISSUED', receipt: null });
   useEffect(() => { void QRCode.toString(coupon.qr, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }).then(setSvg); }, [coupon.qr]);
   useEffect(() => {
     const t = setInterval(() => setLeft(Math.max(0, coupon.expiresAt - Date.now())), 1000);
     let stop = false;
     const poll = async () => {
       if (stop) return;
-      try { const s = await get<{ status: string; receipt: Receipt | null }>(`/api/challenges/${coupon.challengeId}`); setStatus(s); if (s.status !== 'ISSUED') return; } catch { /* tenta de novo */ }
+      try { const s = await get<{ status: string; receipt: Receipt | null; survey?: boolean }>(`/api/challenges/${coupon.challengeId}`); setStatus(s); if (s.status !== 'ISSUED') return; } catch { /* tenta de novo */ }
       setTimeout(poll, 2500);
     };
     void poll();
@@ -362,6 +364,7 @@ function Cupom({ coupon, offer, onClose, onRenew }: { coupon: { challengeId: str
             </div>
             <Carimbo>Utilizado</Carimbo>
           </TicketGrande>
+          {status.survey && <PesquisaRapida redemptionId={r.redemptionId} partner={r.partner} />}
           <button className="cr-btn cr-btn-primary cr-btn-block" onClick={onClose}>Concluir</button>
         </div>
       </CrApp>

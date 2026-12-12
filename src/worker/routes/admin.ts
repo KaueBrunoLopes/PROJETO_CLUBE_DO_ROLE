@@ -13,6 +13,7 @@ import { isShortMapsLink, isValidLatLng, parseCoordinates, parseRadiusOptions } 
 import { resolveMapsLink, suggestFromAddress } from '../lib/geo';
 import { computeMetrics } from '../lib/metrics';
 import { catalogoVisualRoute } from './catalogo-visual';
+import { adminSatisfaction, setSatisfactionSettings } from './economia';
 import { archiveSuggestion, getEngagement, pushFirstPublished, sendCityPush, setEngagementSettings } from './admin-engajamento';
 import { repasseRoute } from './repasse';
 import { adminInfraRoute } from './admin-infra';
@@ -687,6 +688,8 @@ export async function adminRoute(env: Env, request: Request, auth: Auth | null, 
   if (r0 === 'settings' && r1 === 'terms' && m === 'POST') return setTermsVersion(ctx);
   if (r0 === 'settings' && r1 === 'geo' && m === 'POST') return setGeoSettings(ctx);
   if (r0 === 'engagement' && m === 'GET' && !r1) return getEngagement(ctx);
+  if (r0 === 'satisfacao' && m === 'GET' && !r1) return adminSatisfaction(ctx);
+  if (r0 === 'settings' && r1 === 'satisfacao' && m === 'POST') return setSatisfactionSettings(ctx);
   if (r0 === 'settings' && r1 === 'engagement' && m === 'POST') return setEngagementSettings(ctx);
   if (r0 === 'push' && r1 === 'send' && m === 'POST') return sendCityPush(ctx);
   if (r0 === 'suggestions' && r1 === 'archive' && m === 'POST') return archiveSuggestion(ctx);
