@@ -40,18 +40,25 @@ export async function quote(env: Env, edition: Edition, promoCode?: string | nul
   return { original: edition.price_cents, discount, amount: edition.price_cents - discount, promoId };
 }
 
-export async function startPurchase(env: Env, origin: string, user: { id: string; email: string; name: string | null }, editionId: string, kind: 'SELF' | 'GIFT', promoCode?: string | null) {
+export async function startPurchase(env: Env, origin: string, user: { id: string; email: string; name: string | null }, editionId: string, kind: 'SELF' | 'GIFT', promoCode?: string | null, expected?: { amountCents: number; maxInstallments: number }) {
   const edition = await env.DB.prepare('SELECT * FROM editions WHERE id=?').bind(editionId).first<Edition>();
   if (!edition || !editionOnSale(edition)) fail(409, 'EDITION_NOT_ON_SALE');
   if (kind === 'SELF') {
     // Cortesia limitada (cupons escolhidos ou prazo curto) não impede comprar: a compra vira acesso completo.
     const ent = await entitlementOf(env.DB, user.id, editionId);
     if (ent && ent.status !== 'REVOKED' && !isLimitedCourtesy(ent)) fail(409, 'ALREADY_HAS_ACCESS');
-    const pending = await env.DB.prepare("SELECT id,checkout_url,created_at FROM purchases WHERE user_id=? AND edition_id=? AND kind='SELF' AND status='PENDING' ORDER BY created_at DESC LIMIT 1")
-      .bind(user.id, editionId).first<{ id: string; checkout_url: string; created_at: number }>();
-    if (pending && now() - pending.created_at < (CHECKOUT_MINUTES - 5) * 60000 && !promoCode) return { purchaseId: pending.id, checkoutUrl: pending.checkout_url, reused: true };
+    const pending = await env.DB.prepare("SELECT id,checkout_url,created_at,amount_cents,discount_cents,max_installments FROM purchases WHERE user_id=? AND edition_id=? AND kind='SELF' AND status='PENDING' ORDER BY created_at DESC LIMIT 1")
+      .bind(user.id, editionId).first<{ id: string; checkout_url: string; created_at: number; amount_cents: number; discount_cents: number; max_installments: number }>();
+    if (pending && now() - pending.created_at < (CHECKOUT_MINUTES - 5) * 60000 && !promoCode) {
+      // Nunca substituir silenciosamente o valor revisado por um checkout antigo.
+      const current = await quote(env, edition!, null);
+      if (expected && (expected.amountCents !== current.amount || expected.maxInstallments !== edition!.max_installments)) fail(409, 'QUOTE_CHANGED');
+      if (pending.amount_cents !== current.amount || pending.discount_cents !== current.discount || pending.max_installments !== edition!.max_installments) fail(409, 'PENDING_CHECKOUT_MISMATCH');
+      return { purchaseId: pending.id, checkoutUrl: pending.checkout_url, reused: true };
+    }
   }
   const q = await quote(env, edition!, promoCode);
+  if (expected && (expected.amountCents !== q.amount || expected.maxInstallments !== edition!.max_installments)) fail(409, 'QUOTE_CHANGED');
   if (q.amount < MIN_CHARGE_CENTS) fail(422, 'AMOUNT_TOO_LOW');
   const id = newId('pur');
   const ref = `CDR-${randomCode(10)}`;

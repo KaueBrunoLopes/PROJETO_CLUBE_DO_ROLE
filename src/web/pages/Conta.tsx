@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { get, post } from '../api';
+import { api, get, post } from '../api';
+import { SupportLink } from '../support';
+import { useDialogFocus } from '../dialog-focus';
 import { brl, date, dateTime, go, useAction, useLoad } from '../ui';
 import { BottomNav, Brand, Categorias, CrApp, CrError, CrLoading, Foot, Head, LOGO, Passos, RoundBack, Tag, arte, benefitTag, grafite, initials, seal, type NavTab } from '../cliente';
 import { Icon } from '../icons';
@@ -94,6 +96,8 @@ export function Conta({ me, tab, reloadMe, logout }: { me: Me; tab?: string; rel
 
 function Inicio({ me, first, active, upcoming, suspended, onOpen, lista, perto, favs, refresh }: { me: Me; first?: string; active?: Ent; upcoming?: Ent; suspended: boolean; onOpen: (o: Offer) => void; lista: boolean; perto: Perto; favs: Favs; refresh: number }) {
   const [q, setQ] = useState('');
+  const [guide, setGuide] = useState(() => { try { return localStorage.getItem('cdr-guia-v2') !== '1'; } catch { return true; } });
+  const dismissGuide = () => { setGuide(false); try { localStorage.setItem('cdr-guia-v2', '1'); } catch { /* navegação continua */ } };
   const city = (active ?? upcoming ?? me.entitlements[0])?.city;
   return (
     <>
@@ -112,15 +116,15 @@ function Inicio({ me, first, active, upcoming, suspended, onOpen, lista, perto, 
             {city && <span className="cidade"><Icon name="pin" size={14} />{city}</span>}
           </div>
         )}
-        {!lista && active && !q && <PrimeiroRole />}
-        {!lista && <Convite />}
+        {!lista && active && !q && guide && <PrimeiroRole dismiss={dismissGuide} />}
+        {!lista && !q && (!active || !guide) && <Convite />}
         {active && cortesiaLimitada(active) && <AvisoCortesia e={active} />}
         {active ? <Catalogo citySlug={active.city_slug} q={q} onOpen={onOpen} until={active.valid_until} edition={active.edition} lista={lista} perto={perto} favs={favs} refresh={refresh} clearSearch={() => setQ('')} />
           : upcoming ? <>
             <div className="cr-destaque"><div><div className="k">Acesso garantido</div><div className="m" style={{ textAlign: 'left' }}>{upcoming.edition} · {upcoming.city}</div></div><span className="v">{date(upcoming.valid_from)}</span></div>
             <p className="cr-alert">Sua assinatura está confirmada. Os cupons ficam disponíveis a partir de {date(upcoming.valid_from)}. <a className="cr-link" href="#/">Ver parceiros</a></p>
           </>
-          : suspended ? <div className="cr-card sombra cr-pad cr-stack"><div><Tag tone="bad">Acesso suspenso</Tag></div><p style={{ margin: 0 }}>Confira a situação do pagamento ou fale com o clube pelos canais informados na página de vendas.</p><a className="cr-btn cr-btn-quiet" href="#/conta/compras">Compras e pagamentos</a><a className="cr-link" href="#/">Informações e contato do clube</a></div>
+          : suspended ? <div className="cr-card sombra cr-pad cr-stack"><div><Tag tone="bad">Acesso suspenso</Tag></div><p style={{ margin: 0 }}>Confira a situação do pagamento ou fale com o clube pelos canais informados na página de vendas.</p><a className="cr-btn cr-btn-quiet" href="#/conta/compras">Compras e pagamentos</a><SupportLink /></div>
           : <div className="cr-card sombra cr-pad cr-stack">
             <div><Tag>Sem acesso ativo</Tag></div>
             <h2 className="cr-title">Assine para ver e usar os cupons</h2>
@@ -148,10 +152,8 @@ function AvisoCortesia({ e }: { e: Ent }) {
 const livre = (o: Offer) => o.availableNow && o.remaining > 0;
 function normalizeSearch(value: string) { return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); }
 
-function PrimeiroRole() {
-  const [show, setShow] = useState(() => { try { return sessionStorage.getItem('cdr-guia-v1') !== '1'; } catch { return true; } });
-  const dismiss = () => { setShow(false); try { sessionStorage.setItem('cdr-guia-v1', '1'); } catch { /* navegação continua */ } };
-  return show ? <section className="cr-card cr-pad cr-stack ux-guide" aria-label="Primeiro rolê"><div className="ux-guide-head"><b>Seu primeiro rolê</b><button className="ux-clear" aria-label="Dispensar guia" onClick={dismiss}><Icon name="x" size={18} /></button></div><p className="cr-caption" style={{ margin: 0 }}>Escolha um benefício, confira as regras e gere o código somente quando estiver no balcão.</p><a href="#/conta/cupons" className="cr-btn cr-btn-quiet" onClick={dismiss}>Encontrar meu primeiro cupom</a></section> : null;
+function PrimeiroRole({ dismiss }: { dismiss: () => void }) {
+  return <section className="cr-card cr-pad cr-stack ux-guide" aria-label="Primeiro rolê"><div className="ux-guide-head"><b>Seu primeiro rolê</b><button type="button" className="ux-clear" aria-label="Dispensar guia" onClick={dismiss}><Icon name="x" size={18} /></button></div><p className="cr-caption" style={{ margin: 0 }}>Escolha um benefício, confira as regras e gere o código somente quando estiver no balcão.</p><a href="#/conta/cupons" className="cr-btn cr-btn-quiet" onClick={dismiss}>Encontrar meu primeiro cupom</a></section>;
 }
 
 function Catalogo({ citySlug, q, onOpen, until, edition, lista, perto, favs, refresh, clearSearch }: { citySlug: string; q: string; onOpen: (o: Offer) => void; until: number; edition: string; lista: boolean; perto: Perto; favs: Favs; refresh: number; clearSearch: () => void }) {
@@ -295,8 +297,16 @@ function Detalhe({ offer: o, onBack, perto, favs }: { offer: Offer; onBack: () =
   const [confirm, setConfirm] = useState(false);
   useLayoutEffect(() => { if (coupon) window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); }, [coupon]);
   const a = useAction();
-  const gen = () => a.run(async () => { setCoupon(await post(`/api/offers/${o.id}/challenge`)); setConfirm(false); });
-  if (coupon) return <Cupom coupon={coupon} offer={o} onClose={onBack} onRenew={gen} />;
+  const lock = useRef(false);
+  const gen = async () => {
+    if (lock.current) return;
+    lock.current = true;
+    try { await a.run(async () => { setCoupon(await post(`/api/offers/${o.id}/challenge`)); setConfirm(false); }); }
+    finally { lock.current = false; }
+  };
+  const closeConfirm = () => { if (!lock.current) setConfirm(false); };
+  const dialog = useDialogFocus<HTMLDivElement>(confirm, closeConfirm);
+  if (coupon) return <Cupom key={coupon.challengeId} coupon={coupon} offer={o} onClose={onBack} onRenew={gen} renewing={a.busy} renewError={a.error} />;
   const origin = perto.status === 'on' ? perto.origin : null;
   const dist = (x: Offer['locations'][number]) => (origin && isValidLatLng({ lat: x.lat ?? undefined, lng: x.lng ?? undefined }) ? distanceKm(origin, { lat: x.lat!, lng: x.lng! }) : null);
   // Com "Perto de mim" ligado, a unidade mais próxima vem primeiro.
@@ -350,13 +360,14 @@ function Detalhe({ offer: o, onBack, perto, favs }: { offer: Offer; onBack: () =
         <p className="cr-note">Gere o código só quando estiver no estabelecimento. Ele vale por 5 minutos.</p>
       </div>
       {confirm && (
-        <div className="cr-sheet-back" onClick={() => setConfirm(false)}>
-          <div className="cr-sheet" role="dialog" aria-modal="true" aria-label={`Você está no ${o.partner}?`} onClick={e => e.stopPropagation()}>
+        <div className="cr-sheet-back" onClick={closeConfirm}>
+          <div ref={dialog} tabIndex={-1} className="cr-sheet" role="dialog" aria-modal="true" aria-label={`Você está no ${o.partner}?`} onClick={e => e.stopPropagation()}>
             <span className="alca" aria-hidden="true" />
             <h2 className="cr-h2">Você está no {o.partner}?</h2>
             <p className="cr-muted" style={{ margin: 0, fontSize: 15 }}>Gere o código só quando for mostrar no balcão. Ele vale por poucos minutos e o uso só conta quando o parceiro confirmar.</p>
             <button className="cr-btn cr-btn-primary cr-btn-block" disabled={a.busy} onClick={gen}><Icon name="qr" size={20} />{a.busy ? 'Gerando…' : 'Estou aqui, gerar código'}</button>
-            <button className="cr-link" onClick={() => setConfirm(false)}>Agora não</button>
+            <CrError error={a.error} />
+            <button className="cr-link" disabled={a.busy} onClick={closeConfirm}>Agora não</button>
           </div>
         </div>
       )}
@@ -364,8 +375,11 @@ function Detalhe({ offer: o, onBack, perto, favs }: { offer: Offer; onBack: () =
   );
 }
 
-function Cupom({ coupon, offer, onClose, onRenew }: { coupon: { challengeId: string; qr: string; shortCode: string; expiresAt: number }; offer: Offer; onClose: () => void; onRenew: () => void }) {
+function Cupom({ coupon, offer, onClose, onRenew, renewing, renewError }: { coupon: { challengeId: string; qr: string; shortCode: string; expiresAt: number }; offer: Offer; onClose: () => void; onRenew: () => void; renewing: boolean; renewError: string | null }) {
   const [svg, setSvg] = useState('');
+  const [qrFailed, setQrFailed] = useState(false);
+  const [network, setNetwork] = useState(false);
+  const [check, setCheck] = useState(0);
   const [left, setLeft] = useState(Math.max(0, coupon.expiresAt - Date.now()));
   const [status, setStatus] = useState<{ status: string; receipt: Receipt | null; survey?: boolean }>({ status: 'ISSUED', receipt: null });
   useEffect(() => {
@@ -374,21 +388,26 @@ function Cupom({ coupon, offer, onClose, onRenew }: { coupon: { challengeId: str
     // Código curto aparece imediatamente; gerador gráfico baixa só ao abrir o cupom.
     void import('qrcode').then(m => m.default.toString(coupon.qr, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' })).then(
       value => { if (active) setSvg(value); },
-      () => { /* o código curto permanece disponível se o QR gráfico falhar */ },
+      () => { if (active) setQrFailed(true); },
     );
     return () => { active = false; };
   }, [coupon.qr]);
   useEffect(() => {
     const t = setInterval(() => setLeft(Math.max(0, coupon.expiresAt - Date.now())), 1000);
-    let stop = false;
+    let stop = false, timer: ReturnType<typeof setTimeout>;
+    const abort = new AbortController();
     const poll = async () => {
       if (stop) return;
-      try { const s = await get<{ status: string; receipt: Receipt | null; survey?: boolean }>(`/api/challenges/${coupon.challengeId}`); if (stop) return; setStatus(s); if (s.status !== 'ISSUED') return; } catch { /* tenta de novo */ }
-      if (!stop) setTimeout(poll, 2500);
+      try {
+        const s = await api<{ status: string; receipt: Receipt | null; survey?: boolean }>('GET', `/api/challenges/${coupon.challengeId}`, undefined, AbortSignal.any([abort.signal, AbortSignal.timeout(10000)]));
+        if (stop) return;
+        setStatus(s); setNetwork(false); if (s.status !== 'ISSUED') return;
+      } catch { if (!stop) setNetwork(true); }
+      if (!stop) timer = setTimeout(poll, 2500);
     };
     void poll();
-    return () => { stop = true; clearInterval(t); };
-  }, [coupon]);
+    return () => { stop = true; abort.abort(); clearInterval(t); clearTimeout(timer); };
+  }, [coupon, check]);
   if (status.status === 'USED' && status.receipt) {
     const r = status.receipt;
     return (
@@ -420,20 +439,24 @@ function Cupom({ coupon, offer, onClose, onRenew }: { coupon: { challengeId: str
         <div className="cr-topbar"><RoundBack to={onClose} label="Fechar" icon="x" /><h1 className="t">Mostre ao atendente</h1></div>
         <TicketGrande cor={offer.category_color} category={offer.category} partner={offer.partner} logo={offer.partner_logo} title={offer.title} type={offer.type} value={offer.value}>
             {expired ? <>
-              <p className="cr-alert" style={{ margin: 0 }}>Código expirado sem uso. Seu benefício continua intacto: gere outro quando estiver no balcão.</p>
-              <button className="cr-btn cr-btn-primary cr-btn-block" onClick={onRenew}><Icon name="qr" size={20} />Gerar novo código</button>
+              <p className="cr-alert" style={{ margin: 0 }}>{status.status === 'EXPIRED' || status.status === 'INVALIDATED' ? 'Este código não está mais válido. Gere outro no balcão.' : 'O tempo do código terminou. Confira a confirmação do atendente antes de gerar outro.'}</p>
+              <button className="cr-btn cr-btn-primary cr-btn-block" disabled={renewing || network || status.status === 'ISSUED'} onClick={onRenew}><Icon name="qr" size={20} />{renewing ? 'Gerando…' : 'Gerar novo código'}</button>
+              {status.status === 'ISSUED' && <button type="button" className="cr-link" onClick={() => setCheck(n => n + 1)}>Consultar confirmação</button>}
+              <CrError error={renewError} />
             </> : <>
-              <div className="cr-qr"><div className="code-svg" aria-label="QR code do cupom" role="img" dangerouslySetInnerHTML={{ __html: svg }} /></div>
+              {svg ? <div className="cr-qr"><div className="code-svg" aria-label="QR code do cupom" role="img" dangerouslySetInnerHTML={{ __html: svg }} /></div> : <p role="status" className="cr-caption">{qrFailed ? 'QR indisponível. Use o código abaixo.' : 'Preparando QR Code…'}</p>}
               <p className="cr-code" aria-label="Código do cupom">{coupon.shortCode.split('').join(' ')}</p>
               <span className="cr-caption cr-muted" style={{ marginTop: -6 }}>Se o leitor falhar, o atendente digita o código</span>
             </>}
         </TicketGrande>
+        {network && <div className="cr-alert" role="status">Sem confirmação do servidor. Não considere o uso concluído até receber o comprovante.<button type="button" className="cr-link" onClick={() => setCheck(n => n + 1)}>Consultar novamente</button></div>}
         {!expired && <span className="cr-timer" role="timer"><Icon name="clock" size={18} /> Código válido por {mm}:{ss}</span>}
         <div className="cr-alert" style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
           <Icon name="shield" />
           <span className="cr-caption">Uso único. Depois de confirmado pelo parceiro, este código não vale de novo, mesmo em outro aparelho.</span>
         </div>
-        <button className="cr-btn cr-btn-ghost cr-btn-block" onClick={onClose}>Cancelar</button>
+        <button className="cr-btn cr-btn-ghost cr-btn-block" disabled={renewing} onClick={onClose}>Fechar código</button>
+        {(network || renewError || expired) && <SupportLink />}
       </div>
     </CrApp>
   );
@@ -561,7 +584,7 @@ function Perfil({ me, plan, logout }: { me: Me; plan?: Ent; logout: () => void }
           {me.operatorLocations > 0 && <a className="cr-row" href="#/parceiro"><Icon name="scan" /><div className="grow">Validar cupom (parceiro)</div><Icon name="right" /></a>}
           {me.admin && <a className="cr-row" href="#/admin"><Icon name="chart" /><div className="grow">Painel administrativo</div><Icon name="right" /></a>}
           <a className="cr-row" href="#/cancelamento"><Icon name="card" /><div className="grow">Ajuda com cancelamento e reembolso</div><Icon name="right" /></a>
-          <a className="cr-row" href="#/"><Icon name="info" /><div className="grow">Dúvidas e contato do clube</div><Icon name="right" /></a>
+          <div className="cr-row"><Icon name="info" /><div className="grow"><SupportLink /></div></div>
           <a className="cr-row" href="#/termos"><Icon name="shield" /><div className="grow">Privacidade e termos</div><Icon name="right" /></a>
           <button className="cr-row danger" onClick={logout}><Icon name="logout" /><div className="grow">Sair</div></button>
         </nav>
@@ -666,11 +689,12 @@ function SugestaoSheet({ citySlug, onClose }: { citySlug: string; onClose: () =>
   const [note, setNote] = useState('');
   const [done, setDone] = useState(false);
   const a = useAction();
+  const dialog = useDialogFocus<HTMLFormElement>(true, onClose);
   const send = async (e: React.FormEvent) => { e.preventDefault(); if (await a.run(() => post('/api/suggestions', { city: citySlug, name, note: note || undefined }))) setDone(true); };
   // Fora da área rolável: senão a navegação flutuante fica por cima da folha.
   return createPortal(
     <div className="cr-sheet-back" onClick={onClose}>
-      <form className="cr-sheet" role="dialog" aria-modal="true" aria-label="Sugerir um lugar" onClick={e => e.stopPropagation()} onSubmit={send}>
+      <form ref={dialog} tabIndex={-1} className="cr-sheet" role="dialog" aria-modal="true" aria-label="Sugerir um lugar" onClick={e => e.stopPropagation()} onSubmit={send}>
         <span className="alca" aria-hidden="true" />
         {done ? <>
           <h2 className="cr-h2">Valeu pela dica!</h2>

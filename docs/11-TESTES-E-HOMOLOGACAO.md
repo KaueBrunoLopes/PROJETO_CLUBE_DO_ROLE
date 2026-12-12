@@ -62,3 +62,8 @@ Executar `node scripts/load-homolog.mjs` de ambiente com internet e autorizaçã
 - Conferir busca com/sem acentos, limpeza, ida/volta da oferta com filtros/rolagem e atualização do consumo; legendas do menu e guia dispensável; economia estimada.
 - Conferir câmera negada, resposta lenta, validações consecutivas sem duplicidade; menu admin agrupado no desktop e recolhível no celular, todas as rotas e escopos preservados.
 - Testar em aparelhos reais e com tecnologia assistiva; não considerar testes locais como aceitação P8.
+
+## Segunda rodada UX — confiabilidade (candidato)
+- Testar divergência de cotação atual e checkout antigo: não criar nem redirecionar silenciosamente; permitir consultar compra pendente. Não cancelar checkout automaticamente. Teste unitário usa Asaas simulado.
+- Testar erro HTTP ao gerar QR dentro da folha e nova tentativa; foco inicial, Escape e Tab. Testar renovação após expiração confirmada, interrupção de rede, código manual quando QR falha, leitura sucessiva com câmera real. Guia precede instalação/notificações; suporte depende do Instagram configurado.
+- A aprovação automatizada não substitui a compra/resgate em dois aparelhos, teste de acessibilidade e validação de entrega de e-mail.

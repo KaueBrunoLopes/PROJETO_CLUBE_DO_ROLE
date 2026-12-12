@@ -18,10 +18,10 @@ import { describeDays, formatMinutes, isValidToday, isWithinSchedule } from '../
 import { DEFAULT_MAP_STYLE, DEFAULT_RADIUS_KM, parseRadiusOptions } from '../../shared/geo';
 
 export async function publicConfig(env: Env) {
-  const result = await env.DB.prepare("SELECT key,value FROM settings WHERE key IN ('terms_version','geo_radius_km')").all<{ key: string; value: string }>();
+  const result = await env.DB.prepare("SELECT key,value FROM settings WHERE key IN ('terms_version','geo_radius_km','club_instagram')").all<{ key: string; value: string }>();
   const cfg = new Map(result.results.map(r => [r.key, r.value]));
   const radiusKm = parseRadiusOptions(cfg.get('geo_radius_km'));
-  return json({ env: env.APP_ENV, termsVersion: cfg.get('terms_version'), turnstileSiteKey: env.TURNSTILE_SITE_KEY ?? null, google: !!env.GOOGLE_CLIENT_ID, geo: { radiusKm: radiusKm.length ? radiusKm : DEFAULT_RADIUS_KM, mapStyle: env.MAP_STYLE_URL || DEFAULT_MAP_STYLE } });
+  return json({ env: env.APP_ENV, termsVersion: cfg.get('terms_version'), turnstileSiteKey: env.TURNSTILE_SITE_KEY ?? null, google: !!env.GOOGLE_CLIENT_ID, clubInstagram: instagramHandle(cfg.get('club_instagram')), geo: { radiusKm: radiusKm.length ? radiusKm : DEFAULT_RADIUS_KM, mapStyle: env.MAP_STYLE_URL || DEFAULT_MAP_STYLE } });
 }
 
 export async function publicCities(env: Env) {
@@ -133,10 +133,10 @@ export async function quotePurchase(env: Env, request: Request, auth: Auth | nul
 export async function createPurchase(env: Env, request: Request, auth: Auth | null) {
   const a = requireUser(auth);
   requireTerms(await termsOk(env, a.user.id));
-  const input = await body(request, z.object({ editionId: z.string().max(64), kind: z.enum(['SELF', 'GIFT']), promoCode: z.string().trim().max(32).optional(), turnstileToken: z.string().max(4096).optional() }));
+  const input = await body(request, z.object({ editionId: z.string().max(64), kind: z.enum(['SELF', 'GIFT']), promoCode: z.string().trim().max(32).optional(), expected: z.object({ amountCents: z.number().int().positive(), maxInstallments: z.number().int().positive() }).optional(), turnstileToken: z.string().max(4096).optional() }));
   await requireTurnstile(env, input.turnstileToken, clientIp(request));
   await rateLimit(env.DB, `purchase:${a.user.id}`, 10, 3600000);
-  return json(await startPurchase(env, appOrigin(env, request), a.user, input.editionId, input.kind, input.promoCode || null));
+  return json(await startPurchase(env, appOrigin(env, request), a.user, input.editionId, input.kind, input.promoCode || null, input.expected));
 }
 
 export async function myPurchases(env: Env, auth: Auth | null) {

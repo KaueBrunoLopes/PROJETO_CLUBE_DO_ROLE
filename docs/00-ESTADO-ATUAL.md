@@ -89,3 +89,6 @@ Atualizar o checkpoint após entrega/deploy, substituindo estado atual em vez de
 
 ## Refinamento UX em P8
 Candidato inclui melhorias na venda, login, compra, retorno do pagamento, assinante, parceiro e admin. Ver CHANGELOG e docs/11. Não representa nova publicação: última aplicação publicada segue #36 até evidência de novo deploy. Não foram alteradas regras comerciais, dados ou permissões.
+
+## Segunda revisão UX — checkpoint #37
+Publicação #37 do SHA a03e75b42100f0cc44bccfeede25787fa76b4c49: [CI #108](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/actions/runs/49001697505) 199 unitários, 7 SQL, 20 E2E = 226 aprovados; [deploy #37](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/actions/runs/49002129026) health ok, Worker 4396f9b0-b238-4595-9e11-c4388689420f, sem migrations. Candidato posterior trata confiabilidade de checkout e resgate, suporte oficial, guia e foco. Não publicado; verificar CI. P8 continua aberta, especialmente testes em aparelhos reais e Asaas sandbox. Política de reserva de promoções e concorrência de compras não foi redefinida.

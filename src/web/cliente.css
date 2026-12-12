@@ -605,3 +605,12 @@ a.cr-chip { text-decoration: none; min-height: var(--toque-minimo); padding: 0 1
 .cr-app .cr-nav a.central .ux-nav-label { font-size:9px; }
 @media(max-width:359px){ .ux-nav-label { font-size:9px; } .cr-app .cr-nav a.central { flex-basis:58px; width:58px; height:58px; } }
 .cr-sheet { max-height:calc(100dvh - 16px); overflow-y:auto; }
+
+/* P8: feedback contextual e guia de leitura, sem alteração de marca. */
+.ux-support { display:flex; flex-direction:column; gap:4px; align-items:center; }
+.ux-support p { margin:0; }
+.ux-scanner { position:relative; overflow:hidden; border-radius:var(--radius-card); background:var(--asfalto); }
+.ux-scanner .cr-scanner { display:block; width:100%; }
+.ux-scan-guide { pointer-events:none; position:absolute; width:min(58%,240px); aspect-ratio:1; border:3px solid var(--sol); border-radius:16px; top:44%; left:50%; transform:translate(-50%,-50%); box-shadow:0 0 0 999px rgba(0,0,0,.28); }
+.ux-scan-label { position:relative; text-align:center; color:var(--giz); background:var(--asfalto); margin:0; padding:10px; font-size:14px; }
+.noite .ux-support .cr-link { color:var(--giz); }

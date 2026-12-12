@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { SupportLink } from '../support';
 import jsQR from 'jsqr';
 import { get, post } from '../api';
 import { dateTime, useAction, useLoad } from '../ui';
@@ -18,36 +19,40 @@ type BD = { detect: (s: CanvasImageSource) => Promise<Array<{ rawValue: string }
 function Scanner({ onCode }: { onCode: (v: string) => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
+  const callback = useRef(onCode);
+  callback.current = onCode;
   useEffect(() => {
     let stream: MediaStream | null = null, raf = 0, stop = false;
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     const W = window as unknown as { BarcodeDetector?: new (o: { formats: string[] }) => BD };
-    const detector = W.BarcodeDetector ? new W.BarcodeDetector({ formats: ['qr_code'] }) : null;
+    let detector: BD | null = null;
+    try { if (W.BarcodeDetector) detector = new W.BarcodeDetector({ formats: ['qr_code'] }); } catch { /* jsQR */ }
     const loop = async () => {
       if (stop) return;
       const v = video.current;
       if (v && v.readyState >= 2) {
         try {
           let value: string | undefined;
-          if (detector) value = (await detector.detect(v))[0]?.rawValue;
-          else if (ctx) {
+          if (detector) { try { value = (await detector.detect(v))[0]?.rawValue; } catch { detector = null; } }
+          if (!detector && ctx) {
             canvas.width = v.videoWidth; canvas.height = v.videoHeight;
             ctx.drawImage(v, 0, 0);
             value = jsQR(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height, { inversionAttempts: 'dontInvert' })?.data;
           }
-          if (value) { onCode(value); return; }
+          if (value && !stop) { callback.current(value); return; }
         } catch { /* quadro ruim */ }
       }
-      raf = requestAnimationFrame(() => void loop());
+      if (!stop) raf = requestAnimationFrame(() => void loop());
     };
     if (!navigator.mediaDevices?.getUserMedia) { setErr('Câmera indisponível. Digite o código do cliente.'); return; }
     navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
-      .then(s => { if (stop) { s.getTracks().forEach(t => t.stop()); return; } stream = s; if (video.current) { video.current.srcObject = s; void video.current.play(); } void loop(); })
-      .catch(() => { if (!stop) setErr('Não foi possível abrir a câmera. Permita o acesso ou digite o código.'); });
+      .then(async s => { if (stop) { s.getTracks().forEach(t => t.stop()); return; } stream = s; if (video.current) { video.current.srcObject = s; await video.current.play(); } if (!stop) { setReady(true); void loop(); } })
+      .catch(() => { stream?.getTracks().forEach(t => t.stop()); if (!stop) setErr('Não foi possível abrir a câmera. Permita o acesso ou digite o código.'); });
     return () => { stop = true; cancelAnimationFrame(raf); stream?.getTracks().forEach(t => t.stop()); };
-  }, [onCode]);
-  return err ? <p className="cr-alert">{err}</p> : <video ref={video} className="cr-scanner" muted playsInline aria-label="Câmera para ler o QR" />;
+  }, []);
+  return err ? <p className="cr-alert" role="alert">{err}</p> : <div className="ux-scanner"><video ref={video} className="cr-scanner" muted playsInline aria-label="Câmera para ler o QR" /><span className="ux-scan-guide" aria-hidden="true" /><p role="status" className="ux-scan-label">{ready ? 'Aponte para o QR Code do cliente' : 'Abrindo câmera…'}</p></div>;
 }
 
 /** Painel do atendente/parceiro (V2, marca Clube do Rolê): validar pelo QR ou pelo código curto e ver o histórico. */
@@ -60,7 +65,7 @@ export function Parceiro() {
         <Brand right={<a className="cr-pill-link" href="#/conta">Minha conta</a>} />
         <div className="cr-stack" style={{ gap: 4 }}>
           <span className="cr-caption" style={{ fontWeight: 700 }}>Painel do parceiro</span>
-          <h1 className="cr-h1">Validar cupom</h1>
+          <h1 className="cr-h1">{tab === 'validar' ? 'Validar cupom' : tab === 'historico' ? 'Histórico de resgates' : 'Números do parceiro'}</h1>
           {me.data && <span className="cr-caption cr-muted">{me.data.locations.map(l => `${l.partner} · ${l.name}`).join(' / ')}</span>}
         </div>
       </Head>
@@ -114,7 +119,8 @@ function Validar() {
       <p style={{ margin: 0 }}>Cliente: <b>{receipt.customerFirstName}</b></p>
       <p className="cr-code">{receipt.receiptCode}</p>
       <small className="cr-caption cr-muted">{dateTime(receipt.at)} · uso {receipt.useNumber} de {receipt.usageLimit}</small>
-      <button className="cr-btn cr-btn-primary cr-btn-block" onClick={reset}>Validar outro</button>
+      <button className="cr-btn cr-btn-primary cr-btn-block" onClick={() => { reset(); setMode('scan'); }}><Icon name="qr" size={20} />Ler próximo QR</button>
+      <button className="cr-btn cr-btn-quiet cr-btn-block" onClick={reset}>Validar outro</button>
     </section>
   );
   if (found) return (
@@ -152,6 +158,7 @@ function Validar() {
         <button className="cr-btn cr-btn-quiet cr-btn-block" disabled={short.length !== 6 || a.busy}>{a.busy ? 'Conferindo…' : 'Conferir código'}</button>
       </form>
       <CrError error={a.error} />
+      {a.error && <SupportLink />}
     </section>
   );
 }

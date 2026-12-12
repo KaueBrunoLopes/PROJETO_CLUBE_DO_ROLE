@@ -19,8 +19,19 @@ test('assinante gera cupom, atendente valida pelo código curto e o cupom não v
   await ana.getByRole('button', { name: /Cantina Exemplo/ }).click();
   await ana.getByRole('button', { name: 'Usar agora no balcão' }).click();
   // Jornada 2.3: confirma que está no local antes de gerar o código.
-  await ana.getByRole('button', { name: 'Estou aqui, gerar código' }).click();
+  const sheet = ana.getByRole('dialog');
+  await expect(sheet.getByRole('button', { name: 'Estou aqui, gerar código' })).toBeFocused();
+  let issueAttempts = 0;
+  await ana.route('**/api/offers/*/challenge', async route => {
+    issueAttempts++;
+    if (issueAttempts === 1) await route.fulfill({ status: 503, json: { error: 'INTERNAL' } });
+    else await route.continue();
+  });
+  await sheet.getByRole('button', { name: 'Estou aqui, gerar código' }).click();
+  await expect(sheet.getByRole('alert')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Estou aqui, gerar código' }).click();
   await expect(ana.getByLabel('QR code do cupom')).toBeVisible();
+  expect(issueAttempts).toBe(2);
   const code = (await ana.getByLabel('Código do cupom').innerText()).replace(/\s/g, '');
 
   const op = await (await browser.newContext()).newPage();

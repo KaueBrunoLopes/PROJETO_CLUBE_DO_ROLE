@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ApiFail, get, post } from '../api';
+import { ApiFail, api, get, post } from '../api';
+import { SupportLink } from '../support';
 import { brl, date, useAction, useLoad } from '../ui';
 import { CrApp, CrError, CrLoading, Head, Tag } from '../cliente';
 import { Icon } from '../icons';
@@ -73,7 +74,10 @@ export function Comprar({ me, editionId, gift, reloadMe }: { me: Me; editionId: 
   const applyPromo = (e: React.FormEvent) => { e.preventDefault(); if (!q.busy && !buy.busy) refreshQuote(promo.trim()); };
   const pay = async () => {
     if (!quote || q.busy || buy.busy || cfg.loading || cfg.error || !edition.onSale || !ts.ready) return;
-    const r = await buy.run(() => post<{ checkoutUrl: string; purchaseId: string }>('/api/purchases', { editionId, kind: gift ? 'GIFT' : 'SELF', promoCode: quote.code || undefined, turnstileToken: ts.token }));
+    const r = await buy.run(async () => {
+      try { return await post<{ checkoutUrl: string; purchaseId: string }>('/api/purchases', { editionId, kind: gift ? 'GIFT' : 'SELF', promoCode: quote.code || undefined, expected: { amountCents: quote.amountCents, maxInstallments: quote.maxInstallments }, turnstileToken: ts.token }); }
+      catch (e) { if (e instanceof ApiFail && e.code === 'QUOTE_CHANGED') setPriced(null); throw e; }
+    });
     ts.reset();
     if (r) window.location.href = r.checkoutUrl;
   };
@@ -91,6 +95,7 @@ export function Comprar({ me, editionId, gift, reloadMe }: { me: Me; editionId: 
             <span className="v">{brl(quote.amountCents)}</span>
           </> : <span className="v">{brl(edition.priceCents)}</span>}
           <p className="cr-caption cr-muted" style={{ margin: 0 }}>Compra única, sem renovação automática.</p>
+          {edition.validFrom > me.now && <p className="cr-alert" style={{ margin: 0 }}>Pré-venda: os benefícios estarão disponíveis a partir de {date(edition.validFrom)}.</p>}
           <p className="cr-caption cr-muted" style={{ margin: 0 }}>{gift ? 'Você recebe um código de ativação por e-mail para entregar a quem quiser.' : 'O acesso é liberado assim que o pagamento for confirmado.'}</p>
         </section>
         {!gift && has && <p className="cr-alert">Você já tem acesso a esta edição. <a className="cr-link" href="#/conta">Ver meus cupons</a></p>}
@@ -113,6 +118,7 @@ export function Comprar({ me, editionId, gift, reloadMe }: { me: Me; editionId: 
         {ts.failed && <CrError error="Não foi possível verificar a segurança. Tente novamente." onRetry={ts.retry} />}
         <button className="cr-btn cr-btn-primary cr-btn-block" disabled={buy.busy || q.busy || !quote || (!gift && has) || !edition.onSale || cfg.loading || !!cfg.error || !ts.ready} onClick={pay}>{buy.busy ? 'Abrindo pagamento…' : 'Ir para o pagamento'}</button>
         <CrError error={buy.error} />
+        {buy.error && <><a className="cr-link" href="#/conta/compras">Conferir compras e pagamentos</a><SupportLink /></>}
         <p className="cr-note">Pagamento processado pelo Asaas. CPF e dados de pagamento são pedidos lá, não aqui.</p>
       </div>
     </CrApp>
@@ -130,7 +136,7 @@ export function CompraStatus({ id }: { id: string }) {
     setPaused(false); setErr(null);
     const tick = async () => {
       try {
-        const r = await get<{ status: string; kind: string }>(`/api/purchases/${id}`);
+        const r = await api<{ status: string; kind: string }>('GET', `/api/purchases/${id}`, undefined, AbortSignal.timeout(12000));
         if (stop) return;
         setP(r); setErr(null);
         if (r.status !== 'PENDING' && r.status !== 'CREATED') return;
@@ -170,11 +176,13 @@ export function CompraStatus({ id }: { id: string }) {
           <a className="cr-btn cr-btn-primary cr-btn-block" href="#/">Voltar</a>
         </>}
         {p?.status === 'REVIEW' && <p className="cr-alert">Recebemos seu pagamento e ele está em análise. Entraremos em contato por e-mail.</p>}
+        {p?.status === 'DISPUTED' && <p role="status" className="cr-alert">Pagamento em contestação. Confira sua compra e fale com o clube antes de pagar novamente.</p>}
         {p?.status === 'REFUNDED' && <p role="status" className="cr-alert">Compra reembolsada. Confira os detalhes na sua conta.</p>}
         {!!err && <p role="status" className="cr-alert">Não conseguimos consultar o pagamento agora. {paused ? 'Confira novamente quando quiser.' : 'Vamos tentar novamente. Não pague outra vez.'}</p>}
+        {paused && !err && <p role="status" className="cr-caption cr-muted">A consulta automática foi pausada. Consulte novamente quando quiser.</p>}
         {(paused || !!err) && <button className="cr-btn cr-btn-quiet" onClick={() => setAttempt(n => n + 1)}>Consultar novamente</button>}
         {!ok && <a className="cr-link" href="#/conta/compras">Ver compras e pagamentos</a>}
-        {!ok && <a className="cr-link" href="#/">Dúvidas e contato do clube</a>}
+        {!ok && <SupportLink />}
       </div>
     </CrApp>
   );

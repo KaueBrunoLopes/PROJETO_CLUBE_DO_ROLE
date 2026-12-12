@@ -42,6 +42,18 @@ describe('compra e pagamento', () => {
     expect((await startPurchase(w.env, 'https://app', bob, 'edi_1', 'SELF')).reused).toBe(true);
   });
 
+  it('não abre checkout com preço ou parcelas divergentes da cotação revisada', async () => {
+    const w = await world();
+    const m = fakeAsaas([]);
+    expect(await code(startPurchase(w.env, 'https://app', bob, 'edi_1', 'SELF', null, { amountCents: 11900, maxInstallments: 3 }))).toBe('QUOTE_CHANGED');
+    expect(m.calls.filter(c => c.method === 'POST' && c.path === '/checkouts')).toHaveLength(0);
+    const first = await startPurchase(w.env, 'https://app', bob, 'edi_1', 'SELF', null, { amountCents: 12000, maxInstallments: 3 });
+    await w.run('UPDATE editions SET price_cents=? WHERE id=?', 13000, 'edi_1');
+    expect(await code(startPurchase(w.env, 'https://app', bob, 'edi_1', 'SELF', null, { amountCents: 13000, maxInstallments: 3 }))).toBe('PENDING_CHECKOUT_MISMATCH');
+    expect(m.calls.filter(c => c.method === 'POST' && c.path === '/checkouts')).toHaveLength(1);
+    expect(await w.count("SELECT COUNT(*) n FROM purchases WHERE id=? AND status='PENDING'", first.purchaseId)).toBe(1);
+  });
+
   it('sem edição à venda não vende; quem já tem acesso não compra de novo', async () => {
     const w = await world();
     fakeAsaas([]);

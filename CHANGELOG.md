@@ -1,4 +1,7 @@
 # Histórico
+## Confiabilidade da jornada — 12/12/2026
+P8: cotação conferida no servidor antes de criar/reusar checkout, sem cancelamento automático; erros de geração e renovação na tela ativa, estado de conexão e código manual independente do QR; guia de primeiro acesso precede convites; suporte via Instagram configurado, navegação por teclado em folhas e leitura de câmera com guia e próxima validação. Sem migration. Testes do candidato pendentes.
+
 ## Refinamentos de UX — 12/12/2026
 P8: compra única explícita, etapas de compra, preço vinculado ao cupom conferido, tratamento de erros de configuração/Turnstile e consulta resiliente do pagamento; login com orientação de reenvio; guia inicial dispensável, filtros e rolagem preservados ao voltar de oferta, busca sem acento, rótulos de navegação, economia estimada explícita; operação do parceiro com trava local de requisição e câmera protegida; menu Tooru agrupado e recolhível no celular. Sem mudança de regras, APIs financeiras, permissões ou migrations. Validação física e CI do candidato pendentes.
 

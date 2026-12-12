@@ -13,6 +13,8 @@ const MESSAGES: Record<string, string> = {
   TERMS_REQUIRED: 'Aceite os termos para continuar.',
   EDITION_NOT_ON_SALE: 'As vendas desta edição não estão abertas.',
   ALREADY_HAS_ACCESS: 'Você já tem acesso a esta edição.',
+  QUOTE_CHANGED: 'O valor ou parcelamento mudou. Confira o preço atualizado antes de pagar.',
+  PENDING_CHECKOUT_MISMATCH: 'Existe uma compra pendente com condições diferentes. Confira Compras e pagamentos antes de continuar.',
   CHECKOUT_UNAVAILABLE: 'O pagamento está indisponível agora. Tente em instantes.',
   AMOUNT_TOO_LOW: 'Este cupom deixa o valor abaixo do mínimo.',
   PROMO_INVALID: 'Cupom inválido ou esgotado.',

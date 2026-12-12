@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useDialogFocus } from './dialog-focus';
 import { createPortal } from 'react-dom';
 import { get } from './api';
 import { brl, useLoad } from './ui';
@@ -51,16 +52,12 @@ export function Roteiros<T extends RoteiroOffer>({ citySlug, offers, onOpen }: {
 }
 
 function Folha<T extends RoteiroOffer>({ r, stops, onClose, onOpen }: { r: Roteiro; stops: Array<{ o: T; note: string | null }>; onClose: () => void; onOpen: (o: T) => void }) {
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
-  }, [onClose]);
+  const dialog = useDialogFocus<HTMLDivElement>(true, onClose);
   const o = oc(r.occasion);
   const usados = stops.filter(s => s.o.remaining === 0).length;
   return createPortal(
     <div className="cr-rot-veu" onClick={onClose}>
-      <div className="cr-rot-folha" role="dialog" aria-modal="true" aria-labelledby="rot-t" onClick={e => e.stopPropagation()}>
+      <div ref={dialog} tabIndex={-1} className="cr-rot-folha" role="dialog" aria-modal="true" aria-labelledby="rot-t" onClick={e => e.stopPropagation()}>
         <div className={`cab bg-${COR[o]}`}>
           <span className="oc"><Icon name={OCASIAO_ICONE[o]} size={16} />{OCASIAO_NOME[o]}</span>
           <button type="button" className="cr-roundbtn" onClick={onClose} aria-label="Fechar"><Icon name="x" /></button>

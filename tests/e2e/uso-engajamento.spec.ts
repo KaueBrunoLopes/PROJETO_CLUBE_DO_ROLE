@@ -16,6 +16,9 @@ test('assinante: Novidades, Vale hoje, favoritos e Sugira um lugar (DEC-043, 044
     await page.getByLabel(/Li e aceito os/).check();
     await termos.click();
   }
+  await expect(page.getByRole('region', { name: 'Primeiro rolê' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Adicionar à tela inicial' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Dispensar guia' }).click();
   // Convite ao entrar: primeiro adicionar à tela inicial; dispensado, vem o das notificações; não volta depois.
   const instalar = page.getByRole('region', { name: 'Adicionar à tela inicial' });
   await expect(instalar).toContainText('Coloque o clube na tela inicial');
