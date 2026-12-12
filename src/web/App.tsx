@@ -40,7 +40,7 @@ export function App() {
   if (needLogin && me.error) return <CrApp><div className="cr-scroll"><CrError error={me.error} onRetry={me.reload} /></div></CrApp>;
   if (needLogin && !user) return <Login next={window.location.hash || '#/conta'} />;
   if (r0 === 'comprar' && r1) return <Comprar me={user!} editionId={r1} gift={r2 === 'presente'} reloadMe={me.reload} />;
-  if (r0 === 'compra' && r1) return <CompraStatus id={r1} />;
+  if (r0 === 'compra' && r1) return <CompraStatus key={r1} id={r1} />;
   if (r0 === 'conta') return <Conta me={user!} tab={r1} reloadMe={me.reload} logout={logout} />;
   if (r0 === 'termos') return <Termos />;
   if (r0 === 'privacidade') return <Termos secao="privacidade" />;

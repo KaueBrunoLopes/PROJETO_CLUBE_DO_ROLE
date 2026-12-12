@@ -14,9 +14,9 @@
 |---|---|
 | Repositório | [KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE), público por DEC-BASE-08; privatizar antes do lançamento |
 | Branch de continuidade | `integration/homolog-consolidada-2026-12-11`; [PR #25](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/pull/25), draft, base `claude/project-thread-ce5dcv` |
-| Último SHA de aplicação publicado | `a4717c8be632a4166bef0b4314f8c913d330d6de` |
-| CI desse SHA | [#99 — 48973065614](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/actions/runs/48973065614), success |
-| Deploy homolog | [#36 — 48975615667](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/actions/runs/48975615667), success em 12/12, 12:44 UTC; Worker `a7768d3a-4e8a-44bb-84bc-ddb7a65dbd89`; health ok/homolog |
+| Último SHA de aplicação publicado | `a03e75b42100f0cc44bccfeede25787fa76b4c49` |
+| CI desse SHA | [#108 — 49001697505](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/actions/runs/49001697505), success |
+| Deploy homolog | [#37 — 49002129026](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/actions/runs/49002129026), success em 12/12, 17:12 UTC; Worker `4396f9b0-b238-4595-9e11-c4388689420f`; health ok/homolog |
 | Main | `b35f1301754a956da1c93389ef3caffd94b305f5`, não contém o candidato integrado. Tem workflow de homologação de entrada/stub; selecionar a branch integrada ao executar. Resolver a divergência do workflow no futuro merge aprovado; não publicar main por engano. |
 | Homologação | https://clube-role-homolog.kbl-empresas.workers.dev/ — Asaas sandbox, Worker e D1 exclusivos do ambiente |
 | Produção | Não implantada segundo registro do projeto; configuração ainda tem PREENCHER_*, domínio e D1 a provisionar; nenhum deploy autorizado. Histórico de workflow de produção não pôde ser consultado nesta auditoria; não confundir ausência de registro com prova independente. |
@@ -38,11 +38,11 @@ React/TypeScript/Vite/PWA, Worker modular e D1, Turnstile, Asaas, Resend, Google
 | Admin Tooru | MFA, cidades/edições, parceiros/unidades/operadores, categorias, ofertas versionadas, fotos/logos/Instagram, importação, cupons promocionais, cortesias completas ou limitadas, compras, reembolso e reversão, indicadores, engajamento, mensagens, roteiros, limites e auditoria. Filtro global por cidade/campanha. Relatório de repasse entre as partes, sem split financeiro automático. |
 | Pagamento/resgate | Webhook autenticado, inbox idempotente, verificação na API oficial do Asaas, conciliação periódica, revogação por estorno e suspensão por contestação. Resgate protegido por constraints SQL e batch atômico, recibo e estorno auditado. Teste concorrente no D1 remoto ainda obrigatório. |
 
-DEC-064 a DEC-068 reunidas no PR #25 (origens #21, #23, #22, #24): logos/Instagram, cortesias, economia, pesquisa e roteiros. Migrations efetivas: 0001–0014 e 0016; 0015 reservada, sem arquivo. Deploy #36 confirmou nenhuma migration pendente. Não criar migration para documentação ou ajustes exclusivamente visuais.
+DEC-064 a DEC-068 reunidas no PR #25 (origens #21, #23, #22, #24): logos/Instagram, cortesias, economia, pesquisa e roteiros. Migrations efetivas: 0001–0014 e 0016; 0015 reservada, sem arquivo. Deploy #37 confirmou nenhuma migration pendente. Não criar migration para documentação ou ajustes exclusivamente visuais.
 
 ## 4. Evidências e histórico recente
 
-CI #99: 199 Vitest aprovados (1 live separado da suíte), 7 SQL, 18 Playwright = **224 testes aprovados**; tipos, lint, build e npm audit sem vulnerabilidades detectadas. Deploy #36: npm check aprovado, marcador de restauração registrado, nenhuma migration pendente, Worker publicado, teste live Analytics aprovado separadamente, Asaas sandbox/webhook HTTP 200, health ok. Resend consulta HTTP 401 por chave restrita a envio; não comprova falha de envio nem entrega bem-sucedida. Google OAuth e envio real ainda precisam de evidência. CI verde não substitui jornada real nem restauração.
+CI #108: 199 Vitest aprovados (1 live separado da suíte), 7 SQL, 20 Playwright = **226 testes aprovados**; tipos, lint, build e npm audit sem vulnerabilidades detectadas. Deploy #37: npm check aprovado, marcador de restauração registrado, nenhuma migration pendente, Worker publicado, teste live Analytics aprovado separadamente, Asaas sandbox/webhook HTTP 200, health ok. Resend consulta HTTP 401 por chave restrita a envio; não comprova falha de envio nem entrega bem-sucedida. Google OAuth e envio real ainda precisam de evidência. CI verde não substitui jornada real nem restauração.
 
 | Publicação | SHA (abreviado) | Execução | Entrega |
 |---|---|---|---|
@@ -53,6 +53,7 @@ CI #99: 199 Vitest aprovados (1 live separado da suíte), 7 SQL, 18 Playwright =
 | #34 | aac13e9 | 48969597104 | retrato/sol alinhados no mobile (#33 também aprovado) |
 | #35 | be3a117 | 48971413439 | nota de cálculo retirada do card e movida para FAQ |
 | #36 | a4717c8 | 48975615667 | abertura unificada da venda, oferta/QR no topo, foco da busca |
+| #37 | a03e75b | 49002129026 | primeira rodada UX, cotação, recuperação de pagamento, busca, guia, menu e parceiro |
 
 Histórico detalhado: [CHANGELOG](../CHANGELOG.md), commits e comentários do PR #25, incluindo [checkpoint #36](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/pull/25#issuecomment-7651832579). Não repetir os ajustes já publicados sem novo problema reproduzível.
 
@@ -88,7 +89,7 @@ Conferir checklist integral e datas em docs/10 e docs/14; são pendências a com
 Atualizar o checkpoint após entrega/deploy, substituindo estado atual em vez de acumular parágrafos contraditórios. CHANGELOG mantém histórico de funcionalidade; docs/11 guarda evidências e gates; docs/07 arquitetura; docs/09 design; docs/12 operação; docs/14 produção. Registrar autorização e evidências em PR, sem dados sensíveis. Não redeployar só para atualizar documentos.
 
 ## Refinamento UX em P8
-Candidato inclui melhorias na venda, login, compra, retorno do pagamento, assinante, parceiro e admin. Ver CHANGELOG e docs/11. Não representa nova publicação: última aplicação publicada segue #36 até evidência de novo deploy. Não foram alteradas regras comerciais, dados ou permissões.
+Primeira rodada UX publicada no #37. A segunda rodada de confiabilidade está no candidato posterior, ainda sem deploy. Ver CHANGELOG e docs/11. Não alterar regras de reserva, cancelamento ou simultaneidade de compras sem decisão do proprietário.
 
 ## Segunda revisão UX — checkpoint #37
 Publicação #37 do SHA a03e75b42100f0cc44bccfeede25787fa76b4c49: [CI #108](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/actions/runs/49001697505) 199 unitários, 7 SQL, 20 E2E = 226 aprovados; [deploy #37](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/actions/runs/49002129026) health ok, Worker 4396f9b0-b238-4595-9e11-c4388689420f, sem migrations. Candidato posterior trata confiabilidade de checkout e resgate, suporte oficial, guia e foco. Não publicado; verificar CI. P8 continua aberta, especialmente testes em aparelhos reais e Asaas sandbox. Política de reserva de promoções e concorrência de compras não foi redefinida.

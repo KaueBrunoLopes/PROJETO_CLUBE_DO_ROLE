@@ -351,7 +351,7 @@ function Detalhe({ offer: o, onBack, perto, favs }: { offer: Offer; onBack: () =
             {locs.map((l, i) => <li key={i}><b>{l.name}:</b> {l.address}{l.district ? `, ${l.district}` : ''}{l.hours ? ` · ${l.hours}` : ''}{l.phone ? ` · ${l.phone}` : ''}{dist(l) !== null ? ` · ${distanceLabel(dist(l))}` : ''}{locs.length > 1 && <> <ComoChegar loc={l} /></>}</li>)}
           </ul>
         </section>
-        <CrError error={a.error} />
+        {!confirm && <CrError error={a.error} />}
       </div>
       <div className="cr-cta">
         <button className="cr-btn cr-btn-primary cr-btn-block" disabled={a.busy || o.remaining === 0 || !o.availableNow} onClick={() => setConfirm(true)}>
@@ -395,18 +395,21 @@ function Cupom({ coupon, offer, onClose, onRenew, renewing, renewError }: { coup
   useEffect(() => {
     const t = setInterval(() => setLeft(Math.max(0, coupon.expiresAt - Date.now())), 1000);
     let stop = false, timer: ReturnType<typeof setTimeout>;
-    const abort = new AbortController();
+    let abort: AbortController | undefined;
     const poll = async () => {
       if (stop) return;
+      const request = new AbortController(); abort = request;
+      const deadline = setTimeout(() => request.abort(), 10000);
       try {
-        const s = await api<{ status: string; receipt: Receipt | null; survey?: boolean }>('GET', `/api/challenges/${coupon.challengeId}`, undefined, AbortSignal.any([abort.signal, AbortSignal.timeout(10000)]));
+        const s = await api<{ status: string; receipt: Receipt | null; survey?: boolean }>('GET', `/api/challenges/${coupon.challengeId}`, undefined, request.signal);
         if (stop) return;
         setStatus(s); setNetwork(false); if (s.status !== 'ISSUED') return;
       } catch { if (!stop) setNetwork(true); }
+      finally { clearTimeout(deadline); }
       if (!stop) timer = setTimeout(poll, 2500);
     };
     void poll();
-    return () => { stop = true; abort.abort(); clearInterval(t); clearTimeout(timer); };
+    return () => { stop = true; abort?.abort(); clearInterval(t); clearTimeout(timer); };
   }, [coupon, check]);
   if (status.status === 'USED' && status.receipt) {
     const r = status.receipt;
@@ -702,7 +705,7 @@ function SugestaoSheet({ citySlug, onClose }: { citySlug: string; onClose: () =>
           <button type="button" className="cr-btn cr-btn-primary cr-btn-block" onClick={onClose}>Fechar</button>
         </> : <>
           <h2 className="cr-h2">Sugerir um lugar</h2>
-          <label className="cr-field"><span>Nome do lugar</span><input value={name} maxLength={80} required autoFocus placeholder="Ex.: Pastelaria da Praça" onChange={e => setName(e.target.value)} /></label>
+          <label className="cr-field"><span>Nome do lugar</span><input value={name} maxLength={80} required placeholder="Ex.: Pastelaria da Praça" onChange={e => setName(e.target.value)} /></label>
           <label className="cr-field"><span>Por que ele? (opcional)</span><input value={note} maxLength={300} placeholder="Ex.: melhor pastel da cidade" onChange={e => setNote(e.target.value)} /></label>
           <CrError error={a.error} />
           <button className="cr-btn cr-btn-primary cr-btn-block" disabled={name.trim().length < 2 || a.busy}>{a.busy ? 'Enviando…' : 'Enviar sugestão'}</button>

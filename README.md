@@ -2,7 +2,7 @@
 
 Clube de benefícios digital: o assinante compra o acesso a uma edição da cidade, recebe cupons dos parceiros no celular e o atendente confirma o uso na hora. PWA (React + Vite) servida por um Cloudflare Worker com banco D1; pagamentos pelo Asaas.
 
-**Estado (12/12/2026):** MVP integrado em homologação, P8 em andamento; produção não autorizada. Comece por [docs/00-ESTADO-ATUAL.md](docs/00-ESTADO-ATUAL.md). A branch de continuidade é `integration/homolog-consolidada-2026-12-11` ([PR #25](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/pull/25)); não retomar pela main desatualizada. CI #99 e deploy #36 confirmados no SHA de aplicação registrado no checkpoint.
+**Estado (12/12/2026):** MVP integrado em homologação, P8 em andamento; produção não autorizada. Comece por [docs/00-ESTADO-ATUAL.md](docs/00-ESTADO-ATUAL.md). A branch de continuidade é `integration/homolog-consolidada-2026-12-11` ([PR #25](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/pull/25)); não retomar pela main desatualizada. CI #108 e deploy #37 confirmados no SHA de aplicação registrado no checkpoint.
 
 ## Documentação
 

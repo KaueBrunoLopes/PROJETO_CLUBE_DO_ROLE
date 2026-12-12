@@ -133,10 +133,13 @@ export function CompraStatus({ id }: { id: string }) {
   const [paused, setPaused] = useState(false);
   useEffect(() => {
     let stop = false, n = 0, timer: ReturnType<typeof setTimeout>;
+    let abort: AbortController | undefined;
     setPaused(false); setErr(null);
     const tick = async () => {
+      const request = new AbortController(); abort = request;
+      const deadline = setTimeout(() => request.abort(), 12000);
       try {
-        const r = await api<{ status: string; kind: string }>('GET', `/api/purchases/${id}`, undefined, AbortSignal.timeout(12000));
+        const r = await api<{ status: string; kind: string }>('GET', `/api/purchases/${id}`, undefined, request.signal);
         if (stop) return;
         setP(r); setErr(null);
         if (r.status !== 'PENDING' && r.status !== 'CREATED') return;
@@ -144,12 +147,12 @@ export function CompraStatus({ id }: { id: string }) {
         if (stop) return;
         setErr(e);
         if (e instanceof ApiFail && [401, 403, 404].includes(e.status)) { setPaused(true); return; }
-      }
+      } finally { clearTimeout(deadline); }
       if (!stop && ++n < 60) timer = setTimeout(tick, n < 10 ? 3000 : 10000);
       else if (!stop) setPaused(true);
     };
     void tick();
-    return () => { stop = true; clearTimeout(timer); };
+    return () => { stop = true; abort?.abort(); clearTimeout(timer); };
   }, [id, attempt]);
   const ok = p?.status === 'CONFIRMED';
   return (

@@ -14,7 +14,7 @@ Este documento guarda a **evidência** que libera o pedido de produção ([docs/
 
 Os testes locais não substituem o D1 real nem o Asaas sandbox: por isso a seção 2.
 
-**Evidência atual:** CI #99 (48973065614), SHA `a4717c8be632a4166bef0b4314f8c913d330d6de`: 199 unitários, 7 SQL e 18 E2E = 224 aprovados; 1 live separado da suíte; tipos, lint, build e npm audit 0 vulnerabilidades detectadas. Deploy #36 (48975615667), mesmo SHA, 12/12 às 12:44 UTC: teste live Analytics aprovado, health ok/homolog, Asaas/webhook HTTP 200, sem migrations pendentes, ponto de restauração registrado. [Registro do PR](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/pull/25#issuecomment-7651832579). Resend HTTP 401 na consulta por chave somente de envio; entrega real pendente. Esta evidência não fecha os itens de jornada real abaixo.
+**Evidência histórica (#36):** CI #99 (48973065614), SHA `a4717c8be632a4166bef0b4314f8c913d330d6de`: 199 unitários, 7 SQL e 18 E2E = 224 aprovados; 1 live separado da suíte; tipos, lint, build e npm audit 0 vulnerabilidades detectadas. Deploy #36 (48975615667), mesmo SHA, 12/12 às 12:44 UTC: teste live Analytics aprovado, health ok/homolog, Asaas/webhook HTTP 200, sem migrations pendentes, ponto de restauração registrado. [Registro do PR](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/pull/25#issuecomment-7651832579). Resend HTTP 401 na consulta por chave somente de envio; entrega real pendente. Esta evidência não fecha os itens de jornada real abaixo.
 
 ## 2. Jornada obrigatória em homologação
 
@@ -67,3 +67,5 @@ Executar `node scripts/load-homolog.mjs` de ambiente com internet e autorizaçã
 - Testar divergência de cotação atual e checkout antigo: não criar nem redirecionar silenciosamente; permitir consultar compra pendente. Não cancelar checkout automaticamente. Teste unitário usa Asaas simulado.
 - Testar erro HTTP ao gerar QR dentro da folha e nova tentativa; foco inicial, Escape e Tab. Testar renovação após expiração confirmada, interrupção de rede, código manual quando QR falha, leitura sucessiva com câmera real. Guia precede instalação/notificações; suporte depende do Instagram configurado.
 - A aprovação automatizada não substitui a compra/resgate em dois aparelhos, teste de acessibilidade e validação de entrega de e-mail.
+
+**Última publicação confirmada:** #37 (49002129026), SHA a03e75b42100f0cc44bccfeede25787fa76b4c49, CI #108 (49001697505), 226 testes aprovados. Candidato de confiabilidade posterior ainda em validação; consultar CI do head. Sem aprovação de produção.
