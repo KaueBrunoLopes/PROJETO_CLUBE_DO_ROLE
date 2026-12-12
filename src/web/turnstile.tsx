@@ -23,6 +23,7 @@ function loadTurnstile(): Promise<void> {
 export function useTurnstile(siteKey: string | null | undefined) {
   const [token, setToken] = useState<string | undefined>();
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const id = useRef<string | undefined>(undefined);
   const node = useRef<HTMLDivElement | null>(null);
   const ref = useCallback((el: HTMLDivElement | null) => {
@@ -33,11 +34,12 @@ export function useTurnstile(siteKey: string | null | undefined) {
     if (!el || !siteKey) return;
     loadTurnstile().then(() => {
       if (node.current === el && window.turnstile && !id.current) {
-        id.current = window.turnstile.render(el, { sitekey: siteKey, callback: (t: string) => setToken(t), 'expired-callback': () => setToken(undefined), 'error-callback': () => setToken(undefined), language: 'pt-br' });
+        id.current = window.turnstile.render(el, { sitekey: siteKey, callback: (t: string) => { setFailed(false); setToken(t); }, 'expired-callback': () => { setToken(undefined); setFailed(true); }, 'error-callback': () => { setToken(undefined); setFailed(true); }, language: 'pt-br' });
       }
     }, () => setFailed(true));
   }, [siteKey]);
   const reset = () => { setToken(undefined); if (window.turnstile && id.current) window.turnstile.reset(id.current); };
-  return { el: siteKey ? <div ref={ref} className="turnstile" /> : null, token, ready: !siteKey || !!token, failed, reset };
+  const retry = () => { setFailed(false); setToken(undefined); setAttempt(n => n + 1); };
+  return { el: siteKey ? <div key={attempt} ref={ref} className="turnstile" /> : null, token, ready: !siteKey || !!token, failed, reset, retry };
 }
 

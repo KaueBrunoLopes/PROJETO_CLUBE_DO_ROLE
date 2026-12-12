@@ -592,3 +592,16 @@ a.cr-chip { text-decoration: none; min-height: var(--toque-minimo); padding: 0 1
 .vd-preparing { position: fixed; inset: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
 .vd-preparing * { animation-play-state: paused !important; }
 .vd-load-error > .cr-scroll { flex: 1; justify-content: center; }
+
+/* P8: refinamentos de jornada, sem alterar tokens ou regras comerciais. */
+.ux-step { font: 700 13px/1.4 var(--font-texto); color: var(--tinta-suave); margin: 0; }
+.ux-guide-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.ux-clear { display:grid; place-items:center; width:44px; min-width:44px; height:44px; padding:0; border:0; background:transparent; color:inherit; cursor:pointer; border-radius:50%; }
+.ux-guide .cr-btn { min-height:44px; }
+.vd-discover { align-self:flex-start; gap:4px; min-height:44px; color:var(--giz); }
+.cr-app .cr-nav a { flex-direction:column; gap:3px; text-decoration:none; min-width:44px; width:auto; flex:1; height:54px; }
+.cr-app .cr-nav a.central { flex:0 0 62px; gap:2px; }
+.ux-nav-label { font:700 10px/1.1 var(--font-texto); text-align:center; white-space:nowrap; }
+.cr-app .cr-nav a.central .ux-nav-label { font-size:9px; }
+@media(max-width:359px){ .ux-nav-label { font-size:9px; } .cr-app .cr-nav a.central { flex-basis:58px; width:58px; height:58px; } }
+.cr-sheet { max-height:calc(100dvh - 16px); overflow-y:auto; }

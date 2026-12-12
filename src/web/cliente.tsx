@@ -41,7 +41,7 @@ export function BottomNav({ on }: { on: NavTab }) {
   const items: Array<[NavTab, string, string, string]> = [['inicio', '#/conta', 'home', 'Início'], ['economia', '#/conta/economia', 'trophy', 'Economia'], ['cupons', '#/conta/cupons', 'qr', 'Usar cupom'], ['uso', '#/conta/uso', 'clock', 'Histórico'], ['perfil', '#/conta/perfil', 'user', 'Conta']];
   return (
     <nav className="cr-nav" aria-label="Navegação">
-      {items.map(([k, href, ic, label]) => <a key={k} href={href} className={k === 'cupons' ? 'central' : undefined} aria-current={on === k ? 'page' : undefined} aria-label={label} title={label}><Icon name={ic} size={k === 'cupons' ? 26 : 24} /></a>)}
+      {items.map(([k, href, ic, label]) => <a key={k} href={href} className={k === 'cupons' ? 'central' : undefined} aria-current={on === k ? 'page' : undefined} aria-label={label} title={label}><Icon name={ic} size={k === 'cupons' ? 24 : 22} /><span className="ux-nav-label">{label}</span></a>)}
     </nav>
   );
 }

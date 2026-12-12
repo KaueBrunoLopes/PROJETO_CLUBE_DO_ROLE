@@ -41,9 +41,10 @@ function Scanner({ onCode }: { onCode: (v: string) => void }) {
       }
       raf = requestAnimationFrame(() => void loop());
     };
-    navigator.mediaDevices?.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
-      .then(s => { stream = s; if (video.current) { video.current.srcObject = s; void video.current.play(); } void loop(); })
-      .catch(() => setErr('Não foi possível abrir a câmera. Permita o acesso ou digite o código.'));
+    if (!navigator.mediaDevices?.getUserMedia) { setErr('Câmera indisponível. Digite o código do cliente.'); return; }
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
+      .then(s => { if (stop) { s.getTracks().forEach(t => t.stop()); return; } stream = s; if (video.current) { video.current.srcObject = s; void video.current.play(); } void loop(); })
+      .catch(() => { if (!stop) setErr('Não foi possível abrir a câmera. Permita o acesso ou digite o código.'); });
     return () => { stop = true; cancelAnimationFrame(raf); stream?.getTracks().forEach(t => t.stop()); };
   }, [onCode]);
   return err ? <p className="cr-alert">{err}</p> : <video ref={video} className="cr-scanner" muted playsInline aria-label="Câmera para ler o QR" />;
@@ -84,15 +85,24 @@ function Validar() {
   const [loc, setLoc] = useState('');
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const idem = useRef('');
+  const lock = useRef(false);
   const a = useAction();
   const lookup = async (input: { qr?: string; shortCode?: string }) => {
+    if (lock.current) return;
+    lock.current = true;
     setMode('idle');
-    const r = await a.run(() => post<Lookup>('/api/operator/lookup', input));
-    if (r) { setFound(r); setLoc(r.locations[0]?.id ?? ''); idem.current = crypto.randomUUID(); }
+    try {
+      const r = await a.run(() => post<Lookup>('/api/operator/lookup', input));
+      if (r) { setFound(r); setLoc(r.locations[0]?.id ?? ''); idem.current = crypto.randomUUID(); }
+    } finally { lock.current = false; }
   };
   const confirm = async () => {
-    const r = await a.run(() => post<Receipt>('/api/operator/confirm', { challengeId: found!.challengeId, locationId: loc, idempotencyKey: idem.current }));
-    if (r) { setReceipt(r); setFound(null); setShort(''); }
+    if (lock.current || !found) return;
+    lock.current = true;
+    try {
+      const r = await a.run(() => post<Receipt>('/api/operator/confirm', { challengeId: found.challengeId, locationId: loc, idempotencyKey: idem.current }));
+      if (r) { setReceipt(r); setFound(null); setShort(''); }
+    } finally { lock.current = false; }
   };
   const reset = () => { setReceipt(null); setFound(null); setShort(''); a.setError(null); };
 
@@ -128,18 +138,18 @@ function Validar() {
         <label className="cr-field"><span>Unidade</span><select value={loc} onChange={e => setLoc(e.target.value)}>{found.locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>
       )}
       <button className="cr-btn cr-btn-primary cr-btn-block" disabled={a.busy || !found.withinSchedule} onClick={confirm}>{a.busy ? 'Confirmando…' : 'Confirmar uso'}</button>
-      <button className="cr-link" onClick={reset}>Cancelar</button>
+      <button className="cr-link" disabled={a.busy} onClick={reset}>Cancelar</button>
       <CrError error={a.error} />
     </section>
   );
   return (
     <section className="cr-stack">
-      {mode === 'scan' ? <Scanner onCode={v => void lookup({ qr: v })} /> : <button className="cr-btn cr-btn-primary cr-btn-block" onClick={() => { a.setError(null); setMode('scan'); }}><Icon name="qr" size={20} />Ler QR do cliente</button>}
+      {mode === 'scan' ? <Scanner onCode={v => void lookup({ qr: v })} /> : <button className="cr-btn cr-btn-primary cr-btn-block" disabled={a.busy} onClick={() => { a.setError(null); setMode('scan'); }}><Icon name="qr" size={20} />Ler QR do cliente</button>}
       {mode === 'scan' && <button className="cr-link" onClick={() => setMode('idle')}>Fechar câmera</button>}
       <form className="cr-card sombra cr-pad cr-stack" onSubmit={e => { e.preventDefault(); void lookup({ shortCode: short }); }}>
         <label className="cr-field"><span>Ou digite o código de 6 caracteres</span>
           <input className="code-input" value={short} maxLength={6} autoCapitalize="characters" autoComplete="off" onChange={e => setShort(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} /></label>
-        <button className="cr-btn cr-btn-quiet cr-btn-block" disabled={short.length !== 6 || a.busy}>Conferir código</button>
+        <button className="cr-btn cr-btn-quiet cr-btn-block" disabled={short.length !== 6 || a.busy}>{a.busy ? 'Conferindo…' : 'Conferir código'}</button>
       </form>
       <CrError error={a.error} />
     </section>

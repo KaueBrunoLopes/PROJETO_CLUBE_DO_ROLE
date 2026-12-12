@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { get, post } from '../api';
 import { brl, date, dateTime, go, useAction, useLoad } from '../ui';
@@ -48,10 +48,22 @@ function FavButton({ o, favs, big }: { o: Offer; favs: Favs; big?: boolean }) {
 /** Área do assinante (V2): Início, Economia, Usar cupom, Histórico e Conta, com navegação flutuante. Compras ficam em Conta. */
 export function Conta({ me, tab, reloadMe, logout }: { me: Me; tab?: string; reloadMe: () => void; logout: () => void }) {
   const [open, setOpen] = useState<Offer | null>(null);
-  // A oferta é uma tela própria, mas não muda a rota hash. Reinicia a
-  // rolagem depois da troca de DOM e antes da pintura, sem animação.
+  const previous = useRef<{ y: number; element: HTMLElement | null } | null>(null);
+  const [refresh, setRefresh] = useState(0);
+  const openOffer = (offer: Offer) => {
+    previous.current = { y: window.scrollY, element: document.activeElement instanceof HTMLElement ? document.activeElement : null };
+    setOpen(offer);
+  };
+  const closeOffer = () => { setOpen(null); setRefresh(n => n + 1); };
   useLayoutEffect(() => {
-    if (open) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    if (open) {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      document.querySelector<HTMLElement>('.ux-detail .cr-roundbtn')?.focus({ preventScroll: true });
+    } else if (previous.current) {
+      const saved = previous.current; previous.current = null;
+      if (saved.element?.isConnected) saved.element.focus({ preventScroll: true });
+      window.scrollTo({ top: saved.y, left: 0, behavior: 'instant' });
+    }
   }, [open]);
   // Fica no topo para não perder a localização ao abrir e fechar uma oferta (só em memória, DEC-037).
   const perto = usePerto();
@@ -65,20 +77,22 @@ export function Conta({ me, tab, reloadMe, logout }: { me: Me; tab?: string; rel
   const on: NavTab = t === 'presente' || t === 'compras' ? 'perfil' : t;
   const first = me.user.name?.split(' ')[0];
   // Oferta aberta: tela própria, sem a navegação (botão fixo embaixo); o cupom é sempre Noite.
-  if (open) return <Detalhe offer={open} onBack={() => setOpen(null)} perto={perto} favs={favs} />;
-  return (
+  return (<>
+    <div hidden={!!open} inert={!!open}>
     <CrApp className={t === 'inicio' || t === 'cupons' ? 'cr-catalog-wide' : 'cr-account-wide'} nav={<BottomNav on={on} />}>
-      {(t === 'inicio' || t === 'cupons') && <Inicio me={me} first={first} active={active} upcoming={upcoming} suspended={suspended} onOpen={setOpen} lista={t === 'cupons'} perto={perto} favs={favs} />}
+      {(t === 'inicio' || t === 'cupons') && <Inicio me={me} first={first} active={active} upcoming={upcoming} suspended={suspended} onOpen={openOffer} lista={t === 'cupons'} perto={perto} favs={favs} refresh={refresh} />}
       {t === 'economia' && <EconomiaTela />}
       {t === 'compras' && <><Head title="Compras e pagamentos" back="#/conta/perfil" lifted /><div className="cr-scroll lift"><Compras /></div></>}
       {t === 'uso' && <Uso />}
       {t === 'perfil' && <Perfil me={me} plan={active ?? upcoming} logout={logout} />}
       {t === 'presente' && <><Head title="Ativar presente" back="#/conta/perfil" lifted /><div className="cr-scroll lift"><Presente onDone={() => { reloadMe(); go('/conta'); }} /></div></>}
     </CrApp>
-  );
+    </div>
+    {open && <div className="ux-detail"><Detalhe offer={open} onBack={closeOffer} perto={perto} favs={favs} /></div>}
+  </>);
 }
 
-function Inicio({ me, first, active, upcoming, suspended, onOpen, lista, perto, favs }: { me: Me; first?: string; active?: Ent; upcoming?: Ent; suspended: boolean; onOpen: (o: Offer) => void; lista: boolean; perto: Perto; favs: Favs }) {
+function Inicio({ me, first, active, upcoming, suspended, onOpen, lista, perto, favs, refresh }: { me: Me; first?: string; active?: Ent; upcoming?: Ent; suspended: boolean; onOpen: (o: Offer) => void; lista: boolean; perto: Perto; favs: Favs; refresh: number }) {
   const [q, setQ] = useState('');
   const city = (active ?? upcoming ?? me.entitlements[0])?.city;
   return (
@@ -94,12 +108,14 @@ function Inicio({ me, first, active, upcoming, suspended, onOpen, lista, perto, 
           <label className="cr-search">
             <Icon name="search" size={20} />
             <input type="search" aria-label="Buscar parceiro ou benefício" placeholder="Buscar" value={q} onChange={e => setQ(e.target.value)} />
+            {q && <button type="button" className="ux-clear" aria-label="Limpar busca" onClick={() => setQ('')}><Icon name="x" size={18} /></button>}
             {city && <span className="cidade"><Icon name="pin" size={14} />{city}</span>}
           </label>
         )}
+        {!lista && active && <PrimeiroRole />}
         {!lista && <Convite />}
         {active && cortesiaLimitada(active) && <AvisoCortesia e={active} />}
-        {active ? <Catalogo citySlug={active.city_slug} q={q} onOpen={onOpen} until={active.valid_until} edition={active.edition} lista={lista} perto={perto} favs={favs} />
+        {active ? <Catalogo citySlug={active.city_slug} q={q} onOpen={onOpen} until={active.valid_until} edition={active.edition} lista={lista} perto={perto} favs={favs} refresh={refresh} clearSearch={() => setQ('')} />
           : upcoming ? <>
             <div className="cr-destaque"><div><div className="k">Acesso garantido</div><div className="m" style={{ textAlign: 'left' }}>{upcoming.edition} · {upcoming.city}</div></div><span className="v">{date(upcoming.valid_from)}</span></div>
             <p className="cr-alert">Sua assinatura está confirmada. Os cupons ficam disponíveis a partir de {date(upcoming.valid_from)}. <a className="cr-link" href="#/">Ver parceiros</a></p>
@@ -130,8 +146,16 @@ function AvisoCortesia({ e }: { e: Ent }) {
 }
 
 const livre = (o: Offer) => o.availableNow && o.remaining > 0;
-function Catalogo({ citySlug, q, onOpen, until, edition, lista, perto, favs }: { citySlug: string; q: string; onOpen: (o: Offer) => void; until: number; edition: string; lista: boolean; perto: Perto; favs: Favs }) {
-  const l = useLoad(() => get<{ city: string; offers: Offer[] }>(`/api/offers?city=${citySlug}`), [citySlug]);
+function normalizeSearch(value: string) { return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); }
+
+function PrimeiroRole() {
+  const [show, setShow] = useState(() => { try { return sessionStorage.getItem('cdr-guia-v1') !== '1'; } catch { return true; } });
+  const dismiss = () => { setShow(false); try { sessionStorage.setItem('cdr-guia-v1', '1'); } catch { /* navegação continua */ } };
+  return show ? <section className="cr-card cr-pad cr-stack ux-guide" aria-label="Primeiro rolê"><div className="ux-guide-head"><b>Seu primeiro rolê</b><button className="ux-clear" aria-label="Dispensar guia" onClick={dismiss}><Icon name="x" size={18} /></button></div><p className="cr-caption" style={{ margin: 0 }}>Escolha um benefício, confira as regras e gere o código somente quando estiver no balcão.</p><a href="#/conta/cupons" className="cr-btn cr-btn-quiet" onClick={dismiss}>Encontrar meu primeiro cupom</a></section> : null;
+}
+
+function Catalogo({ citySlug, q, onOpen, until, edition, lista, perto, favs, refresh, clearSearch }: { citySlug: string; q: string; onOpen: (o: Offer) => void; until: number; edition: string; lista: boolean; perto: Perto; favs: Favs; refresh: number; clearSearch: () => void }) {
+  const l = useLoad(() => get<{ city: string; offers: Offer[] }>(`/api/offers?city=${citySlug}`), [citySlug, refresh]);
   const geo = useGeoConfig();
   const [cat, setCat] = useState<string | null>(null);
   const [bairro, setBairro] = useState<string | null>(null);
@@ -143,7 +167,7 @@ function Catalogo({ citySlug, q, onOpen, until, edition, lista, perto, favs }: {
   const offers = l.data?.offers ?? [];
   const cats = useMemo(() => [...new Set(offers.map(o => o.category))], [offers]);
   const bairros = useMemo(() => districtsOf(offers.flatMap(o => o.locations)), [offers]);
-  const filtered = offers.filter(o => (!cat || o.category === cat) && (!q || `${o.title} ${o.partner}`.toLowerCase().includes(q.toLowerCase()))
+  const filtered = offers.filter(o => (!cat || o.category === cat) && (!q || normalizeSearch(`${o.title} ${o.partner}`).includes(normalizeSearch(q)))
     && (!bairro || o.locations.some(x => x.district?.trim() === bairro)) && (!agora || livre(o)) && (!hoje || (o.validToday && o.remaining > 0)) && (!soFav || favs.is(o)));
   // DEC-038: a ordem do admin vale até a pessoa tocar em "Perto de mim"; aí ordena pela unidade mais próxima.
   const near = perto.status === 'on' && perto.origin ? byProximity(filtered, perto.origin, o => o.locations, radius) : null;
@@ -152,7 +176,7 @@ function Catalogo({ citySlug, q, onOpen, until, edition, lista, perto, favs }: {
   const now = offers.filter(livre).length;
   if (l.loading && !l.data) return <CrLoading />;
   if (l.error) return <CrError error={l.error} onRetry={l.reload} />;
-  const filtrando = !!near || agora || hoje || soFav || !!bairro;
+  const filtrando = !!near || agora || hoje || soFav || !!bairro || !!q.trim() || !!cat;
   const temFav = offers.some(o => favs.is(o));
   // Cada oferta aparece uma vez só: novidades (DEC-044), depois as disponíveis agora em destaque, o resto na lista.
   const novas = lista || filtrando ? [] : shown.filter(o => o.isNew && o.remaining > 0).slice(0, 8);
@@ -170,6 +194,7 @@ function Catalogo({ citySlug, q, onOpen, until, edition, lista, perto, favs }: {
           {(temFav || soFav) && <button type="button" className="cr-chip" aria-pressed={soFav} onClick={() => setSoFav(!soFav)}><Icon name="heart" size={16} />Favoritos</button>}
         </>} />
       {perto.status !== 'on' && <Bairros all={bairros} on={bairro} set={setBairro} />}
+      {filtrando && <button className="cr-link" onClick={() => { clearSearch(); setCat(null); setBairro(null); setAgora(false); setHoje(false); setSoFav(false); setRadius(null); perto.off(); setView('lista'); }}>Limpar filtros</button>}
       {view === 'mapa' && <Mapa points={mapPoints(shown, onOpen)} origin={perto.origin} styleUrl={geo.mapStyle} city={l.data?.city} />}
       {lista
         ? <Passos items={['Escolha o benefício', 'Gere o código no balcão', 'O atendente confirma']} />
@@ -418,7 +443,7 @@ type Resgates = { redemptions: Array<{ id: string; receiptCode: string; at: numb
 function Economia({ data }: { data: Resgates }) {
   const n = data.redemptions.filter(r => !r.reversed).length;
   return data.estimatedSavingsCents > 0
-    ? <div className="cr-destaque"><div><div className="k">Você já economizou</div><div className="v">{brl(data.estimatedSavingsCents)}</div></div><span className="m">em {n} {n === 1 ? 'rolê' : 'rolês'}</span></div>
+    ? <div className="cr-destaque"><div><div className="k">Economia estimada nos seus rolês</div><div className="v">{brl(data.estimatedSavingsCents)}</div></div><span className="m">em {n} {n === 1 ? 'rolê' : 'rolês'}</span></div>
     : <div className="cr-destaque"><div><div className="k">Resgates</div><div className="v">{n}</div></div><span className="m">{n ? 'bom rolê!' : 'o primeiro tá te esperando'}</span></div>;
 }
 

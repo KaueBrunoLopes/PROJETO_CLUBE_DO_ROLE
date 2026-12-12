@@ -23,7 +23,7 @@ export function EconomiaTela() {
     <>
       <Head title="Minha economia" lifted>
         {d && <div className="ec-hero" aria-live="polite">
-          <span className="k">{d.count ? 'Você já economizou' : 'Sua economia começa aqui'}</span>
+          <span className="k">{d.count ? 'Você já economizou (estimativa)' : 'Sua economia começa aqui'}</span>
           <span className="v cr-anton">{brl(d.totalCents)}</span>
           <span className="m cr-marker">{d.count ? `em ${d.count} ${d.count === 1 ? 'rolê' : 'rolês'}` : 'use o primeiro cupom e veja subir'}</span>
         </div>}
@@ -89,12 +89,12 @@ export function EconomiaTela() {
 
           {d.community && (
             <div className="cr-destaque ec-galera">
-              <div><div className="k">A galera de {d.community.city} já economizou</div><div className="v">{brl(d.community.cents)}</div></div>
+              <div><div className="k">Economia estimada da galera de {d.community.city}</div><div className="v">{brl(d.community.cents)}</div></div>
               <span className="m">juntos no clube</span>
             </div>
           )}
 
-          {!d.count && <a className="cr-btn cr-btn-primary cr-btn-block" href="#/conta/cupons"><Icon name="qr" size={20} />Usar meu primeiro cupom</a>}
+          <a className="cr-btn cr-btn-primary cr-btn-block" href="#/conta/cupons"><Icon name="qr" size={20} />{d.count ? 'Encontrar meu próximo rolê' : 'Usar meu primeiro cupom'}</a>
           <p className="cr-caption cr-muted" style={{ margin: 0, textAlign: 'center' }}>Economia estimada pelo valor de referência de cada oferta no dia do uso. Cupons estornados não contam.</p>
           <a className="cr-link" style={{ alignSelf: 'center' }} href="#/conta/compras">Compras e pagamentos</a>
         </>}
@@ -119,8 +119,8 @@ function SePagou({ e }: { e: NonNullable<Economia['edition']> }) {
         <span style={{ width: `${Math.max(4, p * 100)}%` }} />
       </div>
       <p className="cr-caption" style={{ margin: 0 }}>
-        {e.paidBack ? <>Você economizou <b>{brl(e.savedCents)}</b> nesta edição, mais que os <b>{brl(e.clubCents)}</b> do clube. Daqui pra frente é lucro.</>
-          : <>Você economizou <b>{brl(e.savedCents)}</b> de <b>{brl(e.clubCents)}</b>. Faltam <b>{brl(e.clubCents - e.savedCents)}</b>.</>}
+        {e.paidBack ? <>Economia estimada: <b>{brl(e.savedCents)}</b> nesta edição, mais que os <b>{brl(e.clubCents)}</b> do clube. Com base na economia de referência dos cupons usados.</>
+          : <>Economia estimada: <b>{brl(e.savedCents)}</b> de <b>{brl(e.clubCents)}</b>. Faltam <b>{brl(e.clubCents - e.savedCents)}</b>.</>}
       </p>
     </section>
   );

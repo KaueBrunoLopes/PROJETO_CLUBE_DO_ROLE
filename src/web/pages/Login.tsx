@@ -1,24 +1,28 @@
 import { useEffect, useState } from 'react';
 import { useTurnstile } from '../turnstile';
 import { get, post } from '../api';
-import { go, useAction } from '../ui';
+import { go, useAction, useLoad } from '../ui';
 import { Brand, CrApp, CrError, Foot, Head } from '../cliente';
 
 type Config = { termsVersion: string; turnstileSiteKey: string | null; google: boolean };
 export function Login({ next = '#/conta' }: { next?: string }) {
-  const [cfg, setCfg] = useState<Config | null>(null);
+  const config = useLoad(() => get<Config>('/api/public/config'));
+  const cfg = config.data;
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
   const a = useAction();
   const ts = useTurnstile(cfg?.turnstileSiteKey);
-  useEffect(() => { get<Config>('/api/public/config').then(setCfg, () => undefined); }, []);
+  const [resendAt, setResendAt] = useState(0);
+  const [clock, setClock] = useState(Date.now());
+  useEffect(() => { if (!sent) return; const timer = setInterval(() => setClock(Date.now()), 1000); return () => clearInterval(timer); }, [sent]);
+  const remaining = Math.max(0, Math.ceil((resendAt - clock) / 1000));
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
     const ok = await a.run(() => post('/api/auth/email/start', { email, turnstileToken: ts.token }));
     ts.reset();
-    if (ok) setSent(true);
+    if (ok) { setSent(true); setCode(''); setClock(Date.now()); setResendAt(Date.now() + 30000); }
   };
   const verify = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -33,19 +37,25 @@ export function Login({ next = '#/conta' }: { next?: string }) {
       </Head>
       <div className="cr-scroll lift">
         <div className="cr-card sombra cr-pad cr-stack">
+        {next.startsWith('#/comprar/') && <p className="ux-step">1 de 3 · Sua conta</p>}
+        <CrError error={config.error} onRetry={config.reload} />
         {cfg?.google && <a className="cr-btn cr-btn-quiet cr-btn-block" href={`/api/auth/google/start?next=${encodeURIComponent('/' + next)}`}>Continuar com Google</a>}
         {!sent ? (
           <form onSubmit={send} className="cr-stack">
             <label className="cr-field"><span>Seu e-mail</span><input type="email" required autoComplete="email" inputMode="email" placeholder="voce@exemplo.com" value={email} onChange={e => setEmail(e.target.value)} /></label>
             {ts.el}
-            <button className="cr-btn cr-btn-primary cr-btn-block" disabled={a.busy || !ts.ready}>{a.busy ? 'Enviando…' : 'Receber código'}</button>
+            {!ts.ready && !ts.failed && <p className="cr-caption cr-muted" role="status">Verificando segurança…</p>}
+            {ts.failed && <CrError error="Não foi possível verificar a segurança." onRetry={ts.retry} />}
+            <button className="cr-btn cr-btn-primary cr-btn-block" disabled={a.busy || config.loading || !!config.error || !ts.ready}>{a.busy ? 'Enviando…' : 'Receber código'}</button>
           </form>
         ) : (
           <form onSubmit={verify} className="cr-stack">
             <p style={{ margin: 0 }}>Enviamos um código de 6 dígitos para <b>{email}</b>. Ele vale por 10 minutos.</p>
             <label className="cr-field"><span>Código</span><input required inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} className="cr-otp" /></label>
             <button className="cr-btn cr-btn-primary cr-btn-block" disabled={a.busy || code.length !== 6}>{a.busy ? 'Entrando…' : 'Entrar'}</button>
-            <button type="button" className="cr-link" onClick={() => { setSent(false); setCode(''); }}>Usar outro e-mail ou reenviar</button>
+            <p className="cr-caption cr-muted">Não chegou? Confira spam e se o endereço está correto.</p>
+            <button type="button" className="cr-link" disabled={remaining > 0 || a.busy} onClick={() => { setSent(false); setCode(''); a.setError(null); }}>{remaining > 0 ? `Reenviar em ${remaining}s` : 'Reenviar código'}</button>
+            <button type="button" className="cr-link" onClick={() => { setSent(false); setCode(''); a.setError(null); }}>Usar outro e-mail</button>
           </form>
         )}
         <CrError error={a.error} />

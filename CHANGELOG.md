@@ -1,4 +1,7 @@
 # Histórico
+## Refinamentos de UX — 12/12/2026
+P8: compra única explícita, etapas de compra, preço vinculado ao cupom conferido, tratamento de erros de configuração/Turnstile e consulta resiliente do pagamento; login com orientação de reenvio; guia inicial dispensável, filtros e rolagem preservados ao voltar de oferta, busca sem acento, rótulos de navegação, economia estimada explícita; operação do parceiro com trava local de requisição e câmera protegida; menu Tooru agrupado e recolhível no celular. Sem mudança de regras, APIs financeiras, permissões ou migrations. Validação física e CI do candidato pendentes.
+
 ## Navegação de ofertas e foco de busca — 12/12/2026
 Abertura dos detalhes e da tela de código inicia no topo, após troca do DOM, sem rolagem animada. Busca mantém um único contorno externo de foco, sem a caixa retangular azul no input. Teste de rolagem e foco na jornada do assinante. Sem migration.
 

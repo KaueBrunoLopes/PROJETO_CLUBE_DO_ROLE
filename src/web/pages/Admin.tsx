@@ -22,6 +22,25 @@ const SECTIONS: Array<[string, string]> = [
   ['operadores', 'Atendentes'], ['assinantes', 'Assinantes'], ['clientes', 'Clientes e engajamento'], ['roteiros', 'Roteiros de economia'], ['compras', 'Compras'], ['cupons', 'Cupons de desconto'],
   ['resgates', 'Resgates'], ['repasse', 'Repasse entre as partes'], ['venda', 'Página de vendas'], ['interessados', 'Interessados em parceria'], ['satisfacao', 'Satisfação e economia'], ['engajamento', 'Notificações e sugestões'], ['sistema', 'Uso e limites'], ['auditoria', 'Auditoria'], ['config', 'Configurações'],
 ];
+const SECTION_GROUPS: Array<[string, string[]]> = [
+  ['Visão geral', ['metricas']],
+  ['Gestão comercial', ['catalogo', 'importar', 'interessados', 'operadores']],
+  ['Relacionamento', ['assinantes', 'clientes', 'satisfacao', 'engajamento']],
+  ['Financeiro', ['compras', 'cupons', 'repasse']],
+  ['Operação do clube', ['edicoes', 'resgates', 'roteiros']],
+  ['Marketing', ['venda']],
+  ['Sistema', ['sistema', 'auditoria', 'config']],
+];
+function AdminNav({ section }: { section: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const labels = new Map(SECTIONS);
+  return <nav className="side ux-admin-nav" aria-label="Seções do painel">
+    <button type="button" className="btn quiet ux-admin-toggle" aria-expanded={expanded} aria-controls="admin-sections" onClick={() => setExpanded(v => !v)}>Menu · {labels.get(section) ?? 'Indicadores'}</button>
+    <div id="admin-sections" className={expanded ? 'ux-admin-links expanded' : 'ux-admin-links'}>
+      {SECTION_GROUPS.map(([title, keys]) => <div className="ux-admin-group" key={title}><p>{title}</p>{keys.map(k => <a key={k} href={`#/admin/${k}`} className={section === k ? 'on' : ''} aria-current={section === k ? 'page' : undefined} onClick={() => setExpanded(false)}>{labels.get(k)}</a>)}</div>)}
+    </div>
+  </nav>;
+}
 /** Telas que valem para todas as cidades (o filtro global não muda nada nelas). */
 const SEM_FILTRO = new Set(['importar', 'interessados', 'sistema', 'auditoria', 'config']);
 const DAYS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
@@ -36,7 +55,7 @@ export function Admin({ me, section, reloadMe }: { me: Me; section?: string; rel
   return (
     <EscopoProvider>
     <div className="admin">
-      <nav className="side" aria-label="Seções do painel">{SECTIONS.map(([k, l]) => <a key={k} href={`#/admin/${k}`} className={s === k ? 'on' : ''}>{l}</a>)}</nav>
+      <AdminNav section={s} />
       <div className="content">
         <InfraAviso section={s} />
         <EscopoBar aplica={!SEM_FILTRO.has(s)} />

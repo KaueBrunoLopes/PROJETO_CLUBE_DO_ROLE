@@ -56,3 +56,9 @@ Executar `node scripts/load-homolog.mjs` de ambiente com internet e autorizaçã
 
 
 **Resultado — aprovado no escopo testado.** Ensaio real de capacidade: execução [48991194251](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/actions/runs/48991194251), job 150685908148, 12/12/2026 15:24 UTC, commit do teste 0ff00dfe344ffb833d168c88598a222b77c53e9e, aplicação publicada a4717c8be632a4166bef0b4314f8c913d330d6de. Etapas 10/30/100 visitantes: 10/30/100 concluídos; 90/270/900 requisições, sem falhas inesperadas; P95 da jornada 1006/869/1771 ms; P95 das APIs públicas 174/196/559 ms. Total: 140 jornadas, 1260 requisições (fora 2 health), 1120 HTTP 200 e 140 HTTP 401 esperados de sessão anônima. Pico de 100: P95 catálogo 571 ms, HTML 494 ms, config 306 ms, bundles 298 ms, imagem de parceiro 244 ms, cidades 217 ms, retrato 66 ms. Health final ok. Metas provisórias atendidas. Escopo somente leitura HTTP sintética, de um runner GitHub, com catálogo atual; sem navegador completo, rede móvel, contador POST, login autenticado, checkout, pagamentos, resgates ou carga sustentada. Não fecha os demais gates P8.
+
+## Refinamento UX (candidato)
+- Conferir compra única e etapas; cupom alterado invalida cotação, reaplicação/remoção; falha temporária no retorno do pagamento e retry; erro anti-robô sem liberar ação indevida.
+- Conferir busca com/sem acentos, limpeza, ida/volta da oferta com filtros/rolagem e atualização do consumo; legendas do menu e guia dispensável; economia estimada.
+- Conferir câmera negada, resposta lenta, validações consecutivas sem duplicidade; menu admin agrupado no desktop e recolhível no celular, todas as rotas e escopos preservados.
+- Testar em aparelhos reais e com tecnologia assistiva; não considerar testes locais como aceitação P8.

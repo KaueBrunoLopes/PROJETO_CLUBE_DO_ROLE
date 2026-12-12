@@ -158,6 +158,7 @@ function VendaConteudo({ city, catalog, loggedIn, ready }: SaleData & { loggedIn
         </div>
         {offers > 0 && <p className="vd-prova"><Icon name="star" size={16} />{plural(all.length, 'parceiro', 'parceiros')} · {plural(offers, 'benefício', 'benefícios')}</p>}
         <FaixaParceiros partners={all.filter(p => p.featured)} />
+        {offers > 0 && <button className="cr-link vd-discover" onClick={() => document.getElementById('parceiros')?.scrollIntoView({ block: 'start' })}>Conheça os parceiros e benefícios <Icon name="right" size={16} /></button>
       </Head>
 
       <div className="cr-scroll lift">
@@ -175,6 +176,7 @@ function VendaConteudo({ city, catalog, loggedIn, ready }: SaleData & { loggedIn
                 {onSale
                   ? <a className="cr-btn cr-btn-primary cr-btn-block" href={`#/comprar/${edition.id}`}>Quero ser do Clube</a>
                   : <><Tag>{edition.saleStartsAt > Date.now() ? `Vendas abrem em ${date(edition.saleStartsAt)}` : 'Vendas encerradas'}</Tag>{city && <AviseMe city={city.slug} />}</>}
+                <span className="cr-caption cr-muted">Compra única, sem renovação automática.</span>
                 <span className="cr-caption cr-muted">{parcelas}. Vale de {date(edition.validFrom)} até {date(edition.validUntil - 1)}.</span>
                 <span className="cr-caption cr-muted vd-seguro"><Icon name="shield" size={16} /> Pagamento seguro pelo Asaas.</span>
               </div>

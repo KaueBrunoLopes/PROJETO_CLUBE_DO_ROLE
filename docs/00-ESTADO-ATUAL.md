@@ -86,3 +86,6 @@ Conferir checklist integral e datas em docs/10 e docs/14; são pendências a com
 ## 8. Regra de manutenção da documentação
 
 Atualizar o checkpoint após entrega/deploy, substituindo estado atual em vez de acumular parágrafos contraditórios. CHANGELOG mantém histórico de funcionalidade; docs/11 guarda evidências e gates; docs/07 arquitetura; docs/09 design; docs/12 operação; docs/14 produção. Registrar autorização e evidências em PR, sem dados sensíveis. Não redeployar só para atualizar documentos.
+
+## Refinamento UX em P8
+Candidato inclui melhorias na venda, login, compra, retorno do pagamento, assinante, parceiro e admin. Ver CHANGELOG e docs/11. Não representa nova publicação: última aplicação publicada segue #36 até evidência de novo deploy. Não foram alteradas regras comerciais, dados ou permissões.

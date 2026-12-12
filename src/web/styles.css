@@ -252,3 +252,16 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: v
   .admin { grid-template-columns: 220px minmax(0, 1fr); }
   .admin .side { max-height: calc(100dvh - 104px); overflow-y: auto; scrollbar-width: thin; }
 }
+
+/* Menu agrupado: todos os links existentes, com navegação compacta em celular. */
+.ux-admin-links { display:flex; flex-direction:column; gap:12px; }
+.ux-admin-group { display:flex; flex-direction:column; gap:2px; }
+.ux-admin-group p { margin:4px 14px 2px; color:var(--muted); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; }
+.ux-admin-group a { min-height:44px; display:flex; align-items:center; }
+.ux-admin-toggle { display:none; }
+@media(max-width:760px) {
+  .side.ux-admin-nav { flex-direction:column; overflow:visible; }
+  .ux-admin-toggle { display:block; text-align:left; min-height:44px; }
+  .ux-admin-links:not(.expanded) { display:none; }
+  .ux-admin-links.expanded { max-height:60dvh; overflow-y:auto; }
+}
