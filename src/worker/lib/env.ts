@@ -21,7 +21,11 @@ export type Env = {
   /** Métricas da Cloudflare no painel (DEC-062): token SÓ de leitura (Account Analytics: Read) e o ID da conta. */
   CF_ANALYTICS_TOKEN?: string;
   CF_ACCOUNT_ID?: string;
+  /** Workers AI (DEC-068): só em homologação/produção ([env.*.ai] no wrangler). Sem ele, as sugestões usam a regra automática. */
+  AI?: AiBinding;
 };
+/** Parte do binding do Workers AI que o sistema usa (evita depender do tipo genérico do runtime). */
+export type AiBinding = { run(model: string, input: Record<string, unknown>): Promise<unknown> };
 export function asaasBaseUrl(env: Env): string {
   if (env.ASAAS_BASE_URL) return env.ASAAS_BASE_URL.replace(/\/$/, '');
   // Produção só com URL real; qualquer outro ambiente usa sempre o sandbox.
