@@ -1,0 +1,38 @@
+# 11 — Testes e homologação (gate P8)
+
+Estado: **em andamento** · Atualizado em 11/12/2026 · Homologação: `clube-role-homolog` em workers.dev, Asaas sandbox, dados fictícios.
+
+Este documento guarda a **evidência** que libera o pedido de produção ([docs/14](14-SUBIDA-EM-PRODUCAO.md), seção 7). Tela renderizada não aprova fluxo (docs/10, seção 4). Cada linha só vira "ok" com data, SHA publicado, número da execução do workflow ou registro no banco, e quem conferiu.
+
+## 1. Testes automáticos (rodam no CI e antes de cada publicação)
+
+| Comando | O que cobre |
+|---|---|
+| `npm run check` | tipos, lint, testes unitários e de jornada sobre D1 simulado (`tests/helpers/d1.ts`), invariantes SQL com concorrência real em SQLite (`tests/sql`) e build |
+| `npm run test:e2e` | Playwright contra `wrangler dev --local` com `fixtures/seed-local.sql`: venda, login, compra simulada, cupom, resgate pelo atendente, admin, "Perto de mim", Turnstile, uso e engajamento |
+| `CF_LIVE=1 npx vitest run tests/live` | leitura real das métricas da Cloudflare (só com token, roda no workflow de homologação) |
+
+Os testes locais não substituem o D1 real nem o Asaas sandbox: por isso a seção 2.
+
+## 2. Jornada obrigatória em homologação
+
+| # | Verificação | Como conferir | Evidência | Situação |
+|---|---|---|---|---|
+| 1 | Cadastro e login (Google e código por e-mail), aceite dos termos 18+ | celular real | | login e admin ok em 10/12/2026 (Kaue); Google pendente de reteste |
+| 2 | Compra sandbox → webhook → consulta oficial → acesso ativo | Pix e cartão no sandbox; workflow "Diagnóstico homologação" | | compra sandbox ok em 10/12/2026 |
+| 3 | Oferta elegível → cupom (QR e código curto) → resgate confirmado pelo atendente | dois celulares | | pendente |
+| 4 | Cupom indisponível depois do uso; reutilização bloqueada | tentar de novo com o mesmo cupom | | pendente |
+| 5 | **Duas confirmações simultâneas** do mesmo cupom: só um resgate no banco | dois atendentes ao mesmo tempo + `SELECT` no D1 de homologação | | pendente |
+| 6 | Recibos e histórico consistentes (cliente, parceiro e admin) | comparar as três telas | | pendente |
+| 7 | Webhook perdido recuperado pelo reconciliador | pausar a fila do webhook no sandbox, pagar, reativar e conferir que o acesso veio pela conciliação | | pendente |
+| 8 | Reembolso em 7 dias revoga o acesso | Compras → Reembolsar | | pendente |
+| 9 | Contestação de cartão suspende e reativa/revoga | simular no sandbox, se a conta oferecer; senão, conferir pelos testes de jornada e registrar a limitação | | pendente |
+| 10 | Pagamento depois do fim da venda vira ocorrência (sem acesso) | edição com venda encerrada | | pendente |
+| 11 | Android e iPhone reais: instalar na tela inicial, câmera do atendente, "Perto de mim", notificações | | | mapa e anti-robô ok em 11/12/2026 (Kaue) |
+| 12 | Restauração ensaiada (Time Travel e exportação) | docs/12, seção 3 | | pendente |
+| 13 | Rollback de versão ensaiado | docs/12, seção 4 | | pendente |
+| 14 | Permissões: operador só vê a própria unidade; assinante não abre `#/admin` nem `#/parceiro`; sócio do repasse só lê | contas de teste | | pendente |
+
+## 3. Publicações em homologação
+
+O registro detalhado de cada publicação (data, SHA, execução e migrations) fica em [docs/00](00-ESTADO-ATUAL.md). Toda publicação é manual (Actions → "Publicar homologação") e só com o OK do proprietário.
