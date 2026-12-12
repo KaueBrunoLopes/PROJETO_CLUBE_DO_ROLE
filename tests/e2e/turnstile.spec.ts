@@ -61,14 +61,35 @@ test('compra: edição do cupom invalida preço, remover retorna à cotação se
 
 test('retorno de pagamento retenta consulta temporariamente indisponível sem criar cobrança', async ({ page }) => {
   await login(page, `uxstatus${Date.now()}@exemplo.test`, '/#/conta');
+  // O helper pode retornar quando "Entrar" muda para "Entrando", antes
+  // do reload do login. A tela de termos confirma que a sessão já carregou.
+  await expect(page.getByRole('heading', { name: 'Antes de começar' })).toBeVisible();
   let attempts = 0;
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  let created = 0;
+  await page.route('**/api/purchases', async route => {
+    if (route.request().method() === 'POST') {
+      created++;
+      await route.abort();
+    } else await route.continue();
+  });
   await page.route('**/api/purchases/ux-status-fixture', async route => {
     attempts++;
     if (attempts === 1) await route.fulfill({ status: 503, json: { error: 'INTERNAL' } });
-    else await route.fulfill({ json: { status: 'CONFIRMED', kind: 'SELF' } });
+    else {
+      // Não deixar a resposta seguinte apagar o erro antes da asserção.
+      await gate;
+      await route.fulfill({ json: { status: 'CONFIRMED', kind: 'SELF' } });
+    }
   });
-  await page.goto('/#/compra/ux-status-fixture');
-  await expect(page.getByText(/Vamos tentar novamente/)).toBeVisible();
-  await expect(page.getByText('Pagamento confirmado', { exact: true })).toBeVisible({ timeout: 12000 });
-  expect(attempts).toBeGreaterThanOrEqual(2);
+  try {
+    await page.goto('/#/compra/ux-status-fixture');
+    await expect(page.getByText(/Vamos tentar novamente/)).toBeVisible();
+    // Exigir nova consulta automática, sem clicar em "Consultar novamente".
+    await expect.poll(() => attempts, { timeout: 12000 }).toBeGreaterThanOrEqual(2);
+    release();
+    await expect(page.getByText('Pagamento confirmado', { exact: true })).toBeVisible({ timeout: 12000 });
+    expect(created).toBe(0);
+  } finally { release(); }
 });
