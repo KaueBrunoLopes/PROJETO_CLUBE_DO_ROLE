@@ -6,7 +6,7 @@ import { Badge, ErrorBox, Field, Loading, dateTime, useAction, useLoad } from '.
 import { Panel, TrendChart, fmtDay, fmtInt } from '../indicadores';
 import { usePush } from '../push';
 
-type Usage = { key: string; label: string; group: 'site' | 'banco' | 'arquivos' | 'email'; used: number; limit: number; unit: 'count' | 'bytes' | 'ms'; period: 'day' | 'month' | 'now'; projected: number | null; source: string; help: string };
+type Usage = { key: string; label: string; group: 'site' | 'banco' | 'arquivos' | 'email' | 'ia'; used: number; limit: number; unit: 'count' | 'bytes' | 'ms'; period: 'day' | 'month' | 'now'; projected: number | null; source: string; help: string };
 type Snapshot = {
   takenAt: number; plan: 'free' | 'paid'; dayStart: number; cycleStart: number; cycleEnd: number; cloudflare: 'ok' | 'off' | 'error'; errors: string[]; usage: Usage[];
   workers: { byScript: Array<{ name: string; requests: number; errors: number }>; cpuP50Ms: number | null; cpuP99Ms: number | null; exceededCpu: number; lastHour: { requests: number; errors: number } };
@@ -18,7 +18,7 @@ type Settings = { plan: 'free' | 'paid'; warnPct: number; critPct: number; notif
 type Alert = { id: string; metric: string; level: 'WARN' | 'CRIT'; message: string; created_at: number; seen_at: number | null };
 type Infra = { settings: Settings; configured: { token: boolean; account: boolean }; env: string; snapshot: Snapshot | null; alerts: Alert[] };
 
-const GROUPS: Array<[Usage['group'], string]> = [['site', 'Site e app'], ['banco', 'Banco de dados'], ['arquivos', 'Arquivos'], ['email', 'E-mails']];
+const GROUPS: Array<[Usage['group'], string]> = [['site', 'Site e app'], ['banco', 'Banco de dados'], ['arquivos', 'Arquivos'], ['email', 'E-mails'], ['ia', 'IA dos roteiros']];
 const MB = 1024 * 1024;
 export function fmtUnit(v: number, unit: Usage['unit']) {
   if (unit === 'bytes') return v >= 1024 * MB ? `${(v / 1024 / MB).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} GB` : `${(v / MB).toLocaleString('pt-BR', { maximumFractionDigits: v < 10 * MB ? 1 : 0 })} MB`;

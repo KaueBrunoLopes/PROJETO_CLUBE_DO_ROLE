@@ -40,6 +40,10 @@ Lista completa e ordenada em docs/14, seção 7. As que dependem do proprietári
 7. Mover os segredos para o nível do repositório e privatizar o GitHub.
 8. Autorização explícita da publicação, com o SHA.
 
+## Consolidação em branch isolada
+
+Integração dos PRs #21, #23, #22 e #24 em `integration/homolog-consolidada-2026-12-11`. Funcionalidades DEC-064 a DEC-068 reunidas no candidato; migrations 0013, 0014 e 0016 (0015 reservada, sem entrega confirmada). CI integrado e testes remotos pendentes. A homologação publicada continua em e3740dc, migrations até 0012. Nenhum deploy autorizado por esta consolidação.
+
 ## Próxima ação
 
 Concluir as funcionalidades em andamento, fechar a evidência de docs/11 na homologação e, com as contas prontas, preencher os `PREENCHER_*` do `wrangler.toml` em PR próprio.

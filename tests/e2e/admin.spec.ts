@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { login, totp } from './helpers';
 import { cortesiasNoPainel } from './cortesias';
+import { roteirosEconomia } from './roteiros-passos';
 
 test('admin passa pelo MFA, cria edição com datas locais e vê indicadores', async ({ page, browser }) => {
   await login(page, 'admin@exemplo.test', '/#/admin');
@@ -88,4 +89,7 @@ test('admin passa pelo MFA, cria edição com datas locais e vê indicadores', a
 
   // Cortesias com cupons escolhidos, prazo e WhatsApp (DEC-065).
   await cortesiasNoPainel(page, browser);
+
+  // Roteiros de economia (DEC-068).
+  await roteirosEconomia(page, browser);
 });
