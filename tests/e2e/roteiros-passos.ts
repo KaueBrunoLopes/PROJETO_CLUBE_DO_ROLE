@@ -40,7 +40,8 @@ export async function roteirosEconomia(page: Page, browser: Browser) {
   const folha = ana.getByRole('dialog', { name: 'Noite a dois' });
   await expect(folha).toContainText('Economia de até');
   if (SHOTS) await ana.screenshot({ path: `${SHOTS}/roteiros-03-roteiro-aberto.png` });
-  await folha.locator('.parada').first().click();
+  // Outra spec pode ter usado um dos cupons (parada desativada): abre a primeira disponível.
+  await folha.locator('.parada:not([disabled])').first().click();
   await expect(ana.getByRole('button', { name: /Usar agora no balcão|Gerar código/ }).first()).toBeVisible();
   await ana.getByRole('button', { name: 'Voltar' }).click();
   // Em "Usar cupom" os roteiros não aparecem: as duas telas ficam diferentes.
