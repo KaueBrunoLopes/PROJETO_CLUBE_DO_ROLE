@@ -13,7 +13,7 @@ import { useTurnstile } from './Login';
 export type Edition = { id: string; name: string; validFrom: number; validUntil: number; saleStartsAt: number; saleEndsAt: number; priceCents: number; maxInstallments: number; onSale: boolean };
 export type City = { id: string; slug: string; name: string; uf: string; editions: Edition[] };
 type Partner = { id: string; name: string; description: string | null; instagram: string | null; photo?: string | null; logo?: string | null; featured?: boolean; category: string; offers: Array<{ id?: string; title: string; kind: string; value?: number | null; isNew?: boolean }>; categoryColor?: string; locations: Array<GeoLoc & { id: string }> };
-type Catalog = { city: { name: string }; partners: Partner[]; estimatedCents?: number | null; estimatedOffers?: number; avgUseCents?: number | null; priceHook?: string | null; instagram?: string | null };
+type Catalog = { city: { name: string }; partners: Partner[]; estimatedCents?: number | null; estimatedOffers?: number; priceHook?: string | null; instagram?: string | null };
 
 const DAY = 86400000;
 
@@ -76,9 +76,6 @@ export function Venda({ loggedIn }: { loggedIn?: boolean }) {
 
   // Parcela "ou Nx de R$ X": preço ÷ parcelas da edição (arredonda para cima, nunca promete menos do que cobra).
   const parcela = edition && edition.maxInstallments > 1 ? Math.ceil(edition.priceCents / edition.maxInstallments) : null;
-  // "Se paga em N usos": preço ÷ economia média de um uso. Só aparece quando o número convence (até 5).
-  const avgUse = catalog.data?.avgUseCents;
-  const usosParaPagar = edition && avgUse && avgUse > 0 && Math.ceil(edition.priceCents / avgUse) <= 5 ? Math.ceil(edition.priceCents / avgUse) : null;
   const parcelas = edition && edition.maxInstallments > 1 ? `Pix ou cartão em até ${edition.maxInstallments}x` : 'Pix ou cartão';
 
   return (
@@ -102,12 +99,6 @@ export function Venda({ loggedIn }: { loggedIn?: boolean }) {
                 <span className="vd-assine">Assine por</span>
                 <span className="v">{brl(edition.priceCents)}</span>
                 {parcela && <span className="vd-mes">ou <b>{edition.maxInstallments}x de {brl(parcela)}</b>{catalog.data?.priceHook && <> <span className="vd-hook">({catalog.data.priceHook})</span></>}</span>}
-                {usosParaPagar && (
-                  <div className="vd-payback">
-                    <span className="n" aria-hidden="true">{usosParaPagar}</span>
-                    <span><b>Se paga em {usosParaPagar === 1 ? '1 uso' : `${usosParaPagar} usos`}</b>Cada uso economiza em média {brl(catalog.data!.avgUseCents!)}. Do {usosParaPagar + 1}º uso em diante, é economia pura.*</span>
-                  </div>
-                )}
                 {!!catalog.data?.estimatedCents && (
                   <p className="vd-economia"><Icon name="flame" size={18} /><span>Até <b>{brl(catalog.data.estimatedCents)}</b> de economia usando todos os benefícios*</span></p>
                 )}
@@ -115,7 +106,7 @@ export function Venda({ loggedIn }: { loggedIn?: boolean }) {
                   ? <a className="cr-btn cr-btn-primary cr-btn-block" href={`#/comprar/${edition.id}`}>Quero ser do Clube</a>
                   : <><Tag>{edition.saleStartsAt > Date.now() ? `Vendas abrem em ${date(edition.saleStartsAt)}` : 'Vendas encerradas'}</Tag>{city && <AviseMe city={city.slug} />}</>}
                 <span className="cr-caption cr-muted">{parcelas}. Vale de {date(edition.validFrom)} até {date(edition.validUntil - 1)}.</span>
-                {!!catalog.data?.estimatedCents && <span className="vd-nota">* Calculado com a economia média informada pelos parceiros em {plural(catalog.data.estimatedOffers ?? 0, 'benefício', 'benefícios')}{usosParaPagar ? '' : ', com todos os usos permitidos na edição'}. O valor real depende do que você consumir.</span>}
+                {!!catalog.data?.estimatedCents && <span className="vd-nota">* Calculado com a economia média informada pelos parceiros em {plural(catalog.data.estimatedOffers ?? 0, 'benefício', 'benefícios')}, com todos os usos permitidos na edição. O valor real depende do que você consumir.</span>}
                 <span className="cr-caption cr-muted vd-seguro"><Icon name="shield" size={16} /> Pagamento seguro pelo Asaas.</span>
               </div>
             )}
