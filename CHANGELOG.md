@@ -1,4 +1,7 @@
 # Histórico
+## Alinhamento do retrato mobile — 12/12/2026
+O sol listrado do cabeçalho passa a acompanhar o retrato em telas abaixo de 600px, com a base e o centro alinhados à foto. Proporção original preservada, sem corte por CSS e sem sobreposição do texto. Desktop preservado. Teste geométrico nas larguras 320, 360, 393 e 480px. Sem migration.
+
 ## Retrato no topo comercial — 12/12/2026
 Foto fornecida pelo proprietário integrada à página de vendas, convertida em WebP transparente (720 × 960, 69.188 bytes, sem alteração de feições). Cabeçalho responsivo com chamada comercial à esquerda e retrato à direita, faixa de parceiros preservada, preço abaixo do retrato com sticky no desktop, animação curta e teste de carregamento e não sobreposição. Sem migration.
 

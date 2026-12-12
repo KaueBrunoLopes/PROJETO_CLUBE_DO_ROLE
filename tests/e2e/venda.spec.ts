@@ -109,3 +109,26 @@ test('URL: limpa rastreadores na entrada e nas rotas, preservando parâmetros fu
   await page.evaluate(() => { location.hash = '/termos?utm_source=chatgpt.com&gclid=abc'; });
   await expect(page).toHaveURL(/\?code=exemplo%2B123&state=a%20b#\/termos$/);
 });
+
+test('venda mobile: retrato inteiro com base e centro alinhados ao sol', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const portrait = page.getByRole('img', { name: 'Apresentador do Clube do Rolê' });
+  const sun = page.locator('.vd-portrait-sun');
+  await expect(portrait).toBeVisible();
+  await expect.poll(() => portrait.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBe(720);
+  await expect(page.getByText('3 parceiros · 3 benefícios').first()).toBeVisible();
+  for (const width of [320, 360, 393, 480]) {
+    await page.setViewportSize({ width, height: 850 });
+    await expect(sun).toBeVisible();
+    const p = (await portrait.boundingBox())!;
+    const s = (await sun.boundingBox())!;
+    const title = (await page.locator('.vd-titulo').boundingBox())!;
+    expect(Math.abs(p.y + p.height - s.y - s.height)).toBeLessThan(2);
+    expect(Math.abs(p.x + p.width / 2 - s.x - s.width / 2)).toBeLessThan(2);
+    expect(Math.abs(p.width / p.height - 0.75)).toBeLessThan(0.02);
+    expect(p.x).toBeGreaterThanOrEqual(title.x + title.width - 1);
+    expect(p.x + p.width).toBeLessThanOrEqual(width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+});

@@ -566,3 +566,22 @@ a.cr-chip { text-decoration: none; min-height: var(--toque-minimo); padding: 0 1
 @media (prefers-reduced-motion: no-preference) {
   .vd-hero-copy, .vd-hero-portrait { animation: cr-entrada-suave 180ms ease-out; }
 }
+
+/* Mobile: o sol da cena passa a acompanhar o retrato, em vez de ficar
+   preso ao topo do cabeçalho. A base do recorte coincide com a base do sol. */
+.vd-portrait-sun { display: none; }
+@media (max-width: 599px) {
+  .venda .cr-head > .cr-scene > .cr-sun { display: none; }
+  .vd-hero-portrait::before { display: none; }
+  .vd-hero-portrait .vd-portrait-sun {
+    display: block;
+    z-index: -1;
+    left: 50%;
+    bottom: 0;
+    width: 100%;
+    aspect-ratio: 1;
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+  .vd-hero-portrait img { position: relative; width: 100%; height: auto; object-fit: contain; }
+}

@@ -59,3 +59,6 @@ Relato de AI_EMPTY em homologação: resposta sem roteiro aceito. Resposta real 
 
 ## Retrato da página de vendas — 12/12/2026
 Imagem fornecida pelo proprietário para exposição comercial na venda, otimizada em WebP transparente e incorporada aos assets públicos. Layout mobile-first, preço e compra preservados. Candidato inclui URL limpa (CI #92) e correção de IA (CI #93); nova publicação depende do CI deste SHA. Último deploy confirmado permanece #31.
+
+## Ajuste do retrato — 12/12/2026
+Homologação #32 (48967439925) publicada com sucesso no SHA 464a6a66117ded4f72f8df8255466e361ebdb0b1, CI #94 aprovado, incluindo limpeza da URL, robustez da IA e retrato. Ajuste posterior solicitado: alinhar sol e retrato no mobile, mantendo desktop; candidato em validação, sem publicação. Reteste real da IA e revisão visual em aparelhos permanecem pendentes.

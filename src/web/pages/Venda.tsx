@@ -88,6 +88,7 @@ export function Venda({ loggedIn }: { loggedIn?: boolean }) {
             <p className="vd-sub">Assine, escolha o parceiro e mostre o código no balcão. Simples assim.</p>
           </div>
           <div className="vd-hero-portrait">
+            <span className="cr-sun vd-portrait-sun" aria-hidden="true" />
             <img src="/marca/apresentador-clube.webp" alt="Apresentador do Clube do Rolê" width={720} height={960} fetchPriority="high" decoding="async" />
           </div>
         </div>
