@@ -1,0 +1,13 @@
+# Local only; placeholder binding ID is not a remote resource.
+name = "clube-role-local"
+main = "src/worker/index.ts"
+compatibility_date = "2025-12-01"
+workers_dev = false
+preview_urls = false
+[vars]
+APP_ENV = "local"
+[[d1_databases]]
+binding = "DB"
+database_name = "clube-role-local"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"

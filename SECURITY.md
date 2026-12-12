@@ -1,0 +1,2 @@
+# Segurança
+Kit inicial não auditado para produção. Reportar vulnerabilidades de forma privada ao mantenedor; não abrir issue pública com credenciais, dados de clientes ou detalhes exploráveis. Não testar contra serviços reais sem autorização. Revogar e rotacionar segredos expostos; remover do histórico com procedimento coordenado. MFA obrigatório para operadores privilegiados como proposta de segurança a validar. Referência: docs/02-SEGURANCA.md.
