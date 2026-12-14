@@ -1,6 +1,6 @@
 # 11 — Testes e homologação (gate P8)
 
-Estado: **em andamento** · Atualizado em 12/12/2026 · Homologação: `clube-role-homolog` em workers.dev, Asaas sandbox, dados fictícios.
+Estado: **em andamento** · Atualizado em 14/12/2026 · Homologação: `clube-role-homolog` em workers.dev, Asaas sandbox, dados fictícios.
 
 Este documento guarda a **evidência** que libera o pedido de produção ([docs/14](14-SUBIDA-EM-PRODUCAO.md), seção 7). Tela renderizada não aprova fluxo (docs/10, seção 4). Cada linha só vira "ok" com data, SHA publicado, número da execução do workflow ou registro no banco, e quem conferiu.
 
@@ -13,6 +13,8 @@ Este documento guarda a **evidência** que libera o pedido de produção ([docs/
 | `CF_LIVE=1 npx vitest run tests/live` | leitura real das métricas da Cloudflare (só com token, roda no workflow de homologação) |
 
 Os testes locais não substituem o D1 real nem o Asaas sandbox: por isso a seção 2.
+
+**Evidência atual verificada no GitHub em 14/12:** [CI #111](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/actions/runs/49004961196), SHA `376004e4ef0d472a764c8501dc7ebb9f6f47c20b`, 200 unitários, 7 SQL, 20 E2E = 227 aprovados; 1 live separado; npm audit 0. [Deploy #39](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/actions/runs/49005458578), 12/12 às 17:44 UTC: ponto de restauração, sem migrations, Worker publicado, Analytics live aprovado, webhook Asaas sandbox HTTP 200 e health ok/homolog. Resend consulta HTTP 401; entrega de e-mail ainda não comprovada. [Registro do PR](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/pull/25#issuecomment-7656786830). Não houve novo teste remoto em 14/12; nenhum gate físico foi encerrado.
 
 **Evidência histórica (#36):** CI #99 (48973065614), SHA `a4717c8be632a4166bef0b4314f8c913d330d6de`: 199 unitários, 7 SQL e 18 E2E = 224 aprovados; 1 live separado da suíte; tipos, lint, build e npm audit 0 vulnerabilidades detectadas. Deploy #36 (48975615667), mesmo SHA, 12/12 às 12:44 UTC: teste live Analytics aprovado, health ok/homolog, Asaas/webhook HTTP 200, sem migrations pendentes, ponto de restauração registrado. [Registro do PR](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/pull/25#issuecomment-7651832579). Resend HTTP 401 na consulta por chave somente de envio; entrega real pendente. Esta evidência não fecha os itens de jornada real abaixo.
 
@@ -57,18 +59,18 @@ Executar `node scripts/load-homolog.mjs` de ambiente com internet e autorizaçã
 
 **Resultado — aprovado no escopo testado.** Ensaio real de capacidade: execução [48991194251](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/actions/runs/48991194251), job 150685908148, 12/12/2026 15:24 UTC, commit do teste 0ff00dfe344ffb833d168c88598a222b77c53e9e, aplicação publicada a4717c8be632a4166bef0b4314f8c913d330d6de. Etapas 10/30/100 visitantes: 10/30/100 concluídos; 90/270/900 requisições, sem falhas inesperadas; P95 da jornada 1006/869/1771 ms; P95 das APIs públicas 174/196/559 ms. Total: 140 jornadas, 1260 requisições (fora 2 health), 1120 HTTP 200 e 140 HTTP 401 esperados de sessão anônima. Pico de 100: P95 catálogo 571 ms, HTML 494 ms, config 306 ms, bundles 298 ms, imagem de parceiro 244 ms, cidades 217 ms, retrato 66 ms. Health final ok. Metas provisórias atendidas. Escopo somente leitura HTTP sintética, de um runner GitHub, com catálogo atual; sem navegador completo, rede móvel, contador POST, login autenticado, checkout, pagamentos, resgates ou carga sustentada. Não fecha os demais gates P8.
 
-## Refinamento UX (candidato)
+## Refinamento UX (#37 publicado)
 - Conferir compra única e etapas; cupom alterado invalida cotação, reaplicação/remoção; falha temporária no retorno do pagamento e retry; erro anti-robô sem liberar ação indevida.
 - Conferir busca com/sem acentos, limpeza, ida/volta da oferta com filtros/rolagem e atualização do consumo; legendas do menu e guia dispensável; economia estimada.
 - Conferir câmera negada, resposta lenta, validações consecutivas sem duplicidade; menu admin agrupado no desktop e recolhível no celular, todas as rotas e escopos preservados.
 - Testar em aparelhos reais e com tecnologia assistiva; não considerar testes locais como aceitação P8.
 
-## Segunda rodada UX — confiabilidade (candidato)
+## Segunda rodada UX — confiabilidade (#38 publicado)
 - Testar divergência de cotação atual e checkout antigo: não criar nem redirecionar silenciosamente; permitir consultar compra pendente. Não cancelar checkout automaticamente. Teste unitário usa Asaas simulado.
 - Testar erro HTTP ao gerar QR dentro da folha e nova tentativa; foco inicial, Escape e Tab. Testar renovação após expiração confirmada, interrupção de rede, código manual quando QR falha, leitura sucessiva com câmera real. Guia precede instalação/notificações; suporte depende do Instagram configurado.
 - A aprovação automatizada não substitui a compra/resgate em dois aparelhos, teste de acessibilidade e validação de entrega de e-mail.
 
-**Última publicação confirmada:** #37 (49002129026), SHA a03e75b42100f0cc44bccfeede25787fa76b4c49, CI #108 (49001697505), 226 testes aprovados. Candidato de confiabilidade posterior ainda em validação; consultar CI do head. Sem aprovação de produção.
+**Evidências históricas:** #37 (49002129026), CI #108, 226 testes; #38 (49003699375), CI #110, 227 testes. Ambas publicadas em 12/12/2026. Não representam aceite físico.
 
-## Movimento fluido (candidato P8)
-Verificar entrada da venda após preparo, rotas/tabs, abertura de oferta/retorno com posição preservada, confirmação e painel, folha de roteiro/sugestão, botões, e viewport 320–1440px sem deslocar barras fixas. Animações opcionais e desativadas por preferência de movimento reduzido. Sem atrasos artificiais, sem biblioteca nova, sem snapshot de conteúdo privado. Teste físico e percepção em iOS/Android pendentes. Última publicação #38: CI #110 227 aprovados.
+## Movimento fluido (#39 publicado)
+Verificar entrada da venda após preparo, rotas/tabs, abertura de oferta/retorno com posição preservada, confirmação e painel, folha de roteiro/sugestão, botões, e viewport 320–1440px sem deslocar barras fixas. Animações opcionais e desativadas por preferência de movimento reduzido. Sem atrasos artificiais, sem biblioteca nova, sem snapshot de conteúdo privado. Teste físico e percepção em iOS/Android pendentes. Última publicação #39: CI #111 227 aprovados.

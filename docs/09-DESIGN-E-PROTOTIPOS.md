@@ -170,3 +170,6 @@ Tipografia: Manrope (OFL), pesos 500, 700 e 800. O ícone fica ao lado do nome "
 - Indicador central existente, sem tempo mínimo artificial; dados e ativos iniciais antes da revelação, com saída por timeout/retry. Animações curtas com redução de movimento.
 - Detalhes e QR começam no topo, busca com contorno externo único. Manter feedback acessível.
 - Evidência automatizada e versão publicada em docs/00 e docs/11; validação física pendente.
+
+## Movimento e feedback — publicado na homologação #39
+Entrada de conteúdo 210ms, toque 130ms, folhas 260ms; curva desacelerada, sem tempo mínimo de carregamento adicional. Não transformar o shell que contém controles fixos, nem animar o QR/câmera durante leitura; preservar posição e foco ao voltar de ofertas. Movimento reduzido desativa as entradas e rolagem suave. Sem dependência de biblioteca de animação; se WAAPI indisponível, renderizar imediatamente. Aprovação automatizada no CI #111; percepção em aparelhos reais ainda pendente.

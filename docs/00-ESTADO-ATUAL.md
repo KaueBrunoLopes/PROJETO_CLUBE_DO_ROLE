@@ -1,6 +1,6 @@
 # Estado atual — ponto único de retomada
 
-**Checkpoint verificado: 12/12/2026.** P0–P2 concluídas; P3–P7 implementadas no candidato integrado, com gates finais ainda abertos; P8 em andamento antecipado; P9 não iniciada. Produção não autorizada. O calendário aprovado permanece em docs/10. Não recomeçar a entrevista nem reconstruir o MVP.
+**Checkpoint verificado no GitHub: 14/12/2026, 13h51 (MS).** P0–P2 concluídas; P3–P7 implementadas no candidato integrado, com gates finais ainda abertos; P8 em andamento antecipado; P9 não iniciada. Produção não autorizada. O calendário aprovado permanece em docs/10. Não recomeçar a entrevista nem reconstruir o MVP.
 
 ## 1. Retomar por aqui
 
@@ -14,9 +14,9 @@
 |---|---|
 | Repositório | [KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE), público por DEC-BASE-08; privatizar antes do lançamento |
 | Branch de continuidade | `integration/homolog-consolidada-2026-12-11`; [PR #25](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/pull/25), draft, base `claude/project-thread-ce5dcv` |
-| Último SHA de aplicação publicado | `ed7b65d33fa00c8d2fef91d55df88dd58ad413fb` |
-| CI desse SHA | [#110 — 49003300178](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/actions/runs/49003300178), success |
-| Deploy homolog | [#38 — 49003699375](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/actions/runs/49003699375), success em 12/12, 17:27 UTC; Worker `1d9e3e85-01b4-44b2-a1d1-121ec87c571b`; health ok/homolog |
+| Último SHA de aplicação publicado | `376004e4ef0d472a764c8501dc7ebb9f6f47c20b` |
+| CI desse SHA | [#111 — 49004961196](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/actions/runs/49004961196), success |
+| Deploy homolog | [#39 — 49005458578](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/actions/runs/49005458578), success em 12/12, 17:44 UTC; Worker `2829d2ba-bea2-4b16-8f3a-4d943e4b9a56`; health ok/homolog no deploy |
 | Main | `b35f1301754a956da1c93389ef3caffd94b305f5`, não contém o candidato integrado. Tem workflow de homologação de entrada/stub; selecionar a branch integrada ao executar. Resolver a divergência do workflow no futuro merge aprovado; não publicar main por engano. |
 | Homologação | https://clube-role-homolog.kbl-empresas.workers.dev/ — Asaas sandbox, Worker e D1 exclusivos do ambiente |
 | Produção | Não implantada segundo registro do projeto; configuração ainda tem PREENCHER_*, domínio e D1 a provisionar; nenhum deploy autorizado. Histórico de workflow de produção não pôde ser consultado nesta auditoria; não confundir ausência de registro com prova independente. |
@@ -38,11 +38,11 @@ React/TypeScript/Vite/PWA, Worker modular e D1, Turnstile, Asaas, Resend, Google
 | Admin Tooru | MFA, cidades/edições, parceiros/unidades/operadores, categorias, ofertas versionadas, fotos/logos/Instagram, importação, cupons promocionais, cortesias completas ou limitadas, compras, reembolso e reversão, indicadores, engajamento, mensagens, roteiros, limites e auditoria. Filtro global por cidade/campanha. Relatório de repasse entre as partes, sem split financeiro automático. |
 | Pagamento/resgate | Webhook autenticado, inbox idempotente, verificação na API oficial do Asaas, conciliação periódica, revogação por estorno e suspensão por contestação. Resgate protegido por constraints SQL e batch atômico, recibo e estorno auditado. Teste concorrente no D1 remoto ainda obrigatório. |
 
-DEC-064 a DEC-068 reunidas no PR #25 (origens #21, #23, #22, #24): logos/Instagram, cortesias, economia, pesquisa e roteiros. Migrations efetivas: 0001–0014 e 0016; 0015 reservada, sem arquivo. Deploy #38 confirmou nenhuma migration pendente. Não criar migration para documentação ou ajustes exclusivamente visuais.
+DEC-064 a DEC-068 reunidas no PR #25 (origens #21, #23, #22, #24): logos/Instagram, cortesias, economia, pesquisa e roteiros. Migrations efetivas: 0001–0014 e 0016; 0015 reservada, sem arquivo. Deploy #39 confirmou nenhuma migration pendente. Não criar migration para documentação ou ajustes exclusivamente visuais.
 
 ## 4. Evidências e histórico recente
 
-CI #110: 200 Vitest aprovados (1 live separado da suíte), 7 SQL, 20 Playwright = **227 testes aprovados**; tipos, lint, build e npm audit sem vulnerabilidades detectadas. Deploy #38: npm check aprovado, marcador de restauração registrado, nenhuma migration pendente, Worker publicado, teste live Analytics aprovado separadamente, Asaas sandbox/webhook HTTP 200, health ok. Resend consulta HTTP 401 por chave restrita a envio; não comprova falha de envio nem entrega bem-sucedida. Google OAuth e envio real ainda precisam de evidência. CI verde não substitui jornada real nem restauração.
+CI #111: 200 Vitest aprovados (1 live separado da suíte), 7 SQL, 20 Playwright = **227 testes aprovados**; tipos, lint, build e npm audit sem vulnerabilidades detectadas. Deploy #39: npm check aprovado, marcador de restauração registrado, nenhuma migration pendente, Worker publicado, teste live Analytics aprovado separadamente, Asaas sandbox/webhook HTTP 200, health ok. Resend consulta HTTP 401 por chave restrita a envio; não comprova falha de envio nem entrega bem-sucedida. Google OAuth e envio real ainda precisam de evidência. CI verde não substitui jornada real nem restauração.
 
 | Publicação | SHA (abreviado) | Execução | Entrega |
 |---|---|---|---|
@@ -55,8 +55,9 @@ CI #110: 200 Vitest aprovados (1 live separado da suíte), 7 SQL, 20 Playwright 
 | #36 | a4717c8 | 48975615667 | abertura unificada da venda, oferta/QR no topo, foco da busca |
 | #37 | a03e75b | 49002129026 | primeira rodada UX, cotação, recuperação de pagamento, busca, guia, menu e parceiro |
 | #38 | ed7b65d | 49003699375 | confiabilidade de checkout, resgate, câmera, suporte e foco |
+| #39 | 376004e | 49005458578 | movimento fluido, feedback de toque, folhas, navegação e redução de movimento |
 
-Histórico detalhado: [CHANGELOG](../CHANGELOG.md), commits e comentários do PR #25, incluindo [checkpoint #36](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/pull/25#issuecomment-7651832579). Não repetir os ajustes já publicados sem novo problema reproduzível.
+Histórico detalhado: [CHANGELOG](../CHANGELOG.md), commits e comentários do PR #25, incluindo [checkpoint #39](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/pull/25#issuecomment-7656786830). Não repetir os ajustes já publicados sem novo problema reproduzível.
 
 ## Ensaio de carga do lançamento
 
@@ -89,11 +90,10 @@ Conferir checklist integral e datas em docs/10 e docs/14; são pendências a com
 
 Atualizar o checkpoint após entrega/deploy, substituindo estado atual em vez de acumular parágrafos contraditórios. CHANGELOG mantém histórico de funcionalidade; docs/11 guarda evidências e gates; docs/07 arquitetura; docs/09 design; docs/12 operação; docs/14 produção. Registrar autorização e evidências em PR, sem dados sensíveis. Não redeployar só para atualizar documentos.
 
-## Refinamento UX em P8
-Primeira rodada UX publicada no #37; segunda rodada de confiabilidade publicada no #38. Ver CHANGELOG e docs/11. Não alterar regras de reserva, cancelamento ou simultaneidade de compras sem decisão do proprietário.
+## Refinamentos UX publicados na P8
 
-## Segunda revisão UX — checkpoint #37
-Publicação #37 do SHA a03e75b42100f0cc44bccfeede25787fa76b4c49: [CI #108](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/actions/runs/49001697505) 199 unitários, 7 SQL, 20 E2E = 226 aprovados; [deploy #37](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/actions/runs/49002129026) health ok, Worker 4396f9b0-b238-4595-9e11-c4388689420f, sem migrations. Segunda rodada de confiabilidade publicada no #38; candidato posterior de movimento fluido em validação. P8 continua aberta, especialmente testes em aparelhos reais e Asaas sandbox. Política de reserva de promoções e concorrência de compras não foi redefinida.
+- #37: compra, login, recuperação de pagamento, busca e filtros, navegação, guia e menu administrativo.
+- #38: proteção de cotação antes do checkout, feedback de falhas de QR e rede, suporte pelo Instagram configurado, foco de folhas e melhorias de câmera. Não redefine reserva de promoções, simultaneidade de compras nem cancelamento automático.
+- #39: movimento leve, 130ms para toque, 210ms para conteúdo e 260ms para folhas; sem atraso de ação ou animação do shell/QR, preservando barras fixas, posição de retorno e preferência de movimento reduzido. Não houve mudança de regras ou schema.
 
-## Movimento fluido — candidato P8
-Sistema de movimento leve: feedback de toque em 130ms, entrada de conteúdo em 210ms, folhas em 260ms, curva desacelerada, sem atraso de interação. Não animar o shell, não reter QR antigo, preservar navegação fixa, retorno aos filtros e posição de rolagem, respeitar prefers-reduced-motion. Ações seguras e autenticação inalteradas. Última publicação confirmada #38. Revisão em aparelhos reais ainda necessária.
+**Em 14/12:** head de aplicação e deploy #39 coincidem antes deste commit documental; main permanece desatualizada, repo continua público. O health e as verificações de integrações são evidências de 12/12, não um novo teste remoto de 14/12. A consulta do histórico de workflow de produção não está disponível nesta conexão; não há publicação de produção registrada/autorizada. P8 permanece aberta. Priorizar jornada real com dois aparelhos, concorrência em D1 remoto, entrega de e-mail/Google, recuperação e aceite visual. Prazo de domínio e contas de 15/12 mantido; confirmar execução com proprietário, sem presumir pendência ou conclusão. Não redeployar somente documentação.
