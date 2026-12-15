@@ -166,10 +166,13 @@ function Catalogo({ citySlug, q, onOpen, until, edition, lista, perto, favs, ref
   const [soFav, setSoFav] = useState(false);
   const [radius, setRadius] = useState<number | null>(null);
   const [view, setView] = useState<'lista' | 'mapa'>('lista');
+  const [limit, setLimit] = useState(30);
+  useEffect(() => { setLimit(30); }, [citySlug, q, cat, bairro, agora, hoje, soFav, radius, lista, perto.status]);
   const offers = l.data?.offers ?? [];
   const cats = useMemo(() => [...new Set(offers.map(o => o.category))], [offers]);
   const bairros = useMemo(() => districtsOf(offers.flatMap(o => o.locations)), [offers]);
-  const filtered = offers.filter(o => (!cat || o.category === cat) && (!q || normalizeSearch(`${o.title} ${o.partner}`).includes(normalizeSearch(q)))
+  const query = normalizeSearch(q);
+  const filtered = offers.filter(o => (!cat || o.category === cat) && (!query || normalizeSearch(`${o.title} ${o.partner}`).includes(query))
     && (!bairro || o.locations.some(x => x.district?.trim() === bairro)) && (!agora || livre(o)) && (!hoje || (o.validToday && o.remaining > 0)) && (!soFav || favs.is(o)));
   // DEC-038: a ordem do admin vale até a pessoa tocar em "Perto de mim"; aí ordena pela unidade mais próxima.
   const near = perto.status === 'on' && perto.origin ? byProximity(filtered, perto.origin, o => o.locations, radius) : null;
@@ -212,8 +215,9 @@ function Catalogo({ citySlug, q, onOpen, until, edition, lista, perto, favs, ref
       {view === 'lista' && resto.length > 0 && <>
         <div className="cr-sec"><h2>{near ? 'Mais perto de você' : soFav ? 'Seus favoritos' : hoje ? 'Valem hoje' : lista ? 'Benefícios' : destaque.length || novas.length ? 'Mais benefícios' : 'Benefícios'}</h2><span className="cr-caption cr-muted">{shown.length} de {offers.length}</span></div>
         {lista
-          ? <div className="cr-stack cr-offer-grid">{resto.map(o => <OfferTicket key={o.id} o={o} onOpen={onOpen} km={km.get(o.id)} fav={favs.is(o)} />)}</div>
-          : <div className="cr-stack cr-offer-grid">{resto.map(o => <OfferRow key={o.id} o={o} onOpen={onOpen} km={km.get(o.id)} fav={favs.is(o)} />)}</div>}
+          ? <div className="cr-stack cr-offer-grid">{resto.slice(0, limit).map(o => <OfferTicket key={o.id} o={o} onOpen={onOpen} km={km.get(o.id)} fav={favs.is(o)} />)}</div>
+          : <div className="cr-stack cr-offer-grid">{resto.slice(0, limit).map(o => <OfferRow key={o.id} o={o} onOpen={onOpen} km={km.get(o.id)} fav={favs.is(o)} />)}</div>}
+        {resto.length > limit && <button type="button" className="cr-btn cr-btn-quiet cr-btn-block" onClick={() => setLimit(n => n + 30)}>Mostrar mais benefícios ({resto.length - limit} restantes)</button>}
       </>}
       {!shown.length && <p className="cr-muted" style={{ textAlign: 'center' }}>{soFav ? 'Toque no coração de um benefício para guardar aqui.' : hoje ? 'Nenhum benefício vale mais hoje.' : 'Nenhum benefício encontrado.'}</p>}
       {!lista && <SugerirLugar citySlug={citySlug} />}

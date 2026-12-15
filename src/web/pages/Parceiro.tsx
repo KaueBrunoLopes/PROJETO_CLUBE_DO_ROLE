@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { SupportLink } from '../support';
-import jsQR from 'jsqr';
 import { get, post } from '../api';
 import { dateTime, useAction, useLoad } from '../ui';
 import { Brand, CrApp, CrError, CrLoading, Head, Tag } from '../cliente';
@@ -23,23 +22,27 @@ function Scanner({ onCode }: { onCode: (v: string) => void }) {
   const callback = useRef(onCode);
   callback.current = onCode;
   useEffect(() => {
-    let stream: MediaStream | null = null, raf = 0, stop = false;
+    let stream: MediaStream | null = null, raf = 0, stop = false, lastFrame = 0;
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     const W = window as unknown as { BarcodeDetector?: new (o: { formats: string[] }) => BD };
     let detector: BD | null = null;
+    let fallback: typeof import('jsqr').default | null = null;
     try { if (W.BarcodeDetector) detector = new W.BarcodeDetector({ formats: ['qr_code'] }); } catch { /* jsQR */ }
     const loop = async () => {
       if (stop) return;
       const v = video.current;
-      if (v && v.readyState >= 2) {
+      if (v && v.readyState >= 2 && performance.now() - lastFrame >= 85) {
+        lastFrame = performance.now();
         try {
           let value: string | undefined;
           if (detector) { try { value = (await detector.detect(v))[0]?.rawValue; } catch { detector = null; } }
           if (!detector && ctx) {
+            fallback ??= (await import('jsqr')).default;
+            if (stop) return;
             canvas.width = v.videoWidth; canvas.height = v.videoHeight;
             ctx.drawImage(v, 0, 0);
-            value = jsQR(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height, { inversionAttempts: 'dontInvert' })?.data;
+            value = fallback(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height, { inversionAttempts: 'dontInvert' })?.data;
           }
           if (value && !stop) { callback.current(value); return; }
         } catch { /* quadro ruim */ }

@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useTurnstile } from '../turnstile';
 import { get, post } from '../api';
-import { go, useAction, useLoad } from '../ui';
+import { useAction, useLoad } from '../ui';
 import { Brand, CrApp, CrError, Foot, Head } from '../cliente';
 
 type Config = { termsVersion: string; turnstileSiteKey: string | null; google: boolean };
-export function Login({ next = '#/conta' }: { next?: string }) {
+export function Login({ next = '#/conta', onDone }: { next?: string; onDone: () => void }) {
   const config = useLoad(() => get<Config>('/api/public/config'));
   const cfg = config.data;
   const [email, setEmail] = useState('');
@@ -27,7 +27,7 @@ export function Login({ next = '#/conta' }: { next?: string }) {
   };
   const verify = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (await a.run(() => post('/api/auth/email/verify', { email, code }))) { go(next.replace(/^#/, '')); window.location.reload(); }
+    if (await a.run(() => post('/api/auth/email/verify', { email, code }))) { onDone(); }
   };
   return (
     <CrApp className="cr-login-wide">

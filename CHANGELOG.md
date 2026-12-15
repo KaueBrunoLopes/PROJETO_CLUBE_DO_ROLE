@@ -1,4 +1,7 @@
 # Histórico
+## Desempenho progressivo — 15/12/2026 (candidato)
+P8: venda visível sem aguardar fontes/fotos, consulta consolidada de dados comerciais atuais, login sem reload, leitura paralela de sessão/catálogo e carga sob demanda de leitor QR/planilha, listas em lotes e alvo menor de compressão de novas imagens. Sem migrations ou regras alteradas. CI pendente.
+
 ## Movimento fluido — 12/12/2026
 P8: transições breves de conteúdo e folhas, estados de toque, rolagem contextual suave e respeito a movimento reduzido. Não atrasar ações ou animar o shell/QR, preservar barras fixas e retorno à lista. Sem migration. CI do candidato pendente.
 

@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { get, post } from './api';
 import { ErrorBox, go, Loading, Shell, useLoad, useRoute } from './ui';
 import { Venda } from './pages/Venda';
@@ -22,6 +22,11 @@ export function App() {
   const route = useRoute();
   const me = useLoad(() => get<Me>('/api/me').catch(e => { if (e instanceof ApiFail && e.status === 401) return null; throw e; }));
   const [r0, r1, r2] = route;
+  useEffect(() => {
+    // Download do módulo não concede autorização; dados privados só após a sessão.
+    const load = r0 === 'conta' ? () => import('./pages/Conta') : r0 === 'comprar' || r0 === 'compra' ? () => import('./pages/Comprar') : r0 === 'parceiro' ? () => import('./pages/Parceiro') : null;
+    if (load) void load().catch(() => undefined);
+  }, [r0]);
   const user = me.data ?? null;
   const logout = async () => { await post('/api/auth/logout').catch(() => undefined); go('/'); window.location.reload(); };
   const nav = (
@@ -38,7 +43,7 @@ export function App() {
   // podem renderizar enquanto a sessão está sendo consultada, mesmo se ela falhar.
   if (needLogin && me.loading && !me.data) return <CrApp><CrLoading /></CrApp>;
   if (needLogin && me.error) return <CrApp><div className="cr-scroll"><CrError error={me.error} onRetry={me.reload} /></div></CrApp>;
-  if (needLogin && !user) return <Login next={window.location.hash || '#/conta'} />;
+  if (needLogin && !user) return <Login next={window.location.hash || '#/conta'} onDone={me.reload} />;
   if (r0 === 'comprar' && r1) return <Comprar me={user!} editionId={r1} gift={r2 === 'presente'} reloadMe={me.reload} />;
   if (r0 === 'compra' && r1) return <CompraStatus key={r1} id={r1} />;
   if (r0 === 'conta') return <Conta me={user!} tab={r1} reloadMe={me.reload} logout={logout} />;

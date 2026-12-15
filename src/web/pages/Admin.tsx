@@ -1,8 +1,6 @@
 import { useEntrance } from '../motion';
 import { useEffect, useMemo, useState } from 'react';
 import { CategoriasCupom, FotoParceiro } from './AdminVisual';
-import QRCode from 'qrcode';
-import { readSheet } from 'read-excel-file/browser';
 import { del, get, post, put } from '../api';
 import { Badge, brl, date, dateTime, ErrorBox, Field, go, Loading, useAction, useLoad } from '../ui';
 import type { Me } from './Comprar';
@@ -91,7 +89,7 @@ function Mfa({ enabled, onDone }: { enabled: boolean; onDone: () => void }) {
   const [svg, setSvg] = useState('');
   const [code, setCode] = useState('');
   const a = useAction();
-  useEffect(() => { if (!enabled) void a.run(async () => { const r = await post<{ enabled: boolean; secret: string; uri: string }>('/api/auth/mfa/setup'); if (!r.enabled) { setSetup(r); setSvg(await QRCode.toString(r.uri, { type: 'svg', margin: 1 })); } }); }, [enabled]);  
+  useEffect(() => { if (!enabled) void a.run(async () => { const r = await post<{ enabled: boolean; secret: string; uri: string }>('/api/auth/mfa/setup'); if (!r.enabled) { setSetup(r); setSvg(await (await import('qrcode')).default.toString(r.uri, { type: 'svg', margin: 1 })); } }); }, [enabled]);  
   const verify = async (e: React.FormEvent) => { e.preventDefault(); if (await a.run(() => post('/api/auth/mfa/verify', { code }))) onDone(); };
   return (
     <form className="card narrow stack" onSubmit={verify}>
@@ -357,6 +355,7 @@ function cell(v: unknown): unknown {
   return v;
 }
 async function parseWorkbook(file: File) {
+  const { readSheet } = await import('read-excel-file/browser');
   const out: Record<string, Row[]> = {};
   for (const name of SHEETS) {
     const data = await readSheet(file, name);

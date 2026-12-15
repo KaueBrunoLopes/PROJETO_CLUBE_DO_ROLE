@@ -108,20 +108,23 @@ async function saleExtras(env: Env, cityId: string) {
 
 export async function me(env: Env, auth: Auth | null) {
   const a = requireUser(auth);
-  const terms = await env.DB.prepare("SELECT value FROM settings WHERE key='terms_version'").first<{ value: string }>();
-  const accepted = await env.DB.prepare('SELECT 1 FROM terms_acceptances WHERE user_id=? AND version=?').bind(a.user.id, terms?.value ?? '').first();
-  const ents = await env.DB.prepare(
+  const [terms, ents, mfa, financeViewer] = await Promise.all([
+    env.DB.prepare("SELECT value FROM settings WHERE key='terms_version'").first<{ value: string }>(),
+    env.DB.prepare(
     `SELECT e.id,e.status,e.source,e.scope,e.courtesy_until,e.valid_from,e.valid_until,e.edition_id,ed.name edition,c.name city,c.slug city_slug,
       (SELECT COUNT(*) FROM entitlement_offers eo WHERE eo.entitlement_id=e.id) courtesy_offers
      FROM entitlements e JOIN editions ed ON ed.id=e.edition_id JOIN cities c ON c.id=e.city_id WHERE e.user_id=? ORDER BY e.valid_until DESC`)
-    .bind(a.user.id).all();
-  const mfa = isAdmin(a) ? await env.DB.prepare('SELECT enabled_at FROM admin_mfa WHERE user_id=?').bind(a.user.id).first<{ enabled_at: number | null }>() : null;
+    .bind(a.user.id).all(),
+    isAdmin(a) ? env.DB.prepare('SELECT enabled_at FROM admin_mfa WHERE user_id=?').bind(a.user.id).first<{ enabled_at: number | null }>() : Promise.resolve(null),
+    isFinanceViewer(env, a.user.id),
+  ]);
+  const accepted = await env.DB.prepare('SELECT 1 FROM terms_acceptances WHERE user_id=? AND version=?').bind(a.user.id, terms?.value ?? '').first();
   return json({
     user: { id: a.user.id, email: a.user.email, name: a.user.name },
     termsAccepted: !!accepted, termsVersion: terms?.value,
     roles: a.roles, admin: isAdmin(a) ? { mfaEnabled: !!mfa?.enabled_at, mfaOk: !!a.session.mfa_at } : null,
     operatorLocations: operatorLocations(a).length,
-    financeViewer: await isFinanceViewer(env, a.user.id),
+    financeViewer,
     entitlements: ents.results, now: now(),
   });
 }
@@ -195,21 +198,26 @@ export async function memberOffers(env: Env, request: Request, auth: Auth | null
   if (!city) fail(404, 'CITY_NOT_FOUND');
   const ent = await activeEntitlement(env.DB, a.user.id, city!.id);
   if (!ent) fail(403, 'NO_ACTIVE_ACCESS');
-  const offers = await env.DB.prepare(
+  const [offers, locs, newDays, ed] = await Promise.all([
+    env.DB.prepare(
     `SELECT o.id,v.title,v.type,v.value,v.cap_cents,v.eligible_items,v.excluded_items,v.days_mask,v.start_min,v.end_min,v.min_people,v.usage_limit,v.ref_value_cents,v.rules_text,o.published_at,
       EXISTS(SELECT 1 FROM favorites f WHERE f.user_id=? AND f.offer_id=o.id) favorite,
       p.id partner_id,p.name partner,p.description partner_description,p.instagram,p.photo_url partner_photo,p.logo_url partner_logo,cat.name category,cat.color category_color,
       (SELECT COUNT(*) FROM redemptions r WHERE r.user_id=? AND r.offer_id=o.id AND r.edition_id=? AND r.reversed_at IS NULL) used
      FROM offers o JOIN offer_versions v ON v.id=o.current_version_id JOIN partners p ON p.id=o.partner_id JOIN categories cat ON cat.id=p.category_id
      WHERE o.city_id=? AND o.status='PUBLISHED' AND p.active=1${ent!.scope === 'OFFERS' ? ' AND EXISTS (SELECT 1 FROM entitlement_offers eo WHERE eo.entitlement_id=? AND eo.offer_id=o.id)' : ''} ORDER BY cat.sort,p.name,v.title`)
-    .bind(a.user.id, a.user.id, ent!.edition_id, city!.id, ...(ent!.scope === 'OFFERS' ? [ent!.id] : [])).all<Record<string, unknown> & { id: string; type: OfferType; value: number | null; cap_cents: number | null; days_mask: number; start_min: number | null; end_min: number | null; used: number; usage_limit: number; published_at: number | null; favorite: number; category: string; category_color: string | null }>();
-  const locs = await env.DB.prepare(
+    .bind(a.user.id, a.user.id, ent!.edition_id, city!.id, ...(ent!.scope === 'OFFERS' ? [ent!.id] : [])).all<Record<string, unknown> & { id: string; type: OfferType; value: number | null; cap_cents: number | null; days_mask: number; start_min: number | null; end_min: number | null; used: number; usage_limit: number; published_at: number | null; favorite: number; category: string; category_color: string | null }>(),
+    env.DB.prepare(
     `SELECT ol.offer_id,l.id,l.name,l.address,l.district,l.hours,l.phone,l.lat,l.lng FROM offer_locations ol JOIN locations l ON l.id=ol.location_id JOIN offers o ON o.id=ol.offer_id
-     WHERE o.city_id=? AND l.active=1`).bind(city!.id).all<{ offer_id: string; id: string; name: string; address: string; district: string | null; hours: string | null; phone: string | null; lat: number | null; lng: number | null }>();
+     WHERE o.city_id=? AND l.active=1`).bind(city!.id).all<{ offer_id: string; id: string; name: string; address: string; district: string | null; hours: string | null; phone: string | null; lat: number | null; lng: number | null }>(),
+    env.DB.prepare("SELECT value FROM settings WHERE key='new_offer_days'").first<{ value: string }>(),
+    env.DB.prepare('SELECT valid_from FROM editions WHERE id=?').bind(ent!.edition_id).first<{ valid_from: number }>(),
+  ]);
   const t = now();
-  // DEC-044: "Nova" = publicada nos últimos N dias (painel) e depois do início da edição, para o catálogo de abertura não sair todo como novo.
-  const days = Number((await env.DB.prepare("SELECT value FROM settings WHERE key='new_offer_days'").first<{ value: string }>())?.value ?? 15);
-  const edFrom = (await env.DB.prepare('SELECT valid_from FROM editions WHERE id=?').bind(ent!.edition_id).first<{ valid_from: number }>())?.valid_from ?? 0;
+  const days = Number(newDays?.value ?? 15);
+  const edFrom = ed?.valid_from ?? 0;
+  const byOffer = new Map<string, typeof locs.results>();
+  for (const loc of locs.results) { const group = byOffer.get(loc.offer_id); if (group) group.push(loc); else byOffer.set(loc.offer_id, [loc]); }
   const newSince = Math.max(t - Math.max(0, days) * 86400000, edFrom);
   return json({
     // Cortesia de cupons escolhidos: o catálogo mostra só os cupons liberados.
@@ -225,7 +233,7 @@ export async function memberOffers(env: Env, request: Request, auth: Auth | null
       when: `${describeDays(o.days_mask)}${o.start_min !== null && o.end_min !== null ? `, das ${formatMinutes(o.start_min)} às ${formatMinutes(o.end_min)}` : ''}`,
       availableNow: isWithinSchedule(o, t, city!.timezone),
       remaining: Math.max(0, o.usage_limit - o.used),
-      locations: locs.results.filter(l => l.offer_id === o.id),
+      locations: byOffer.get(o.id) ?? [],
     })),
   });
 }

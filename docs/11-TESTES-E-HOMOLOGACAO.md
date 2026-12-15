@@ -74,3 +74,6 @@ Executar `node scripts/load-homolog.mjs` de ambiente com internet e autorizaçã
 
 ## Movimento fluido (#39 publicado)
 Verificar entrada da venda após preparo, rotas/tabs, abertura de oferta/retorno com posição preservada, confirmação e painel, folha de roteiro/sugestão, botões, e viewport 320–1440px sem deslocar barras fixas. Animações opcionais e desativadas por preferência de movimento reduzido. Sem atrasos artificiais, sem biblioteca nova, sem snapshot de conteúdo privado. Teste físico e percepção em iOS/Android pendentes. Última publicação #39: CI #111 227 aprovados.
+
+## Desempenho progressivo — candidato 15/12
+Regressões: segurar resposta inicial e retrato separadamente, estrutura visível e nenhuma compra antes de dados atuais, preço/CTA sem esperar imagem, uma chamada inicial; equivalência de catálogo público/cidades; retry, login, câmera/código, paginação visual, acesso e resgate preservados. Medir antes/depois em navegador com rede/CPU limitadas, FCP/LCP, duração do estado de espera, bytes e INP; separar medição real de teste local. Cache público persistente/edge, reprocessamento de imagens existentes, divisão adicional de módulos e PWA não devem ser declarados concluídos sem implementação e testes específicos.
