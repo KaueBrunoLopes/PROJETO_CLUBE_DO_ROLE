@@ -86,13 +86,15 @@ export async function api<T = Record<string, unknown>>(method: string, path: str
   if (!r.ok) throw new ApiFail(r.status, String(out.error ?? 'INTERNAL'), out.detail);
   return out as T;
 }
-// Deduplica somente leituras públicas em voo. Não guarda respostas nem dados de sessão.
+// Deduplica somente leituras públicas em voo e limita a espera. Não guarda preços ou dados de sessão.
 const publicPending = new Map<string, Promise<unknown>>();
 export function get<T = Record<string, unknown>>(p: string): Promise<T> {
-  if (!(p === '/api/public/config' || p === '/api/public/cities' || p.startsWith('/api/public/catalog?'))) return api<T>('GET', p);
+  if (!(p === '/api/public/config' || p === '/api/public/cities' || p === '/api/public/landing' || p.startsWith('/api/public/catalog?'))) return api<T>('GET', p);
   const pending = publicPending.get(p);
   if (pending) return pending as Promise<T>;
-  const request = api<T>('GET', p).finally(() => publicPending.delete(p));
+  const controller = new AbortController();
+  const deadline = setTimeout(() => controller.abort(), 12000);
+  const request = api<T>('GET', p, undefined, controller.signal).finally(() => { clearTimeout(deadline); publicPending.delete(p); });
   publicPending.set(p, request);
   return request;
 }

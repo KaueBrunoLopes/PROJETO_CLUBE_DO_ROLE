@@ -24,12 +24,12 @@ export async function publicConfig(env: Env) {
   return json({ env: env.APP_ENV, termsVersion: cfg.get('terms_version'), turnstileSiteKey: env.TURNSTILE_SITE_KEY ?? null, google: !!env.GOOGLE_CLIENT_ID, clubInstagram: instagramHandle(cfg.get('club_instagram')), geo: { radiusKm: radiusKm.length ? radiusKm : DEFAULT_RADIUS_KM, mapStyle: env.MAP_STYLE_URL || DEFAULT_MAP_STYLE } });
 }
 
-export async function publicCities(env: Env) {
+async function citiesData(env: Env) {
   const [cities, editions] = await Promise.all([
     env.DB.prepare('SELECT id,slug,name,uf,timezone FROM cities WHERE active=1 ORDER BY name').all<{ id: string; slug: string; name: string; uf: string; timezone: string }>(),
     env.DB.prepare("SELECT * FROM editions WHERE status='PUBLISHED' AND valid_until>? ORDER BY valid_from").bind(now()).all<Edition>(),
   ]);
-  return json({
+  return {
     cities: cities.results.map(c => ({
       ...c,
       editions: editions.results.filter(e => e.city_id === c.id).map(e => ({
@@ -37,14 +37,27 @@ export async function publicCities(env: Env) {
         priceCents: e.price_cents, maxInstallments: e.max_installments, onSale: editionOnSale(e),
       })),
     })),
-  });
+  };
 }
+export async function publicCities(env: Env) { return json(await citiesData(env)); }
 
 /** Vitrine pública (DEC-020 B): parceiros e um resumo das ofertas, sem regras completas. */
 export async function publicCatalog(env: Env, request: Request) {
   const slug = new URL(request.url).searchParams.get('city') ?? '';
   const city = await env.DB.prepare('SELECT id,name,uf FROM cities WHERE slug=? AND active=1').bind(slug).first<{ id: string; name: string; uf: string }>();
   if (!city) fail(404, 'CITY_NOT_FOUND');
+  return json(await catalogData(env, city!));
+}
+
+/** Uma ida à API para a venda, com a mesma seleção de cidade e visibilidade pública. */
+export async function publicLanding(env: Env) {
+  const { cities } = await citiesData(env);
+  const city = cities[0];
+  const catalog = city ? await catalogData(env, { id: city.id, name: city.name, uf: city.uf }) : null;
+  return json({ city: city ?? null, catalog });
+}
+
+async function catalogData(env: Env, city: { id: string; name: string; uf: string }) {
   const [rows, sale, locs] = await Promise.all([
     env.DB.prepare(
     `SELECT p.id pid,p.name,p.description,p.instagram,p.photo_url photo,p.logo_url logo,p.featured,c.name category,c.color category_color,o.id oid,v.title,v.type,v.value,v.ref_value_cents,v.usage_limit,o.published_at
@@ -71,7 +84,7 @@ export async function publicCatalog(env: Env, request: Request) {
   // "Se paga em N usos": economia média de UM uso (média simples do valor de referência das ofertas que o têm).
   const avgUseCents = sale.showTotal && priced.length ? Math.round(priced.reduce((n, r) => n + r.ref_value_cents!, 0) / priced.length) : null;
   for (const { partner_id, ...l } of locs.results) partners.get(partner_id)?.locations.push(l);
-  return json({ city, partners: [...partners.values()], estimatedCents, estimatedOffers: priced.length, avgUseCents, priceHook: sale.priceHook, instagram: sale.instagram });
+  return { city, partners: [...partners.values()], estimatedCents, estimatedOffers: priced.length, avgUseCents, priceHook: sale.priceHook, instagram: sale.instagram };
 }
 
 /** Parâmetros públicos da venda: selo "Nova" (DEC-044, mesma regra do assinante), economia estimada (DEC-050) e Instagram (DEC-054). */

@@ -145,39 +145,32 @@ test('venda mobile: retrato inteiro com base e centro alinhados ao sol', async (
   }
 });
 
-test('venda: loading central até catálogo e retrato estarem prontos, sem renderização parcial', async ({ page }) => {
-  let releaseCatalog!: () => void;
-  let releasePortrait!: () => void;
-  const catalogGate = new Promise<void>(resolve => { releaseCatalog = resolve; });
+test('venda: estrutura imediata e preço atual sem depender do retrato ou fontes', async ({ page }) => {
+  let releaseData!: () => void, releasePortrait!: () => void;
+  const dataGate = new Promise<void>(resolve => { releaseData = resolve; });
   const portraitGate = new Promise<void>(resolve => { releasePortrait = resolve; });
-  await page.route('**/api/public/catalog?*', async route => { await catalogGate; await route.continue(); });
+  let calls = 0;
+  await page.route('**/api/public/landing', async route => { calls++; await dataGate; await route.continue(); });
   await page.route('**/marca/apresentador-clube.webp', async route => { await portraitGate; await route.continue(); });
-  const loader = page.getByRole('status').filter({ hasText: 'Carregando página de vendas' });
   try {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await expect(loader).toBeVisible();
-    const mark = await page.locator('.cdr-loading-mark').boundingBox();
-    const viewport = page.viewportSize()!;
-    expect(Math.abs(mark!.x + mark!.width / 2 - viewport.width / 2)).toBeLessThan(12);
-    expect(Math.abs(mark!.y + mark!.height / 2 - viewport.height / 2)).toBeLessThan(12);
-    await expect(page.locator('.vd-titulo')).not.toBeVisible();
-    await expect(page.locator('.cr-price')).not.toBeVisible();
-    releaseCatalog();
-    await expect(page.locator('.vd-preparing .cr-price')).toHaveCount(1);
-    await expect(loader).toBeVisible();
-    await expect(page.locator('.vd-titulo')).not.toBeVisible();
-    releasePortrait();
-    await expect(loader).toHaveCount(0, { timeout: 10000 });
     await expect(page.getByRole('heading', { name: /Seu rolê com desconto/ })).toBeVisible();
+    await expect(page.getByText('Consultando valores e benefícios…')).toBeVisible();
+    await expect(page.locator('.cr-price')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Quero ser do Clube' })).toHaveCount(0);
+    releaseData();
     await expect(page.locator('.cr-price')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Quero ser do Clube' }).first()).toBeVisible();
     await expect(page.getByText('3 parceiros · 3 benefícios').first()).toBeVisible();
+    expect(calls).toBe(1);
+    releasePortrait();
     await expect.poll(() => page.locator('.vd-hero-portrait img').evaluate(el => (el as HTMLImageElement).naturalWidth)).toBe(720);
-  } finally { releaseCatalog(); releasePortrait(); }
+  } finally { releaseData(); releasePortrait(); }
 });
 
 test('venda: falha no catálogo oferece retry sem mostrar preço incompleto', async ({ page }) => {
   let fail = true;
-  await page.route('**/api/public/catalog?*', async route => {
+  await page.route('**/api/public/landing', async route => {
     if (fail) await route.fulfill({ status: 503, json: { error: 'INTERNAL' } });
     else await route.continue();
   });

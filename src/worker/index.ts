@@ -80,6 +80,7 @@ on('GET', '/api/img/partners/([A-Za-z0-9_-]+)', (env, _r, m) => partnerPhoto(env
 on('GET', '/api/img/partners/([A-Za-z0-9_-]+)/logo', (env, _r, m) => partnerPhoto(env, m[1]!, 'logo'));
 on('GET', '/api/public/config', env => P.publicConfig(env));
 on('GET', '/api/public/cities', env => P.publicCities(env));
+on('GET', '/api/public/landing', env => P.publicLanding(env));
 on('GET', '/api/public/catalog', (env, r) => P.publicCatalog(env, r));
 on('POST', '/api/public/visit', (env, r) => I.countVisit(env, r));
 on('POST', '/api/public/waitlist', (env, r) => joinWaitlist(env, r));

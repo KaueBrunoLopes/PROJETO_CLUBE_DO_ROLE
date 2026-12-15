@@ -579,9 +579,10 @@ a.cr-chip { text-decoration: none; min-height: var(--toque-minimo); padding: 0 1
 
 /* Entrada comercial atômica: mantém a geometria real para carregar recursos,
    mas sem mostrar conteúdo parcial, permitir rolagem ou receber foco. */
-.vd-preparing { position: fixed; inset: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
-.vd-preparing * { animation-play-state: paused !important; }
-.vd-load-error > .cr-scroll { flex: 1; justify-content: center; }
+.vd-price-pending { min-height: 210px; justify-content:center; }
+.vd-placeholder { display:block; width:80%; height:34px; border-radius:8px; background:var(--linha); }
+.vd-placeholder.short { width:52%; height:18px; }
+.vd-price-pending p { margin:0; }
 
 /* P8: refinamentos de jornada, sem alterar tokens ou regras comerciais. */
 .ux-step { font: 700 13px/1.4 var(--font-texto); color: var(--tinta-suave); margin: 0; }

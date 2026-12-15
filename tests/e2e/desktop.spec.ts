@@ -4,10 +4,11 @@ test('desktop: venda e login sem overflow; carregamento visual centralizado', as
   await page.setViewportSize({ width: 1440, height: 900 });
   // O teste administrativo cria uma segunda cidade sem campanha. Isolar a
   // cidade da fixture neste teste de layout, sem mudar a regra comercial da venda.
-  await page.route('**/api/public/cities', async route => {
-    const response = await route.fetch();
-    const data = await response.json() as { cities: Array<{ slug: string }> };
-    await route.fulfill({ response, json: { ...data, cities: data.cities.filter(city => city.slug === 'tres-lagoas') } });
+  await page.route('**/api/public/landing', async route => {
+    const data = await (await page.request.get('/api/public/cities')).json() as { cities: Array<{ slug: string }> };
+    const city = data.cities.find(c => c.slug === 'tres-lagoas');
+    const catalog = await (await page.request.get('/api/public/catalog?city=tres-lagoas')).json();
+    await route.fulfill({ json: { city, catalog } });
   });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /Seu rolê com desconto/ })).toBeVisible();

@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { preload } from 'react-dom';
-import { api, get, post } from '../api';
+import { get, post } from '../api';
 import { brl, date, useAction, useLoad } from '../ui';
 import { Foto, TicketMini } from '../ticket';
 import { isTicketCor, suggestTicketCor } from '../../shared/categorias';
-import { Brand, Categorias, CrApp, CrError, CrLoading, Head, LOGO, Passos, Tag, arte, initials } from '../cliente';
+import { Brand, Categorias, CrApp, CrError, Head, LOGO, Passos, Tag, arte, initials } from '../cliente';
 import { Icon } from '../icons';
 import { RodapeVenda } from '../rodape';
 import { Bairros, Mapa, PertoBar, distanceLabel, districtsOf, usePerto, useGeoConfig, type GeoLoc, type MapPoint } from '../perto';
@@ -35,74 +35,25 @@ const igUrl = (h: string) => `https://www.instagram.com/${h.replace(/^@/, '')}/`
 const VITRINE_LIMITE = 5;
 
 const PORTRAIT = '/marca/apresentador-clube.webp';
-type SaleData = { city?: City; catalog: Catalog | null };
+type SaleData = { city?: City | null; catalog: Catalog | null };
+const EMPTY_SALE: SaleData = { city: null, catalog: null };
 
-/** Dados comerciais obrigatórios antes de revelar a página; sessão e mapa não bloqueiam a venda. */
+/** A identidade e a navegação aparecem imediatamente; preço e oferta exigem dados atuais. */
 export function Venda({ loggedIn }: { loggedIn?: boolean }) {
   preload(PORTRAIT, { as: 'image', fetchPriority: 'high' });
   preload(LOGO, { as: 'image' });
-  // DEC-040: contador anônimo, independente do carregamento.
   useEffect(() => { void fetch('/api/public/visit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"page":"venda"}', keepalive: true }).catch(() => undefined); }, []);
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<{ data?: SaleData; error?: unknown }>({});
   useEffect(() => {
-    const abort = new AbortController();
     let active = true;
-    const timer = window.setTimeout(() => abort.abort(), 15000);
-    void (async () => {
-      const cities = await api<{ cities: City[] }>('GET', '/api/public/cities', undefined, abort.signal);
-      const city = cities.cities[0];
-      const catalog = city ? await api<Catalog>('GET', `/api/public/catalog?city=${city.slug}`, undefined, abort.signal) : null;
-      if (active) setState({ data: { city, catalog } });
-    })().catch(error => { if (active) setState({ error }); }).finally(() => window.clearTimeout(timer));
-    return () => { active = false; window.clearTimeout(timer); abort.abort(); };
+    void get<SaleData>('/api/public/landing').then(data => { if (active) setState({ data }); }, error => { if (active) setState({ error }); });
+    return () => { active = false; };
   }, [attempt]);
-  if (state.error) return <CrApp className="venda vd-load-error"><div className="cr-scroll"><CrError error={state.error} onRetry={() => { setState({}); setAttempt(n => n + 1); }} /><a className="cr-btn cr-btn-quiet" href="#/conta">Acessar minha conta</a></div></CrApp>;
-  if (!state.data) return <CrApp className="venda"><CrLoading label="Carregando página de vendas…" /></CrApp>;
-  return <VendaOpening data={state.data} loggedIn={loggedIn} />;
+  return <VendaConteudo {...(state.data ?? EMPTY_SALE)} loggedIn={loggedIn} ready={!!state.data} error={state.error} retry={() => { setState({}); setAttempt(n => n + 1); }} />;
 }
 
-/** Monta a página fora da vista, usando as próprias imagens do DOM (sem download duplicado).
- * Só revela após decodificar imagens iniciais e fontes. Um ativo lento nunca prende a venda.
- */
-function VendaOpening({ data, loggedIn }: { data: SaleData; loggedIn?: boolean }) {
-  const stage = useRef<HTMLDivElement>(null);
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    let active = true;
-    const finish = () => { if (active) { active = false; window.clearTimeout(timer); setReady(true); } };
-    const timer = window.setTimeout(finish, 6000);
-    const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-    const prepare = async () => {
-      await frame();
-      while (active && stage.current) {
-        const images = Array.from(stage.current.querySelectorAll('img'));
-        // A vitrine inicial já é limitada a cinco tickets; a lista expandida segue lazy.
-        images.forEach(img => { img.loading = 'eager'; });
-        await Promise.allSettled([
-          ...images.map(img => img.decode()),
-          document.fonts?.ready ?? Promise.resolve(),
-        ]);
-        // O fallback de uma imagem com erro pode montar uma segunda imagem.
-        await frame();
-        await frame();
-        if (!active) return;
-        if (Array.from(stage.current?.querySelectorAll('img') ?? []).every(img => images.includes(img))) break;
-      }
-      finish();
-    };
-    void prepare().catch(finish);
-    return () => { active = false; window.clearTimeout(timer); };
-  }, []);
-  return <>
-    {!ready && <CrApp className="venda"><CrLoading label="Carregando página de vendas…" /></CrApp>}
-    <div ref={stage} className={ready ? undefined : 'vd-preparing'} inert={!ready} aria-hidden={ready ? undefined : true}>
-      <VendaConteudo {...data} loggedIn={loggedIn} ready={ready} />
-    </div>
-  </>;
-}
-
-function VendaConteudo({ city, catalog, loggedIn, ready }: SaleData & { loggedIn?: boolean; ready: boolean }) {
+function VendaConteudo({ city, catalog, loggedIn, ready, error, retry }: SaleData & { loggedIn?: boolean; ready: boolean; error?: unknown; retry: () => void }) {
   const edition = city?.editions.find(e => e.onSale) ?? city?.editions[0];
   const [cat, setCat] = useState<string | null>(null);
   const all = catalog?.partners ?? [];
@@ -181,7 +132,10 @@ function VendaConteudo({ city, catalog, loggedIn, ready }: SaleData & { loggedIn
                 <span className="cr-caption cr-muted vd-seguro"><Icon name="shield" size={16} /> Pagamento seguro pelo Asaas.</span>
               </div>
             )}
-            {!edition && (
+            {!ready && <div className="cr-card sombra cr-pad cr-stack vd-price-pending" aria-busy={!error}>
+              {error ? <CrError error={error} onRetry={retry} /> : <><span className="vd-placeholder" aria-hidden="true" /><span className="vd-placeholder short" aria-hidden="true" /><p className="cr-caption cr-muted" role="status">Consultando valores e benefícios…</p></>}
+            </div>}
+            {ready && !edition && (
               <div className="cr-card sombra cr-pad cr-stack">
                 <p className="cr-alert" style={{ margin: 0 }}>As vendas da próxima edição ainda não começaram.</p>
                 {city && <AviseMe city={city.slug} />}
