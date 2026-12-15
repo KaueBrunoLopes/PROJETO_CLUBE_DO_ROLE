@@ -1,8 +1,7 @@
 // Painel de indicadores do admin (Tooru). Filtros numa linha no topo valem para tudo abaixo.
 // Fonte: GET /api/admin/metrics (agregado, sem dado pessoal). DEC-008b, DEC-040, DEC-042 (sem comparação com o impresso).
 import { useEffect, useMemo, useState } from 'react';
-import { get } from '../api';
-import { Badge, ErrorBox, Loading, Tabs, dateTime, useLoad } from '../ui';
+import { Badge, ErrorBox, Loading, Tabs, dateTime, useView } from '../ui';
 import { useEscopo } from '../escopo';
 import { BarList, Delta, Funnel, Heatmap, Kpi, Panel, TrendChart, downloadCsv, fmtBRL, fmtDay, fmtDuration, fmtInt, fmtMonth, fmtPct } from '../indicadores';
 
@@ -56,7 +55,7 @@ export function Indicadores() {
     return { from: shift(t, -(n - 1)), to: t };
   }, [preset, custom, ed]);
   const qs = new URLSearchParams({ from: range.from, to: range.to, group, ...(city ? { city } : {}), ...(edition ? { edition } : {}) }).toString();
-  const m = useLoad(() => get<Metrics>(`/api/admin/metrics?${qs}`), [qs]);
+  const m = useView<Metrics>(`/api/admin/metrics?${qs}`);
   const d = m.data;
 
   return (

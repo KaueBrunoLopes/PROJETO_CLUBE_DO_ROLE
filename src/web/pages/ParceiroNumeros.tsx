@@ -1,8 +1,7 @@
 // DEC-041: números da própria empresa no painel do parceiro. Só contagens agregadas; nenhum dado de cliente.
 import { useState } from 'react';
-import { get } from '../api';
 import { CrError, CrLoading } from '../cliente';
-import { useLoad } from '../ui';
+import { useView } from '../ui';
 
 type Stats = {
   partners: string[]; days: number; from: string; to: string; uses: number; prev: number; customers: number;
@@ -14,7 +13,7 @@ const ddmm = (d: string) => d.split('-').reverse().slice(0, 2).join('/');
 
 export function ParceiroNumeros() {
   const [days, setDays] = useState(30);
-  const s = useLoad(() => get<Stats>(`/api/operator/stats?days=${days}`), [days]);
+  const s = useView<Stats>(`/api/operator/stats?days=${days}`);
   const d = s.data;
   const diff = d && d.prev ? Math.round(((d.uses - d.prev) / d.prev) * 100) : null;
   const maxDay = Math.max(1, ...(d?.byDay.map(x => x.n) ?? [1]));

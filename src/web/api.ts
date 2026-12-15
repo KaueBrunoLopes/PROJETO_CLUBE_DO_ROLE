@@ -1,3 +1,4 @@
+import { clearViews } from './view-memory';
 /** Cliente da API: JSON, cookie de sessão e mensagens de erro em português. */
 export class ApiFail extends Error {
   constructor(public status: number, public code: string, public detail?: unknown) { super(code); }
@@ -77,12 +78,16 @@ export const message = (e: unknown) => {
 };
 
 export async function api<T = Record<string, unknown>>(method: string, path: string, data?: unknown, signal?: AbortSignal): Promise<T> {
+  // Uma escrita pode alterar a apresentação; invalidação antes e depois impede repopulação por GET antigo.
+  const changes = method !== 'GET' && path !== '/api/public/visit';
+  if (changes) clearViews();
   const r = await fetch(path, {
     method, credentials: 'same-origin', signal,
     headers: data === undefined ? {} : { 'content-type': 'application/json' },
     body: data === undefined ? undefined : JSON.stringify(data),
   });
   const out = (await r.json().catch(() => ({}))) as Record<string, unknown>;
+  if (changes || ((r.status === 401 || r.status === 403) && !path.startsWith('/api/public/'))) clearViews();
   if (!r.ok) throw new ApiFail(r.status, String(out.error ?? 'INTERNAL'), out.detail);
   return out as T;
 }

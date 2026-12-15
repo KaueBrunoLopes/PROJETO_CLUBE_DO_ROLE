@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { api, get, post } from '../api';
 import { SupportLink } from '../support';
 import { useDialogFocus } from '../dialog-focus';
-import { brl, date, dateTime, go, useAction, useLoad } from '../ui';
+import { brl, date, dateTime, go, useAction, useLoad, useView } from '../ui';
 import { BottomNav, Brand, Categorias, CrApp, CrError, CrLoading, Foot, Head, LOGO, Passos, RoundBack, Tag, arte, benefitTag, grafite, initials, seal, type NavTab } from '../cliente';
 import { Icon } from '../icons';
 import { TermsGate, cortesiaLimitada, type Me } from './Comprar';
@@ -157,7 +157,7 @@ function PrimeiroRole({ dismiss }: { dismiss: () => void }) {
 }
 
 function Catalogo({ citySlug, q, onOpen, until, edition, lista, perto, favs, refresh, clearSearch }: { citySlug: string; q: string; onOpen: (o: Offer) => void; until: number; edition: string; lista: boolean; perto: Perto; favs: Favs; refresh: number; clearSearch: () => void }) {
-  const l = useLoad(() => get<{ city: string; offers: Offer[] }>(`/api/offers?city=${citySlug}`), [citySlug, refresh]);
+  const l = useView<{ city: string; offers: Offer[] }>(`/api/offers?city=${citySlug}`, refresh);
   const geo = useGeoConfig();
   const [cat, setCat] = useState<string | null>(null);
   const [bairro, setBairro] = useState<string | null>(null);
@@ -478,7 +478,7 @@ function Economia({ data }: { data: Resgates }) {
 }
 
 function Uso() {
-  const l = useLoad(() => get<Resgates>('/api/redemptions'));
+  const l = useView<Resgates>('/api/redemptions');
   const rs = l.data?.redemptions ?? [];
   return (
     <>
@@ -554,7 +554,7 @@ function Compras() {
 function Perfil({ me, plan, logout }: { me: Me; plan?: Ent; logout: () => void }) {
   const started = plan && plan.valid_from <= me.now;
   const [sugerir, setSugerir] = useState(false);
-  const l = useLoad(() => get<Resgates>('/api/redemptions'));
+  const l = useView<Resgates>('/api/redemptions');
   return (
     <>
       <Head title="Minha conta" lifted>

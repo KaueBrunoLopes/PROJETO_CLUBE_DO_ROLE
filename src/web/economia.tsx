@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { get, post } from './api';
-import { brl, useLoad } from './ui';
+import { post } from './api';
+import { brl, useView } from './ui';
 import { CrError, CrLoading, Head } from './cliente';
 import { Icon } from './icons';
 import { levelFor, surveyTagsFor, SURVEY_FACES, type Badge, type Level } from '../shared/economia';
@@ -16,7 +16,7 @@ type Economia = {
 
 /** Tela gamificada de economia: substitui "Compras" na navegação (compras seguem em Conta > Compras e pagamentos). */
 export function EconomiaTela() {
-  const l = useLoad(() => get<Economia>('/api/economia'));
+  const l = useView<Economia>('/api/economia');
   const d = l.data;
   const lv = d ? levelFor(d.levels, d.totalCents) : null;
   return (

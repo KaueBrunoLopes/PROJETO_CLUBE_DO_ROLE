@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { get, post } from './api';
-import { ErrorBox, go, Loading, Shell, useLoad, useRoute } from './ui';
+import { ErrorBox, go, Loading, Shell, useLoad, useRoute, ViewScope } from './ui';
 import { Venda } from './pages/Venda';
 import type { Me } from './pages/Comprar';
 import { ApiFail } from './api';
@@ -21,12 +21,19 @@ const SocioRepasse = lazy(() => import('./pages/Repasse').then(m => ({ default: 
 export function App() {
   const route = useRoute();
   const me = useLoad(() => get<Me>('/api/me').catch(e => { if (e instanceof ApiFail && e.status === 401) return null; throw e; }));
-  const [r0, r1, r2] = route;
+  const [r0] = route;
   useEffect(() => {
     // Download do módulo não concede autorização; dados privados só após a sessão.
     const load = r0 === 'conta' ? () => import('./pages/Conta') : r0 === 'comprar' || r0 === 'compra' ? () => import('./pages/Comprar') : r0 === 'parceiro' ? () => import('./pages/Parceiro') : null;
     if (load) void load().catch(() => undefined);
   }, [r0]);
+  const user = me.data ?? null;
+  // Identidade explícita: nunca compartilhar snapshots entre contas.
+  return <ViewScope.Provider value={user?.user.id ?? ''}><AppRoutes route={route} me={me} /></ViewScope.Provider>;
+}
+
+function AppRoutes({ route, me }: { route: string[]; me: ReturnType<typeof useLoad<Me | null>> }) {
+  const [r0, r1, r2] = route;
   const user = me.data ?? null;
   const logout = async () => { await post('/api/auth/logout').catch(() => undefined); go('/'); window.location.reload(); };
   const nav = (

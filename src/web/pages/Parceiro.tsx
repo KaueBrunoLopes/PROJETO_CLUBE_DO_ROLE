@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { SupportLink } from '../support';
 import { get, post } from '../api';
-import { dateTime, useAction, useLoad } from '../ui';
+import { dateTime, useAction, useLoad, useView } from '../ui';
 import { Brand, CrApp, CrError, CrLoading, Head, Tag } from '../cliente';
 import { ParceiroNumeros } from './ParceiroNumeros';
 import { Icon } from '../icons';
@@ -168,7 +168,7 @@ function Validar() {
 
 function Historico({ locations }: { locations: Array<{ id: string; name: string }> }) {
   const [loc, setLoc] = useState(locations[0]?.id ?? '');
-  const l = useLoad(() => get<{ redemptions: Array<{ receiptCode: string; at: number; reversed: boolean; title: string; customer: string }> }>(`/api/operator/history?location=${loc}`), [loc]);
+  const l = useView<{ redemptions: Array<{ receiptCode: string; at: number; reversed: boolean; title: string; customer: string }> }>(`/api/operator/history?location=${loc}`);
   return (
     <section className="cr-stack">
       {locations.length > 1 && <label className="cr-field"><span>Unidade</span><select value={loc} onChange={e => setLoc(e.target.value)}>{locations.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}

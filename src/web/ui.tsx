@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { message } from './api';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { get, message } from './api';
+import { dropView, readView, saveView, viewEpoch } from './view-memory';
 import { LoadingMark } from './loading';
 
 /** Rota por hash (#/conta, #/parceiro...). Funciona em PWA e sem configuração de servidor. */
@@ -34,6 +35,42 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
     return () => { seq.current++; };
   }, [reload]);
   return { ...state, reload };
+}
+
+
+/** Só as telas explicitamente migradas reutilizam a última leitura por até 60s.
+ * Não usa localStorage, IndexedDB, Service Worker nem cache HTTP de dados privados.
+ * A leitura é refeita ao entrar; falha remove o conteúdo anterior, sem falso sucesso.
+ */
+export const ViewScope = createContext('');
+export function useView<T>(path: string, revision = 0) {
+  const scope = useContext(ViewScope);
+  const key = scope ? JSON.stringify([scope, path]) : '';
+  type State = { key: string; data?: T; error?: unknown; refreshing: boolean; generation: number };
+  const initial = (): State => ({ key, data: key ? readView<T>(key) : undefined, refreshing: true, generation: viewEpoch() });
+  const [state, set] = useState<State>(initial);
+  const seq = useRef(0);
+  const reload = useCallback(() => {
+    const current = ++seq.current, generation = viewEpoch();
+    set(s => ({ key, data: s.key === key && s.generation === generation ? s.data : key ? readView<T>(key) : undefined, refreshing: true, generation }));
+    get<T>(path).then(data => {
+      if (seq.current !== current) return;
+      if (generation !== viewEpoch()) {
+        // Uma alteração durante a leitura invalida seu resultado; consultar novamente.
+        reload();
+        return;
+      }
+      if (key) saveView(key, data, generation);
+      set({ key, data, refreshing: false, generation });
+    }, error => {
+      if (seq.current !== current) return;
+      if (key) dropView(key);
+      set({ key, error, refreshing: false, generation: viewEpoch() });
+    });
+  }, [key, path]);
+  useEffect(() => { reload(); return () => { seq.current++; }; }, [reload, revision]);
+  const current = state.key === key ? state : initial();
+  return { data: current.data, error: current.error, loading: current.refreshing && current.data === undefined, refreshing: current.refreshing, reload };
 }
 
 /** Executa uma ação de formulário mostrando erro amigável. */
