@@ -190,6 +190,7 @@ function Catalogo({ citySlug, q, onOpen, until, edition, lista, perto, favs, ref
   if (!near) resto.sort((a, b) => Number(livre(b)) - Number(livre(a)));
   return (
     <>
+      {l.refreshing && l.data && <span className="sr-only" role="status">Atualizando benefícios…</span>}
       {/* Início ≠ Usar cupom: no Início, os roteiros prontos de economia vêm primeiro (DEC-068). */}
       {!lista && !filtrando && !q && !cat && <Roteiros citySlug={citySlug} offers={offers} onOpen={onOpen} />}
       {cats.length > 1 && <Categorias cats={cats} on={cat} set={setCat} cores={Object.fromEntries(offers.map(o => [o.category, o.category_color]))} />}

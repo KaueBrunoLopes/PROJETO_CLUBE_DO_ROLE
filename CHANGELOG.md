@@ -1,4 +1,7 @@
 # Histórico
+## Navegação sem recarga repetida — 15/12/2026 (candidato)
+Reaproveita leituras selecionadas por identidade e URL durante a sessão, revalida ao retornar, não guarda dados em armazenamento persistente e remove dados em falhas. Operações críticas continuam online. Sem migration. CI pendente.
+
 ## Desempenho progressivo — 15/12/2026 (candidato)
 P8: venda visível sem aguardar fontes/fotos, consulta consolidada de dados comerciais atuais, login sem reload, leitura paralela de sessão/catálogo e carga sob demanda de leitor QR/planilha, listas em lotes e alvo menor de compressão de novas imagens. Sem migrations ou regras alteradas. CI pendente.
 

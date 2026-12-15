@@ -24,7 +24,7 @@ export function ParceiroNumeros() {
         {[7, 30, 90].map(n => <button key={n} type="button" className="cr-chip" aria-pressed={days === n} onClick={() => setDays(n)}>{n} dias</button>)}
       </div>
       {s.loading && !d ? <CrLoading /> : <CrError error={s.error} />}
-      {d && <div className="cr-stack pn" aria-busy={s.loading}>
+      {d && <div className="cr-stack pn" aria-busy={s.refreshing}>
         <div className="pn-kpis">
           <div className="cr-card pn-kpi"><span className="cr-caption cr-muted">Cupons usados</span><b>{int(d.uses)}</b><span className="cr-caption">{diff == null ? (d.uses ? 'primeiro período com uso' : 'sem uso ainda') : `${diff > 0 ? '▲' : diff < 0 ? '▼' : '='} ${Math.abs(diff)}% vs. ${d.days} dias antes`}</span></div>
           <div className="cr-card pn-kpi"><span className="cr-caption cr-muted">Clientes diferentes</span><b>{int(d.customers)}</b><span className="cr-caption">assinantes do clube</span></div>

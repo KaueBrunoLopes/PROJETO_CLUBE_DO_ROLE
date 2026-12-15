@@ -1,6 +1,6 @@
 # Estado atual — ponto único de retomada
 
-**Checkpoint verificado no GitHub: 14/12/2026, 13h51 (MS).** P0–P2 concluídas; P3–P7 implementadas no candidato integrado, com gates finais ainda abertos; P8 em andamento antecipado; P9 não iniciada. Produção não autorizada. O calendário aprovado permanece em docs/10. Não recomeçar a entrevista nem reconstruir o MVP.
+**Checkpoint verificado no GitHub: 15/12/2026.** P0–P2 concluídas; P3–P7 implementadas no candidato integrado, com gates finais ainda abertos; P8 em andamento antecipado; P9 não iniciada. Produção não autorizada. O calendário aprovado permanece em docs/10. Não recomeçar a entrevista nem reconstruir o MVP.
 
 ## 1. Retomar por aqui
 
@@ -14,9 +14,9 @@
 |---|---|
 | Repositório | [KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE), público por DEC-BASE-08; privatizar antes do lançamento |
 | Branch de continuidade | `integration/homolog-consolidada-2026-12-11`; [PR #25](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/pull/25), draft, base `claude/project-thread-ce5dcv` |
-| Último SHA de aplicação publicado | `376004e4ef0d472a764c8501dc7ebb9f6f47c20b` |
-| CI desse SHA | [#111 — 49004961196](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/actions/runs/49004961196), success |
-| Deploy homolog | [#39 — 49005458578](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/actions/runs/49005458578), success em 12/12, 17:44 UTC; Worker `2829d2ba-bea2-4b16-8f3a-4d943e4b9a56`; health ok/homolog no deploy |
+| Último SHA de aplicação publicado | `628cc81800d47753439bc4584079d0190ac1cbb5` |
+| CI desse SHA | [#114 — 49571188702](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/actions/runs/49571188702), success |
+| Deploy homolog | [#40 — 49574384961](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/actions/runs/49574384961), success em 15/12, 15:20 UTC; Worker `df8c9a24-95d4-41bb-8dd8-d7a85b030f75`; health ok/homolog no deploy |
 | Main | `b35f1301754a956da1c93389ef3caffd94b305f5`, não contém o candidato integrado. Tem workflow de homologação de entrada/stub; selecionar a branch integrada ao executar. Resolver a divergência do workflow no futuro merge aprovado; não publicar main por engano. |
 | Homologação | https://clube-role-homolog.kbl-empresas.workers.dev/ — Asaas sandbox, Worker e D1 exclusivos do ambiente |
 | Produção | Não implantada segundo registro do projeto; configuração ainda tem PREENCHER_*, domínio e D1 a provisionar; nenhum deploy autorizado. Histórico de workflow de produção não pôde ser consultado nesta auditoria; não confundir ausência de registro com prova independente. |
@@ -38,11 +38,11 @@ React/TypeScript/Vite/PWA, Worker modular e D1, Turnstile, Asaas, Resend, Google
 | Admin Tooru | MFA, cidades/edições, parceiros/unidades/operadores, categorias, ofertas versionadas, fotos/logos/Instagram, importação, cupons promocionais, cortesias completas ou limitadas, compras, reembolso e reversão, indicadores, engajamento, mensagens, roteiros, limites e auditoria. Filtro global por cidade/campanha. Relatório de repasse entre as partes, sem split financeiro automático. |
 | Pagamento/resgate | Webhook autenticado, inbox idempotente, verificação na API oficial do Asaas, conciliação periódica, revogação por estorno e suspensão por contestação. Resgate protegido por constraints SQL e batch atômico, recibo e estorno auditado. Teste concorrente no D1 remoto ainda obrigatório. |
 
-DEC-064 a DEC-068 reunidas no PR #25 (origens #21, #23, #22, #24): logos/Instagram, cortesias, economia, pesquisa e roteiros. Migrations efetivas: 0001–0014 e 0016; 0015 reservada, sem arquivo. Deploy #39 confirmou nenhuma migration pendente. Não criar migration para documentação ou ajustes exclusivamente visuais.
+DEC-064 a DEC-068 reunidas no PR #25 (origens #21, #23, #22, #24): logos/Instagram, cortesias, economia, pesquisa e roteiros. Migrations efetivas: 0001–0014 e 0016; 0015 reservada, sem arquivo. Deploy #40 confirmou nenhuma migration pendente. Não criar migration para documentação ou ajustes exclusivamente visuais.
 
 ## 4. Evidências e histórico recente
 
-CI #111: 200 Vitest aprovados (1 live separado da suíte), 7 SQL, 20 Playwright = **227 testes aprovados**; tipos, lint, build e npm audit sem vulnerabilidades detectadas. Deploy #39: npm check aprovado, marcador de restauração registrado, nenhuma migration pendente, Worker publicado, teste live Analytics aprovado separadamente, Asaas sandbox/webhook HTTP 200, health ok. Resend consulta HTTP 401 por chave restrita a envio; não comprova falha de envio nem entrega bem-sucedida. Google OAuth e envio real ainda precisam de evidência. CI verde não substitui jornada real nem restauração.
+CI #114: 201 Vitest aprovados (1 live separado da suíte), 7 SQL, 20 Playwright = **228 testes aprovados**; tipos, lint, build e npm audit sem vulnerabilidades detectadas. Deploy #40: npm check aprovado, marcador de restauração registrado, nenhuma migration pendente, Worker publicado, teste live Analytics aprovado separadamente, Asaas sandbox/webhook HTTP 200, health ok. Resend consulta HTTP 401 por chave restrita a envio; não comprova falha de envio nem entrega bem-sucedida. Google OAuth e envio real ainda precisam de evidência. CI verde não substitui jornada real nem restauração.
 
 | Publicação | SHA (abreviado) | Execução | Entrega |
 |---|---|---|---|
@@ -56,6 +56,7 @@ CI #111: 200 Vitest aprovados (1 live separado da suíte), 7 SQL, 20 Playwright 
 | #37 | a03e75b | 49002129026 | primeira rodada UX, cotação, recuperação de pagamento, busca, guia, menu e parceiro |
 | #38 | ed7b65d | 49003699375 | confiabilidade de checkout, resgate, câmera, suporte e foco |
 | #39 | 376004e | 49005458578 | movimento fluido, feedback de toque, folhas, navegação e redução de movimento |
+| #40 | 628cc81 | 49574384961 | abertura progressiva, consulta landing e módulos sob demanda |
 
 Histórico detalhado: [CHANGELOG](../CHANGELOG.md), commits e comentários do PR #25, incluindo [checkpoint #39](https://github.com/KaueBrunoLopes/PROJETO_CLUBE_DO_ROLE/pull/25#issuecomment-7656786830). Não repetir os ajustes já publicados sem novo problema reproduzível.
 
@@ -99,4 +100,7 @@ Atualizar o checkpoint após entrega/deploy, substituindo estado atual em vez de
 **Em 14/12:** head de aplicação e deploy #39 coincidem antes deste commit documental; main permanece desatualizada, repo continua público. O health e as verificações de integrações são evidências de 12/12, não um novo teste remoto de 14/12. A consulta do histórico de workflow de produção não está disponível nesta conexão; não há publicação de produção registrada/autorizada. P8 permanece aberta. Priorizar jornada real com dois aparelhos, concorrência em D1 remoto, entrega de e-mail/Google, recuperação e aceite visual. Prazo de domínio e contas de 15/12 mantido; confirmar execução com proprietário, sem presumir pendência ou conclusão. Não redeployar somente documentação.
 
 ## Otimização de desempenho — candidato P8 (15/12)
-Venda progressiva: estrutura imediata, um GET /api/public/landing, preço e CTA só após dados atuais, imagens/fontes não bloqueiam. Sem cache persistente de autorização ou preços; deduplicação pública em voo com timeout. Login por e-mail revalida sessão sem reload. Consultas independentes de sessão e catálogo privado paralelizadas, agrupamento de unidades linear, lista privada em lotes de 30, leitor jsQR e importador de planilha sob demanda, câmera limitada a ~12 análises/s, fotos novas com alvo menor. Sem migration; regras/seleção de cidade mantidas. Último deploy #39; candidato ainda não publicado. Medição de navegador/rede móvel e CI necessários, sem promessa de tempo.
+Venda progressiva: estrutura imediata, um GET /api/public/landing, preço e CTA só após dados atuais, imagens/fontes não bloqueiam. Sem cache persistente de autorização ou preços; deduplicação pública em voo com timeout. Login por e-mail revalida sessão sem reload. Consultas independentes de sessão e catálogo privado paralelizadas, agrupamento de unidades linear, lista privada em lotes de 30, leitor jsQR e importador de planilha sob demanda, câmera limitada a ~12 análises/s, fotos novas com alvo menor. Sem migration; regras/seleção de cidade mantidas. Publicado no #40, CI #114 aprovado. Medição de navegador/rede móvel e CI necessários, sem promessa de tempo.
+
+## Navegação com reutilização em memória — candidato 15/12
+Usuário relatou recarga ao retornar. Cache de apresentação opt-in, limitado a 32 chaves e reutilização de 60s, com identidade/URL completa, nova consulta a cada entrada, cancelamento e timeout de 12s, invalidação em mutações e erro de autorização. Catálogo, roteiros, economia, históricos e indicadores agregados selecionados; não persistir dados privados, não cachear pagamento, códigos de presente, QR, sessão ou validação. Primeira consulta continua obrigatória, retorno após reload/expiração pode carregar novamente. Remover dados anteriores em erro. Testes e publicação pendentes; homologação #40 confirmada.

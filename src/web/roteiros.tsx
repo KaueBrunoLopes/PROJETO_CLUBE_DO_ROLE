@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { useDialogFocus } from './dialog-focus';
 import { createPortal } from 'react-dom';
-import { get } from './api';
-import { brl, useLoad } from './ui';
+import { brl, useView } from './ui';
 import { Icon } from './icons';
 import { Foto } from './ticket';
 import { Tag, arte, initials } from './cliente';
@@ -18,7 +17,7 @@ const oc = (o: string): Ocasiao => (isOcasiao(o) ? o : 'outro');
 const reais = (c: number) => `R$ ${Math.round(c / 100)}`;
 
 export function Roteiros<T extends RoteiroOffer>({ citySlug, offers, onOpen }: { citySlug: string; offers: T[]; onOpen: (o: T) => void }) {
-  const l = useLoad(() => get<{ roteiros: Roteiro[] }>(`/api/roteiros?city=${citySlug}`).catch(() => ({ roteiros: [] })), [citySlug]);
+  const l = useView<{ roteiros: Roteiro[] }>(`/api/roteiros?city=${citySlug}`);
   const [aberto, setAberto] = useState<Roteiro | null>(null);
   const byId = new Map(offers.map(o => [o.id, o]));
   // Só roteiros cujos cupons o app conhece (mesma cidade e edição) e com pelo menos 2 paradas.

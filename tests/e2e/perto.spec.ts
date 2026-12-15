@@ -82,5 +82,26 @@ test('assinante: distância na lista e Como chegar na oferta', async ({ browser 
   await page.getByRole('button', { name: 'Limpar filtros' }).click();
   await expect(search).toHaveValue('');
   await expect(page.getByRole('button', { name: 'Perto de mim' })).toHaveAttribute('aria-pressed', 'false');
+  // O retorno à tela mantém o catálogo já obtido, mesmo com a nova consulta suspensa.
+  await expect(page.locator('.cr-orow').first()).toBeVisible();
+  await nav.getByRole('link', { name: 'Economia' }).click();
+  await expect(page.getByRole('heading', { name: 'Minha economia' })).toBeVisible();
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  let started = 0;
+  await page.route('**/api/offers?*', async route => {
+    started++;
+    await gate;
+    await route.fulfill({ status: 403, json: { error: 'NO_ACTIVE_ACCESS' } });
+  });
+  try {
+    await nav.getByRole('link', { name: 'Início' }).click();
+    await expect.poll(() => started).toBeGreaterThan(0);
+    await expect(page.locator('.cr-orow').first()).toBeVisible();
+    await expect(page.locator('.cdr-loading-mark')).toHaveCount(0);
+    release();
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(page.locator('.cr-orow')).toHaveCount(0);
+  } finally { release(); }
   await ctx.close();
 });

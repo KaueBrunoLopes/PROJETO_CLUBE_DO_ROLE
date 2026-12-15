@@ -172,7 +172,8 @@ function Historico({ locations }: { locations: Array<{ id: string; name: string 
   return (
     <section className="cr-stack">
       {locations.length > 1 && <label className="cr-field"><span>Unidade</span><select value={loc} onChange={e => setLoc(e.target.value)}>{locations.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
-      {l.loading ? <CrLoading /> : <CrError error={l.error} />}
+      {l.loading ? <CrLoading /> : <CrError error={l.error} onRetry={l.reload} />}
+      {l.refreshing && l.data && <span className="sr-only" role="status">Atualizando histórico…</span>}
       {l.data && (l.data.redemptions.length ? (
         <div className="cr-list">
           {l.data.redemptions.map(r => <div key={r.receiptCode} className="cr-row"><div className="grow"><span>{r.title}</span><span className="sub">{dateTime(r.at)} · {r.customer} · {r.receiptCode}</span></div>{r.reversed && <Tag tone="bad">Estornado</Tag>}</div>)}

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { get, message } from './api';
+import { api, message } from './api';
 import { dropView, readView, saveView, viewEpoch } from './view-memory';
 import { LoadingMark } from './loading';
 
@@ -45,30 +45,39 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
 export const ViewScope = createContext('');
 export function useView<T>(path: string, revision = 0) {
   const scope = useContext(ViewScope);
-  const key = scope ? JSON.stringify([scope, path]) : '';
+  const key = JSON.stringify([scope, path]);
   type State = { key: string; data?: T; error?: unknown; refreshing: boolean; generation: number };
-  const initial = (): State => ({ key, data: key ? readView<T>(key) : undefined, refreshing: true, generation: viewEpoch() });
+  const initial = (): State => ({ key, data: scope ? readView<T>(key) : undefined, refreshing: true, generation: viewEpoch() });
   const [state, set] = useState<State>(initial);
   const seq = useRef(0);
-  const reload = useCallback(() => {
-    const current = ++seq.current, generation = viewEpoch();
-    set(s => ({ key, data: s.key === key && s.generation === generation ? s.data : key ? readView<T>(key) : undefined, refreshing: true, generation }));
-    get<T>(path).then(data => {
-      if (seq.current !== current) return;
-      if (generation !== viewEpoch()) {
-        // Uma alteração durante a leitura invalida seu resultado; consultar novamente.
-        reload();
-        return;
+  const abort = useRef<AbortController | null>(null);
+  const reload = useCallback((): void => {
+    const current = ++seq.current;
+    abort.current?.abort();
+    const controller = new AbortController();
+    abort.current = controller;
+    const generation = viewEpoch();
+    set(s => ({ key, data: s.key === key && s.generation === generation ? s.data : scope ? readView<T>(key) : undefined, refreshing: true, generation }));
+    const timer = setTimeout(() => controller.abort(), 12000);
+    const fetchCurrent = async () => {
+      let version = generation;
+      let data = await api<T>('GET', path, undefined, controller.signal);
+      if (version !== viewEpoch()) {
+        version = viewEpoch();
+        data = await api<T>('GET', path, undefined, controller.signal);
       }
-      if (key) saveView(key, data, generation);
-      set({ key, data, refreshing: false, generation });
-    }, error => {
+      if (seq.current !== current) return;
+      if (version !== viewEpoch()) throw new Error('VIEW_CHANGED');
+      if (scope) saveView(key, data, version);
+      set({ key, data, refreshing: false, generation: version });
+    };
+    void fetchCurrent().catch(error => {
       if (seq.current !== current) return;
       if (key) dropView(key);
       set({ key, error, refreshing: false, generation: viewEpoch() });
-    });
-  }, [key, path]);
-  useEffect(() => { reload(); return () => { seq.current++; }; }, [reload, revision]);
+    }).finally(() => clearTimeout(timer));
+  }, [key, path, scope]);
+  useEffect(() => { reload(); return () => { seq.current++; abort.current?.abort(); }; }, [reload, revision]);
   const current = state.key === key ? state : initial();
   return { data: current.data, error: current.error, loading: current.refreshing && current.data === undefined, refreshing: current.refreshing, reload };
 }

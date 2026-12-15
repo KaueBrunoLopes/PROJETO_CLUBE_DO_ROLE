@@ -75,7 +75,7 @@ export function Indicadores() {
       <Tabs value={tab} onChange={setTab} items={[['geral', 'Visão geral'], ['vendas', 'Vendas'], ['uso', 'Assinantes e uso'], ['parceiros', 'Parceiros e ofertas'], ['operacao', 'Operação']]} />
       {m.loading && !d && <Loading />}
       <ErrorBox error={m.error} onRetry={m.reload} />
-      {d && <div className={`stack ${m.loading ? 'refetching' : ''}`} aria-busy={m.loading}>
+      {d && <div className="stack" aria-busy={m.refreshing}>
         {tab === 'geral' && <Geral d={d} />}
         {tab === 'vendas' && <Vendas d={d} />}
         {tab === 'uso' && <Uso d={d} />}
