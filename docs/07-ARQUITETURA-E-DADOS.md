@@ -97,7 +97,7 @@ D1 não oferece transação interativa (BEGIN … COMMIT com lógica no meio). E
 ### 2.4 Outros serviços
 
 - **Turnstile:** cadastro, login, recuperação de acesso, início de checkout e entrada de código curto no painel do parceiro.
-- **R2:** apenas imagens autorizadas pelo parceiro, exportações de relatório e cópias de backup. Nenhum dado de pagamento.
+- **R2 (opcional, não implantado no MVP):** fotos/logos atualmente no D1; eventual mapa próprio pode usar R2. Exportações de recuperação ficam cifradas fora do repositório e, idealmente, fora da Cloudflare. Não confundir componente proposto com binding ativo.
 - **Login sem custo por uso (DEC-016):** entrar com Google (OAuth) ou com código enviado por e-mail; sem senha e sem SMS ou WhatsApp. O mesmo canal de e-mail envia recibos e o aviso de vencimento. **A decidir em P2:** o provedor de envio. Candidato: o serviço de e-mail da própria Cloudflare, que, segundo levantamento de 10/12/2026, exige o plano pago do Workers para enviar a qualquer destinatário e inclui uma franquia mensal; reconferir na documentação oficial antes de escolher.
 - **CPF (DEC-017):** o cadastro não pede CPF; quem coleta é o checkout do Asaas. O sistema guarda apenas o vínculo com o cliente do Asaas. Detecção de contas duplicadas pelo CPF do pagador só depois do pagamento, a validar no sandbox.
 - **Observabilidade:** logs estruturados e redigidos (sem token, cartão, CPF completo ou payload bruto), métricas de webhook, reconciliação e resgates negados por motivo.
@@ -173,7 +173,7 @@ Valores sempre em centavos (inteiro). Datas em UTC; calendário e janelas da ofe
 | Identidade | users, identities (Google, e-mail), login_codes, sessions, terms_versions, terms_acceptances, roles, memberships | `users.id` interno imutável; e-mail verificado único; código de login com hash, expiração curta e tentativas limitadas; aceite registra a declaração de 18 anos |
 | Comercial | cities, categories, plans, plan_versions, purchases, promo_codes, courtesies | `purchases.external_reference` único; snapshot de preço na compra; plano pertence a uma cidade |
 | Pagamentos | asaas_customers, payment_attempts, payment_events (caixa de entrada), reconciliation_runs | `payment_events.event_id` único; `payment_attempts.asaas_payment_id` único |
-| Direitos | editions, edition_prices, entitlements, access_events, grants (cortesias), gift_codes | edição com cidade e datas fixas; direito com `city_id`, `edition_id`, origem (compra, presente ou concessão); código de presente com hash e uso único; um direito ativo por usuário, cidade e edição |
+| Direitos | editions, edition_prices, entitlements, access_events, grants (cortesias), gift_codes | edição com cidade e datas fixas; direito com `city_id`, `edition_id`, origem (compra, presente ou concessão); código de presente com hash e uso único; um direito ativo por usuário, cidade e edição; cortesia com `scope` (ALL = todos os cupons, OFFERS = só os de `entitlement_offers`) e prazo próprio opcional (`courtesy_from`/`courtesy_until`, sempre dentro da edição); compra ou presente sobre cortesia limitada transforma o mesmo direito em acesso completo (DEC-065) |
 | Parceiros | partners, locations, partner_memberships, import_batches | escopo por empresa e unidade em toda consulta; carga inicial rastreável por lote |
 | Ofertas | offers (família estável), offer_versions, eligibility_rules | versão publicada imutável; família define o limite, não a versão |
 | Resgates | usage_counters, redemption_challenges, redemptions, redemption_events, reversals | `UNIQUE` na chave de consumo; `UNIQUE` em `idempotency_key`; hash do token único |
@@ -220,13 +220,13 @@ O clube já funciona em papel. A versão digital precisa receber o que existe, s
 
 | Tema | Rodada | Efeito técnico |
 |---|---|---|
-| Provedor de e-mail transacional | P2 | envio de código de login, recibos e aviso de vencimento |
+| E-mail transacional | Resend implementado | validação de entrega e domínio em homologação/produção ainda pendente |
 | Parâmetros de cada tipo de oferta (teto, arredondamento, itens elegíveis) | P5, configurável por oferta (DEC-T03) | campos do motor de regras, preenchidos na carga do catálogo |
-| Volume, RPO/RTO, retenção técnica | P2, decisão técnica | backup, plano B do D1, observabilidade |
+| Volume, RPO/RTO, retenção técnica | verificar em P8 e operação | validar capacidade, recuperação real, retenção e risco residual; ver docs/12 |
 
 ## 9. Relação com o kit de fundação (PR #1)
 
-O PR #1 (rascunho) traz uma fundação técnica com caixa de entrada de webhook Asaas, sessões e testes. Ele é coerente com esta arquitetura, mas usa numeração própria de documentos (`docs/07-GLOSSARIO.md`, `docs/01-DECISOES.md`). A consolidação final segue a numeração do Prompt Mestre (este arquivo é o 07 oficial) e será feita sem duplicar fonte de verdade quando o PR #1 for revisado.
+O PR #1 (rascunho) traz uma fundação técnica com caixa de entrada de webhook Asaas, sessões e testes. Ele é coerente com esta arquitetura, mas usa numeração própria de documentos (`docs/07-GLOSSARIO.md`, `docs/01-DECISOES.md`). A consolidação atual está no PR #25, branch integrada indicada em docs/00. Este arquivo é o 07 oficial de arquitetura; o kit histórico e o glossário não são candidatos separados de liberação.
 
 ## Uso da Cloudflare e avisos de limite (DEC-062, 11/12/2026)
 - Painel Tooru › **Uso e limites** (`#/admin/sistema`). Código: `src/worker/lib/infra.ts`, `src/worker/routes/admin-infra.ts`, `src/web/pages/AdminInfra.tsx`, migration `0010_infra`.
@@ -235,3 +235,13 @@ O PR #1 (rascunho) traz uma fundação técnica com caixa de entrada de webhook 
 - Os limites são da conta: homologação e produção somam. Grátis: diários, zeram 00:00 UTC (20h em MS). Pago: mensais, no dia da assinatura (configurável); passar do incluído gera cobrança, não queda.
 - Avisos: atenção/crítico por percentual (padrão 70/90), projeção acima do limite, acessos que estouraram CPU, erros ≥5% na última hora e 3 falhas seguidas de leitura. Chave única por métrica/nível/período (`infra_alerts.dedupe_key`): um e-mail/notificação por período.
 - Conferência real: o workflow de homologação roda `CF_LIVE=1 npx vitest run tests/live` quando o segredo `HOMOLOG_CF_ANALYTICS_TOKEN` existe.
+
+## Roteiros prontos de economia e IA gratuita (DEC-068, 11/12/2026)
+- Painel Tooru › **Roteiros de economia** (`#/admin/roteiros`); Início do assinante mostra os publicados num carrossel acima das categorias (não aparece em "Usar cupom"). Código: `src/worker/lib/roteiros.ts`, `src/worker/lib/ia.ts`, `src/worker/routes/roteiros.ts`, `src/web/pages/AdminRoteiros.tsx`, `src/web/roteiros.tsx`, migration `0014_roteiros`.
+- Três origens: **manual**, **IA** (Workers AI, modelo `@cf/meta/llama-3.3-70b-instruct-fp8-fast`) e **automática** (regras por categoria, custo zero, também usada no ambiente local). Toda sugestão entra como **rascunho**; só o admin publica. A IA recebe só os cupons publicados da cidade (parceiro, categoria, oferta, benefício, economia de referência, dias/horário, bairro), nunca dados de clientes.
+- A economia mostrada é **sempre calculada** (soma de `ref_value_cents` dos cupons ainda publicados); valores escritos pela IA no título são removidos. Cupom pausado sai do roteiro; com menos de 2 paradas, o roteiro some para o cliente.
+- Cota: a conta Cloudflare tem 10.000 neurons/dia grátis (Free e Paid, zera 00:00 UTC = 20h em MS); no Paid, o excedente é cobrado. O sistema tem orçamento **próprio** por ambiente (padrão 3.000, máximo 4.500, para homologação + produção ficarem abaixo de 10.000), reserva o pior caso de forma atômica em `infra_counters` (`ai_neurons`) **antes** de chamar e acerta pelo consumo real depois; recusa explícita por cota devolve a reserva; erro de execução incerta ou ausência de uso medido conserva o pior caso. Desde 12/12, AI_EMPTY tem no máximo uma segunda tentativa em JSON simples, novamente sujeita à reserva, e alternativa AUTO identificada se não houver roteiro aceito. Reteste real pendente. Aparece em **Uso e limites** (grupo "IA dos roteiros", com avisos 70/90%).
+- Binding: `[env.homolog.ai]` e `[env.production.ai]` no `wrangler.toml` (fora da configuração local). Nenhum segredo novo. Ressalva: o contador é do sistema; outro uso de Workers AI na mesma conta não entra nele.
+
+## Entrada e desempenho (12/12/2026)
+Venda aguarda dados de cidades/catálogo (limite de 15s e retry), decodificação dos ativos iniciais e fontes (limite de 6s), sem bloquear pela sessão. Página preparada fora da vista com inert; primeiro render comercial conjunto. Rotas privadas, mapa e QR carregam sob demanda. Rastreamento conhecido removido da URL por replaceState, parâmetros funcionais preservados. Assets Vite com hash têm cache longo; APIs e HTML não receberam cache longo. Testes reais de rede ainda pendentes. Código em src/web/pages/Venda.tsx, App.tsx, url.ts, loading.tsx, cliente.css e api.ts.

@@ -10,12 +10,14 @@ export type SeoData = { city: string | null; uf: string | null; priceCents: numb
 
 export async function loadSeo(env: Env): Promise<SeoData> {
   const t = now();
-  const c = await env.DB.prepare(
+  const [c, ig] = await Promise.all([
+    env.DB.prepare(
     `SELECT c.name,c.uf,e.price_cents,e.sale_starts_at,e.sale_ends_at,e.valid_until FROM cities c
      LEFT JOIN editions e ON e.city_id=c.id AND e.status='PUBLISHED' AND e.valid_until>?
      WHERE c.active=1 ORDER BY c.name,e.valid_from LIMIT 1`).bind(t)
-    .first<{ name: string; uf: string; price_cents: number | null; sale_starts_at: number | null; sale_ends_at: number | null; valid_until: number | null }>();
-  const ig = await env.DB.prepare("SELECT value FROM settings WHERE key='club_instagram'").first<{ value: string }>();
+    .first<{ name: string; uf: string; price_cents: number | null; sale_starts_at: number | null; sale_ends_at: number | null; valid_until: number | null }>(),
+    env.DB.prepare("SELECT value FROM settings WHERE key='club_instagram'").first<{ value: string }>(),
+  ]);
   return {
     city: c?.name ?? null, uf: c?.uf ?? null, priceCents: c?.price_cents ?? null,
     onSale: !!c && c.sale_starts_at !== null && c.sale_starts_at <= t && t < c.sale_ends_at! && t < c.valid_until!,

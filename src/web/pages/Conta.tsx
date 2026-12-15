@@ -1,24 +1,28 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import QRCode from 'qrcode';
-import { get, post } from '../api';
-import { brl, date, dateTime, go, useAction, useLoad } from '../ui';
+import { api, get, post } from '../api';
+import { SupportLink } from '../support';
+import { useDialogFocus } from '../dialog-focus';
+import { brl, date, dateTime, go, useAction, useLoad, useView } from '../ui';
 import { BottomNav, Brand, Categorias, CrApp, CrError, CrLoading, Foot, Head, LOGO, Passos, RoundBack, Tag, arte, benefitTag, grafite, initials, seal, type NavTab } from '../cliente';
 import { Icon } from '../icons';
-import { TermsGate, type Me } from './Comprar';
+import { TermsGate, cortesiaLimitada, type Me } from './Comprar';
 import { Bairros, ComoChegar, Mapa, PertoBar, distanceLabel, districtsOf, usePerto, useGeoConfig, type MapPoint, type Perto } from '../perto';
 import { byProximity, distanceKm, isValidLatLng } from '../../shared/geo';
 import { usePush } from '../push';
 import { useInstalar } from '../instalar';
 import { Carimbo, Foto, TicketGrande, TicketMini } from '../ticket';
+import { instagramUrl } from '../../shared/instagram';
 import type { TicketCor } from '../../shared/categorias';
+import { EconomiaTela, PesquisaRapida } from '../economia';
+import { Roteiros } from '../roteiros';
 
 type Offer = {
-  id: string; title: string; type: string; value: number | null; benefit: string; when: string; availableNow: boolean; validToday: boolean; isNew: boolean; favorite: boolean; remaining: number; usage_limit: number; partner: string; partner_description: string | null; partner_photo: string | null; category_color: TicketCor;
+  id: string; title: string; type: string; value: number | null; benefit: string; when: string; availableNow: boolean; validToday: boolean; isNew: boolean; favorite: boolean; remaining: number; usage_limit: number; partner: string; partner_description: string | null; partner_photo: string | null; partner_logo?: string | null; category_color: TicketCor;
   instagram: string | null; category: string; min_people: number | null; eligible_items: string | null; excluded_items: string | null; rules_text: string | null; ref_value_cents: number | null;
   locations: Array<{ id: string; name: string; address: string; district: string | null; hours: string | null; phone: string | null; lat: number | null; lng: number | null }>;
 };
-type Receipt = { receiptCode: string; at: number; offerTitle: string; partner: string; location: string; useNumber: number; usageLimit: number };
+type Receipt = { redemptionId: string; receiptCode: string; at: number; offerTitle: string; partner: string; location: string; useNumber: number; usageLimit: number };
 type Ent = Me['entitlements'][number];
 
 /** Favoritos (DEC-046): troca na hora na tela e grava na conta; se falhar, volta como estava. */
@@ -43,9 +47,26 @@ function FavButton({ o, favs, big }: { o: Offer; favs: Favs; big?: boolean }) {
   );
 }
 
-/** Área do assinante (V2): Início, Compras, Usar cupom, Histórico e Conta, com navegação flutuante. */
+/** Área do assinante (V2): Início, Economia, Usar cupom, Histórico e Conta, com navegação flutuante. Compras ficam em Conta. */
 export function Conta({ me, tab, reloadMe, logout }: { me: Me; tab?: string; reloadMe: () => void; logout: () => void }) {
   const [open, setOpen] = useState<Offer | null>(null);
+  const previous = useRef<{ y: number; element: HTMLElement | null } | null>(null);
+  const [refresh, setRefresh] = useState(0);
+  const openOffer = (offer: Offer) => {
+    previous.current = { y: window.scrollY, element: document.activeElement instanceof HTMLElement ? document.activeElement : null };
+    setOpen(offer);
+  };
+  const closeOffer = () => { setOpen(null); setRefresh(n => n + 1); };
+  useLayoutEffect(() => {
+    if (open) {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      document.querySelector<HTMLElement>('.ux-detail .cr-roundbtn')?.focus({ preventScroll: true });
+    } else if (previous.current) {
+      const saved = previous.current; previous.current = null;
+      if (saved.element?.isConnected) saved.element.focus({ preventScroll: true });
+      window.scrollTo({ top: saved.y, left: 0, behavior: 'instant' });
+    }
+  }, [open]);
   // Fica no topo para não perder a localização ao abrir e fechar uma oferta (só em memória, DEC-037).
   const perto = usePerto();
   const favs = useFavs();
@@ -54,24 +75,29 @@ export function Conta({ me, tab, reloadMe, logout }: { me: Me; tab?: string; rel
   // Comprou uma edição que ainda não começou: o acesso já é dele, só passa a valer na data da edição (definida no painel).
   const upcoming = active ? undefined : me.entitlements.filter(e => e.status === 'ACTIVE' && e.valid_from > me.now).sort((a, b) => a.valid_from - b.valid_from)[0];
   const suspended = !active && !upcoming && me.entitlements.some(e => e.status === 'SUSPENDED');
-  const t = tab === 'compras' || tab === 'uso' || tab === 'perfil' || tab === 'presente' || tab === 'cupons' ? tab : 'inicio';
-  const on: NavTab = t === 'presente' ? 'perfil' : t;
+  const t = tab === 'compras' || tab === 'economia' || tab === 'uso' || tab === 'perfil' || tab === 'presente' || tab === 'cupons' ? tab : 'inicio';
+  const on: NavTab = t === 'presente' || t === 'compras' ? 'perfil' : t;
   const first = me.user.name?.split(' ')[0];
   // Oferta aberta: tela própria, sem a navegação (botão fixo embaixo); o cupom é sempre Noite.
-  if (open) return <Detalhe offer={open} onBack={() => setOpen(null)} perto={perto} favs={favs} />;
-  return (
-    <CrApp nav={<BottomNav on={on} />}>
-      {(t === 'inicio' || t === 'cupons') && <Inicio me={me} first={first} active={active} upcoming={upcoming} suspended={suspended} onOpen={setOpen} lista={t === 'cupons'} perto={perto} favs={favs} />}
-      {t === 'compras' && <><Head title="Compras" lifted /><div className="cr-scroll lift"><Compras /></div></>}
+  return (<>
+    <div hidden={!!open} inert={!!open}>
+    <CrApp motionKey={t} motion={!open} className={t === 'inicio' || t === 'cupons' ? 'cr-catalog-wide' : 'cr-account-wide'} nav={<BottomNav on={on} />}>
+      {(t === 'inicio' || t === 'cupons') && <Inicio me={me} first={first} active={active} upcoming={upcoming} suspended={suspended} onOpen={openOffer} lista={t === 'cupons'} perto={perto} favs={favs} refresh={refresh} />}
+      {t === 'economia' && <EconomiaTela />}
+      {t === 'compras' && <><Head title="Compras e pagamentos" back="#/conta/perfil" lifted /><div className="cr-scroll lift"><Compras /></div></>}
       {t === 'uso' && <Uso />}
       {t === 'perfil' && <Perfil me={me} plan={active ?? upcoming} logout={logout} />}
       {t === 'presente' && <><Head title="Ativar presente" back="#/conta/perfil" lifted /><div className="cr-scroll lift"><Presente onDone={() => { reloadMe(); go('/conta'); }} /></div></>}
     </CrApp>
-  );
+    </div>
+    {open && <div className="ux-detail"><Detalhe offer={open} onBack={closeOffer} perto={perto} favs={favs} /></div>}
+  </>);
 }
 
-function Inicio({ me, first, active, upcoming, suspended, onOpen, lista, perto, favs }: { me: Me; first?: string; active?: Ent; upcoming?: Ent; suspended: boolean; onOpen: (o: Offer) => void; lista: boolean; perto: Perto; favs: Favs }) {
+function Inicio({ me, first, active, upcoming, suspended, onOpen, lista, perto, favs, refresh }: { me: Me; first?: string; active?: Ent; upcoming?: Ent; suspended: boolean; onOpen: (o: Offer) => void; lista: boolean; perto: Perto; favs: Favs; refresh: number }) {
   const [q, setQ] = useState('');
+  const [guide, setGuide] = useState(() => { try { return localStorage.getItem('cdr-guia-v2') !== '1'; } catch { return true; } });
+  const dismissGuide = () => { setGuide(false); try { localStorage.setItem('cdr-guia-v2', '1'); } catch { /* navegação continua */ } };
   const city = (active ?? upcoming ?? me.entitlements[0])?.city;
   return (
     <>
@@ -83,19 +109,22 @@ function Inicio({ me, first, active, upcoming, suspended, onOpen, lista, perto, 
         </Head>}
       <div className="cr-scroll lift">
         {active && (
-          <label className="cr-search">
+          <div className="cr-search">
             <Icon name="search" size={20} />
             <input type="search" aria-label="Buscar parceiro ou benefício" placeholder="Buscar" value={q} onChange={e => setQ(e.target.value)} />
+            {q && <button type="button" className="ux-clear" aria-label="Limpar busca" onClick={() => setQ('')}><Icon name="x" size={18} /></button>}
             {city && <span className="cidade"><Icon name="pin" size={14} />{city}</span>}
-          </label>
+          </div>
         )}
-        {!lista && <Convite />}
-        {active ? <Catalogo citySlug={active.city_slug} q={q} onOpen={onOpen} until={active.valid_until} edition={active.edition} lista={lista} perto={perto} favs={favs} />
+        {!lista && active && !q && guide && <PrimeiroRole dismiss={dismissGuide} />}
+        {!lista && !q && (!active || !guide) && <Convite />}
+        {active && cortesiaLimitada(active) && <AvisoCortesia e={active} />}
+        {active ? <Catalogo citySlug={active.city_slug} q={q} onOpen={onOpen} until={active.valid_until} edition={active.edition} lista={lista} perto={perto} favs={favs} refresh={refresh} clearSearch={() => setQ('')} />
           : upcoming ? <>
             <div className="cr-destaque"><div><div className="k">Acesso garantido</div><div className="m" style={{ textAlign: 'left' }}>{upcoming.edition} · {upcoming.city}</div></div><span className="v">{date(upcoming.valid_from)}</span></div>
             <p className="cr-alert">Sua assinatura está confirmada. Os cupons ficam disponíveis a partir de {date(upcoming.valid_from)}. <a className="cr-link" href="#/">Ver parceiros</a></p>
           </>
-          : suspended ? <div className="cr-card sombra cr-pad cr-stack"><div><Tag tone="bad">Acesso suspenso</Tag></div><p style={{ margin: 0 }}>Fale com o suporte do clube.</p></div>
+          : suspended ? <div className="cr-card sombra cr-pad cr-stack"><div><Tag tone="bad">Acesso suspenso</Tag></div><p style={{ margin: 0 }}>Confira a situação do pagamento ou fale com o clube pelos canais informados na página de vendas.</p><a className="cr-btn cr-btn-quiet" href="#/conta/compras">Compras e pagamentos</a><SupportLink /></div>
           : <div className="cr-card sombra cr-pad cr-stack">
             <div><Tag>Sem acesso ativo</Tag></div>
             <h2 className="cr-title">Assine para ver e usar os cupons</h2>
@@ -108,9 +137,27 @@ function Inicio({ me, first, active, upcoming, suspended, onOpen, lista, perto, 
   );
 }
 
+/** Cortesia limitada: diz o que está liberado e até quando, com convite para assinar e liberar tudo. */
+function AvisoCortesia({ e }: { e: Ent }) {
+  const n = e.courtesy_offers ?? 0;
+  return (
+    <div className="cr-card sombra cr-pad cr-stack" role="note">
+      <div><Tag tone="sol">Cortesia</Tag></div>
+      <p style={{ margin: 0, fontWeight: 600 }}>{e.scope === 'OFFERS' ? `Sua cortesia libera ${n} ${n === 1 ? 'cupom' : 'cupons'}` : 'Sua cortesia libera todos os cupons'} até {date(e.valid_until - 1)}.</p>
+      <a className="cr-link" style={{ padding: 0, alignSelf: 'flex-start' }} href="#/">Quer todos os cupons durante a edição inteira? Assine o clube</a>
+    </div>
+  );
+}
+
 const livre = (o: Offer) => o.availableNow && o.remaining > 0;
-function Catalogo({ citySlug, q, onOpen, until, edition, lista, perto, favs }: { citySlug: string; q: string; onOpen: (o: Offer) => void; until: number; edition: string; lista: boolean; perto: Perto; favs: Favs }) {
-  const l = useLoad(() => get<{ city: string; offers: Offer[] }>(`/api/offers?city=${citySlug}`), [citySlug]);
+function normalizeSearch(value: string) { return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); }
+
+function PrimeiroRole({ dismiss }: { dismiss: () => void }) {
+  return <section className="cr-card cr-pad cr-stack ux-guide" aria-label="Primeiro rolê"><div className="ux-guide-head"><b>Seu primeiro rolê</b><button type="button" className="ux-clear" aria-label="Dispensar guia" onClick={dismiss}><Icon name="x" size={18} /></button></div><p className="cr-caption" style={{ margin: 0 }}>Escolha um benefício, confira as regras e gere o código somente quando estiver no balcão.</p><a href="#/conta/cupons" className="cr-btn cr-btn-quiet" onClick={dismiss}>Encontrar meu primeiro cupom</a></section>;
+}
+
+function Catalogo({ citySlug, q, onOpen, until, edition, lista, perto, favs, refresh, clearSearch }: { citySlug: string; q: string; onOpen: (o: Offer) => void; until: number; edition: string; lista: boolean; perto: Perto; favs: Favs; refresh: number; clearSearch: () => void }) {
+  const l = useView<{ city: string; offers: Offer[] }>(`/api/offers?city=${citySlug}`, refresh);
   const geo = useGeoConfig();
   const [cat, setCat] = useState<string | null>(null);
   const [bairro, setBairro] = useState<string | null>(null);
@@ -119,10 +166,13 @@ function Catalogo({ citySlug, q, onOpen, until, edition, lista, perto, favs }: {
   const [soFav, setSoFav] = useState(false);
   const [radius, setRadius] = useState<number | null>(null);
   const [view, setView] = useState<'lista' | 'mapa'>('lista');
+  const [limit, setLimit] = useState(30);
+  useEffect(() => { setLimit(30); }, [citySlug, q, cat, bairro, agora, hoje, soFav, radius, lista, perto.status]);
   const offers = l.data?.offers ?? [];
   const cats = useMemo(() => [...new Set(offers.map(o => o.category))], [offers]);
   const bairros = useMemo(() => districtsOf(offers.flatMap(o => o.locations)), [offers]);
-  const filtered = offers.filter(o => (!cat || o.category === cat) && (!q || `${o.title} ${o.partner}`.toLowerCase().includes(q.toLowerCase()))
+  const query = normalizeSearch(q);
+  const filtered = offers.filter(o => (!cat || o.category === cat) && (!query || normalizeSearch(`${o.title} ${o.partner}`).includes(query))
     && (!bairro || o.locations.some(x => x.district?.trim() === bairro)) && (!agora || livre(o)) && (!hoje || (o.validToday && o.remaining > 0)) && (!soFav || favs.is(o)));
   // DEC-038: a ordem do admin vale até a pessoa tocar em "Perto de mim"; aí ordena pela unidade mais próxima.
   const near = perto.status === 'on' && perto.origin ? byProximity(filtered, perto.origin, o => o.locations, radius) : null;
@@ -131,7 +181,7 @@ function Catalogo({ citySlug, q, onOpen, until, edition, lista, perto, favs }: {
   const now = offers.filter(livre).length;
   if (l.loading && !l.data) return <CrLoading />;
   if (l.error) return <CrError error={l.error} onRetry={l.reload} />;
-  const filtrando = !!near || agora || hoje || soFav || !!bairro;
+  const filtrando = !!near || agora || hoje || soFav || !!bairro || !!q.trim() || !!cat;
   const temFav = offers.some(o => favs.is(o));
   // Cada oferta aparece uma vez só: novidades (DEC-044), depois as disponíveis agora em destaque, o resto na lista.
   const novas = lista || filtrando ? [] : shown.filter(o => o.isNew && o.remaining > 0).slice(0, 8);
@@ -140,6 +190,9 @@ function Catalogo({ citySlug, q, onOpen, until, edition, lista, perto, favs }: {
   if (!near) resto.sort((a, b) => Number(livre(b)) - Number(livre(a)));
   return (
     <>
+      {l.refreshing && l.data && <span className="sr-only" role="status">Atualizando benefícios…</span>}
+      {/* Início ≠ Usar cupom: no Início, os roteiros prontos de economia vêm primeiro (DEC-068). */}
+      {!lista && !filtrando && !q && !cat && <Roteiros citySlug={citySlug} offers={offers} onOpen={onOpen} />}
       {cats.length > 1 && <Categorias cats={cats} on={cat} set={setCat} cores={Object.fromEntries(offers.map(o => [o.category, o.category_color]))} />}
       <PertoBar perto={perto} radii={geo.radiusKm} radius={radius} setRadius={setRadius} agora={agora} setAgora={setAgora} view={view} setView={setView}
         extra={<>
@@ -147,6 +200,7 @@ function Catalogo({ citySlug, q, onOpen, until, edition, lista, perto, favs }: {
           {(temFav || soFav) && <button type="button" className="cr-chip" aria-pressed={soFav} onClick={() => setSoFav(!soFav)}><Icon name="heart" size={16} />Favoritos</button>}
         </>} />
       {perto.status !== 'on' && <Bairros all={bairros} on={bairro} set={setBairro} />}
+      {filtrando && <button className="cr-link" onClick={() => { clearSearch(); setCat(null); setBairro(null); setAgora(false); setHoje(false); setSoFav(false); setRadius(null); perto.off(); setView('lista'); }}>Limpar filtros</button>}
       {view === 'mapa' && <Mapa points={mapPoints(shown, onOpen)} origin={perto.origin} styleUrl={geo.mapStyle} city={l.data?.city} />}
       {lista
         ? <Passos items={['Escolha o benefício', 'Gere o código no balcão', 'O atendente confirma']} />
@@ -162,8 +216,9 @@ function Catalogo({ citySlug, q, onOpen, until, edition, lista, perto, favs }: {
       {view === 'lista' && resto.length > 0 && <>
         <div className="cr-sec"><h2>{near ? 'Mais perto de você' : soFav ? 'Seus favoritos' : hoje ? 'Valem hoje' : lista ? 'Benefícios' : destaque.length || novas.length ? 'Mais benefícios' : 'Benefícios'}</h2><span className="cr-caption cr-muted">{shown.length} de {offers.length}</span></div>
         {lista
-          ? <div className="cr-stack">{resto.map(o => <OfferTicket key={o.id} o={o} onOpen={onOpen} km={km.get(o.id)} fav={favs.is(o)} />)}</div>
-          : <div className="cr-stack">{resto.map(o => <OfferRow key={o.id} o={o} onOpen={onOpen} km={km.get(o.id)} fav={favs.is(o)} />)}</div>}
+          ? <div className="cr-stack cr-offer-grid">{resto.slice(0, limit).map(o => <OfferTicket key={o.id} o={o} onOpen={onOpen} km={km.get(o.id)} fav={favs.is(o)} />)}</div>
+          : <div className="cr-stack cr-offer-grid">{resto.slice(0, limit).map(o => <OfferRow key={o.id} o={o} onOpen={onOpen} km={km.get(o.id)} fav={favs.is(o)} />)}</div>}
+        {resto.length > limit && <button type="button" className="cr-btn cr-btn-quiet cr-btn-block" onClick={() => setLimit(n => n + 30)}>Mostrar mais benefícios ({resto.length - limit} restantes)</button>}
       </>}
       {!shown.length && <p className="cr-muted" style={{ textAlign: 'center' }}>{soFav ? 'Toque no coração de um benefício para guardar aqui.' : hoje ? 'Nenhum benefício vale mais hoje.' : 'Nenhum benefício encontrado.'}</p>}
       {!lista && <SugerirLugar citySlug={citySlug} />}
@@ -230,7 +285,7 @@ function OfferRow({ o, onOpen, km, fav }: { o: Offer; onOpen: (o: Offer) => void
 function OfferTicket({ o, onOpen, km, fav }: { o: Offer; onOpen: (o: Offer) => void; km?: number | null; fav?: boolean }) {
   const usado = o.remaining === 0;
   return (
-    <TicketMini cor={o.category_color} partner={o.partner} photo={o.partner_photo} title={o.title} type={o.type} value={o.value} rasgado={usado} disabled={usado}
+    <TicketMini cor={o.category_color} partner={o.partner} photo={o.partner_photo} logo={o.partner_logo} title={o.title} type={o.type} value={o.value} rasgado={usado} disabled={usado}
       onClick={() => onOpen(o)} label={`${o.partner}: ${o.title}. ${o.category}.${usado ? ' Já utilizado.' : ''}`}
       carimbo={usado ? <Carimbo>Usado</Carimbo> : undefined}
       meta={<>{km !== undefined && km !== null && <span className="cr-dist">{distanceLabel(km)} · </span>}{o.category}{o.locations[0]?.district ? ` · ${o.locations[0].district}` : ''}</>}
@@ -245,9 +300,18 @@ function OfferTicket({ o, onOpen, km, fav }: { o: Offer; onOpen: (o: Offer) => v
 function Detalhe({ offer: o, onBack, perto, favs }: { offer: Offer; onBack: () => void; perto: Perto; favs: Favs }) {
   const [coupon, setCoupon] = useState<{ challengeId: string; qr: string; shortCode: string; expiresAt: number } | null>(null);
   const [confirm, setConfirm] = useState(false);
+  useLayoutEffect(() => { if (coupon) window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); }, [coupon]);
   const a = useAction();
-  const gen = () => a.run(async () => { setCoupon(await post(`/api/offers/${o.id}/challenge`)); setConfirm(false); });
-  if (coupon) return <Cupom coupon={coupon} offer={o} onClose={onBack} onRenew={gen} />;
+  const lock = useRef(false);
+  const gen = async () => {
+    if (lock.current) return;
+    lock.current = true;
+    try { await a.run(async () => { setCoupon(await post(`/api/offers/${o.id}/challenge`)); setConfirm(false); }); }
+    finally { lock.current = false; }
+  };
+  const closeConfirm = () => { if (!lock.current) setConfirm(false); };
+  const dialog = useDialogFocus<HTMLDivElement>(confirm, closeConfirm);
+  if (coupon) return <Cupom key={coupon.challengeId} coupon={coupon} offer={o} onClose={onBack} onRenew={gen} renewing={a.busy} renewError={a.error} />;
   const origin = perto.status === 'on' ? perto.origin : null;
   const dist = (x: Offer['locations'][number]) => (origin && isValidLatLng({ lat: x.lat ?? undefined, lng: x.lng ?? undefined }) ? distanceKm(origin, { lat: x.lat!, lng: x.lng! }) : null);
   // Com "Perto de mim" ligado, a unidade mais próxima vem primeiro.
@@ -263,13 +327,17 @@ function Detalhe({ offer: o, onBack, perto, favs }: { offer: Offer; onBack: () =
         <div className="cr-selo-grande" aria-hidden="true"><span className="v">{v}</span>{r && <span className="r">{r}</span>}</div>
       </Head>
       <div className="cr-scroll" style={{ paddingTop: 24 }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, paddingRight: 110 }}>
-          <h1 className="cr-title" style={{ fontSize: 24 }}>{o.partner}</h1>
-          <span style={{ fontSize: 15, fontWeight: 600 }}>{o.title}</span>
+        <div className="cr-oferta-nome">
+          <Foto src={o.partner_logo} className="tk-plogo" alt={`Logo de ${o.partner}`} />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
+            <h1 className="cr-title" style={{ fontSize: 24 }}>{o.partner}</h1>
+            <span style={{ fontSize: 15, fontWeight: 600 }}>{o.title}</span>
+          </div>
         </div>
         <p className="cr-muted" style={{ margin: '-8px 0 0', fontSize: 15 }}>{o.benefit}{o.partner_description ? `. ${o.partner_description}` : ''}</p>
         {loc && <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14, fontWeight: 600, marginTop: -8 }}><Icon name="pin" size={16} />{loc.address}{loc.district ? `, ${loc.district}` : ''}{dist(loc) !== null && <span className="cr-dist"> · {distanceLabel(dist(loc))}</span>}</span>}
         {loc && <ComoChegar loc={loc} />}
+        {o.instagram && <span className="cr-chips"><a className="cr-chip cr-chip-ig" href={instagramUrl(o.instagram)} target="_blank" rel="noreferrer" aria-label={`Abrir o Instagram de ${o.partner}`}><Icon name="instagram" size={16} />Ver no Instagram · @{o.instagram}</a></span>}
         <div className="cr-chips">
           {o.isNew && <span className="cr-chip"><Icon name="sparkles" size={15} />Nova no clube</span>}
           <span className="cr-chip"><Icon name="calendar" size={15} />{o.when}{!o.availableNow && o.validToday && o.remaining > 0 ? ' · vale mais tarde hoje' : ''}</span>
@@ -288,8 +356,7 @@ function Detalhe({ offer: o, onBack, perto, favs }: { offer: Offer; onBack: () =
             {locs.map((l, i) => <li key={i}><b>{l.name}:</b> {l.address}{l.district ? `, ${l.district}` : ''}{l.hours ? ` · ${l.hours}` : ''}{l.phone ? ` · ${l.phone}` : ''}{dist(l) !== null ? ` · ${distanceLabel(dist(l))}` : ''}{locs.length > 1 && <> <ComoChegar loc={l} /></>}</li>)}
           </ul>
         </section>
-        {o.instagram && <a className="cr-link" style={{ alignSelf: 'flex-start', padding: 0 }} href={`https://instagram.com/${o.instagram.replace(/^@/, '')}`} target="_blank" rel="noreferrer">{o.instagram}</a>}
-        <CrError error={a.error} />
+        {!confirm && <CrError error={a.error} />}
       </div>
       <div className="cr-cta">
         <button className="cr-btn cr-btn-primary cr-btn-block" disabled={a.busy || o.remaining === 0 || !o.availableNow} onClick={() => setConfirm(true)}>
@@ -298,13 +365,14 @@ function Detalhe({ offer: o, onBack, perto, favs }: { offer: Offer; onBack: () =
         <p className="cr-note">Gere o código só quando estiver no estabelecimento. Ele vale por 5 minutos.</p>
       </div>
       {confirm && (
-        <div className="cr-sheet-back" onClick={() => setConfirm(false)}>
-          <div className="cr-sheet" role="dialog" aria-modal="true" aria-label={`Você está no ${o.partner}?`} onClick={e => e.stopPropagation()}>
+        <div className="cr-sheet-back" onClick={closeConfirm}>
+          <div ref={dialog} tabIndex={-1} className="cr-sheet" role="dialog" aria-modal="true" aria-label={`Você está no ${o.partner}?`} onClick={e => e.stopPropagation()}>
             <span className="alca" aria-hidden="true" />
             <h2 className="cr-h2">Você está no {o.partner}?</h2>
             <p className="cr-muted" style={{ margin: 0, fontSize: 15 }}>Gere o código só quando for mostrar no balcão. Ele vale por poucos minutos e o uso só conta quando o parceiro confirmar.</p>
             <button className="cr-btn cr-btn-primary cr-btn-block" disabled={a.busy} onClick={gen}><Icon name="qr" size={20} />{a.busy ? 'Gerando…' : 'Estou aqui, gerar código'}</button>
-            <button className="cr-link" onClick={() => setConfirm(false)}>Agora não</button>
+            <CrError error={a.error} />
+            <button className="cr-link" disabled={a.busy} onClick={closeConfirm}>Agora não</button>
           </div>
         </div>
       )}
@@ -312,32 +380,52 @@ function Detalhe({ offer: o, onBack, perto, favs }: { offer: Offer; onBack: () =
   );
 }
 
-function Cupom({ coupon, offer, onClose, onRenew }: { coupon: { challengeId: string; qr: string; shortCode: string; expiresAt: number }; offer: Offer; onClose: () => void; onRenew: () => void }) {
+function Cupom({ coupon, offer, onClose, onRenew, renewing, renewError }: { coupon: { challengeId: string; qr: string; shortCode: string; expiresAt: number }; offer: Offer; onClose: () => void; onRenew: () => void; renewing: boolean; renewError: string | null }) {
   const [svg, setSvg] = useState('');
+  const [qrFailed, setQrFailed] = useState(false);
+  const [network, setNetwork] = useState(false);
+  const [check, setCheck] = useState(0);
   const [left, setLeft] = useState(Math.max(0, coupon.expiresAt - Date.now()));
-  const [status, setStatus] = useState<{ status: string; receipt: Receipt | null }>({ status: 'ISSUED', receipt: null });
-  useEffect(() => { void QRCode.toString(coupon.qr, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }).then(setSvg); }, [coupon.qr]);
+  const [status, setStatus] = useState<{ status: string; receipt: Receipt | null; survey?: boolean }>({ status: 'ISSUED', receipt: null });
+  useEffect(() => {
+    let active = true;
+    setSvg('');
+    // Código curto aparece imediatamente; gerador gráfico baixa só ao abrir o cupom.
+    void import('qrcode').then(m => m.default.toString(coupon.qr, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' })).then(
+      value => { if (active) setSvg(value); },
+      () => { if (active) setQrFailed(true); },
+    );
+    return () => { active = false; };
+  }, [coupon.qr]);
   useEffect(() => {
     const t = setInterval(() => setLeft(Math.max(0, coupon.expiresAt - Date.now())), 1000);
-    let stop = false;
+    let stop = false, timer: ReturnType<typeof setTimeout>;
+    let abort: AbortController | undefined;
     const poll = async () => {
       if (stop) return;
-      try { const s = await get<{ status: string; receipt: Receipt | null }>(`/api/challenges/${coupon.challengeId}`); setStatus(s); if (s.status !== 'ISSUED') return; } catch { /* tenta de novo */ }
-      setTimeout(poll, 2500);
+      const request = new AbortController(); abort = request;
+      const deadline = setTimeout(() => request.abort(), 10000);
+      try {
+        const s = await api<{ status: string; receipt: Receipt | null; survey?: boolean }>('GET', `/api/challenges/${coupon.challengeId}`, undefined, request.signal);
+        if (stop) return;
+        setStatus(s); setNetwork(false); if (s.status !== 'ISSUED') return;
+      } catch { if (!stop) setNetwork(true); }
+      finally { clearTimeout(deadline); }
+      if (!stop) timer = setTimeout(poll, 2500);
     };
     void poll();
-    return () => { stop = true; clearInterval(t); };
-  }, [coupon]);
+    return () => { stop = true; abort?.abort(); clearInterval(t); clearTimeout(timer); };
+  }, [coupon, check]);
   if (status.status === 'USED' && status.receipt) {
     const r = status.receipt;
     return (
-      <CrApp noite>
+      <CrApp noite motionKey="resgate">
         <div className="cr-scroll" style={{ paddingTop: 'calc(20px + env(safe-area-inset-top))' }}>
           <div className="cr-topbar"><RoundBack to={onClose} label="Fechar" icon="x" /><h1 className="t">Resgate</h1></div>
           <div className="cr-okmark"><Icon name="check" size={48} /></div>
           <h2 className="cr-h1" style={{ textAlign: 'center' }}>Cupom utilizado</h2>
           <p style={{ margin: 0, textAlign: 'center' }}>{r.partner} confirmou seu {r.offerTitle} em {dateTime(r.at)}. Bom rolê!</p>
-          <TicketGrande cor={offer.category_color} category={offer.category} partner={offer.partner} title={offer.title} type={offer.type} value={offer.value} rasgado>
+          <TicketGrande cor={offer.category_color} category={offer.category} partner={offer.partner} logo={offer.partner_logo} title={offer.title} type={offer.type} value={offer.value} rasgado>
             <div style={{ alignSelf: 'stretch', textAlign: 'left' }}>
               <div className="cr-kv"><span>Comprovante</span><b className="cr-anton" style={{ fontSize: 20 }}>{r.receiptCode}</b></div>
               <div className="cr-kv"><span>Local</span><b>{r.location}</b></div>
@@ -345,6 +433,7 @@ function Cupom({ coupon, offer, onClose, onRenew }: { coupon: { challengeId: str
             </div>
             <Carimbo>Utilizado</Carimbo>
           </TicketGrande>
+          {status.survey && <PesquisaRapida redemptionId={r.redemptionId} partner={r.partner} />}
           <button className="cr-btn cr-btn-primary cr-btn-block" onClick={onClose}>Concluir</button>
         </div>
       </CrApp>
@@ -353,40 +442,44 @@ function Cupom({ coupon, offer, onClose, onRenew }: { coupon: { challengeId: str
   const expired = left === 0 || status.status === 'EXPIRED' || status.status === 'INVALIDATED';
   const mm = String(Math.floor(left / 60000)).padStart(2, '0'), ss = String(Math.floor(left / 1000) % 60).padStart(2, '0');
   return (
-    <CrApp noite>
+    <CrApp noite motion={false} motionKey="codigo">
       <div className="cr-scroll" style={{ paddingTop: 'calc(20px + env(safe-area-inset-top))', gap: 18 }}>
         <div className="cr-topbar"><RoundBack to={onClose} label="Fechar" icon="x" /><h1 className="t">Mostre ao atendente</h1></div>
-        <TicketGrande cor={offer.category_color} category={offer.category} partner={offer.partner} title={offer.title} type={offer.type} value={offer.value}>
+        <TicketGrande cor={offer.category_color} category={offer.category} partner={offer.partner} logo={offer.partner_logo} title={offer.title} type={offer.type} value={offer.value}>
             {expired ? <>
-              <p className="cr-alert" style={{ margin: 0 }}>Código expirado sem uso. Seu benefício continua intacto: gere outro quando estiver no balcão.</p>
-              <button className="cr-btn cr-btn-primary cr-btn-block" onClick={onRenew}><Icon name="qr" size={20} />Gerar novo código</button>
+              <p className="cr-alert" style={{ margin: 0 }}>{status.status === 'EXPIRED' || status.status === 'INVALIDATED' ? 'Este código não está mais válido. Gere outro no balcão.' : 'O tempo do código terminou. Confira a confirmação do atendente antes de gerar outro.'}</p>
+              <button className="cr-btn cr-btn-primary cr-btn-block" disabled={renewing || network || status.status === 'ISSUED'} onClick={onRenew}><Icon name="qr" size={20} />{renewing ? 'Gerando…' : 'Gerar novo código'}</button>
+              {status.status === 'ISSUED' && <button type="button" className="cr-link" onClick={() => setCheck(n => n + 1)}>Consultar confirmação</button>}
+              <CrError error={renewError} />
             </> : <>
-              <div className="cr-qr"><div className="code-svg" aria-label="QR code do cupom" role="img" dangerouslySetInnerHTML={{ __html: svg }} /></div>
+              {svg ? <div className="cr-qr"><div className="code-svg" aria-label="QR code do cupom" role="img" dangerouslySetInnerHTML={{ __html: svg }} /></div> : <p role="status" className="cr-caption">{qrFailed ? 'QR indisponível. Use o código abaixo.' : 'Preparando QR Code…'}</p>}
               <p className="cr-code" aria-label="Código do cupom">{coupon.shortCode.split('').join(' ')}</p>
               <span className="cr-caption cr-muted" style={{ marginTop: -6 }}>Se o leitor falhar, o atendente digita o código</span>
             </>}
         </TicketGrande>
+        {network && <div className="cr-alert" role="status">Sem confirmação do servidor. Não considere o uso concluído até receber o comprovante.<button type="button" className="cr-link" onClick={() => setCheck(n => n + 1)}>Consultar novamente</button></div>}
         {!expired && <span className="cr-timer" role="timer"><Icon name="clock" size={18} /> Código válido por {mm}:{ss}</span>}
         <div className="cr-alert" style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
           <Icon name="shield" />
           <span className="cr-caption">Uso único. Depois de confirmado pelo parceiro, este código não vale de novo, mesmo em outro aparelho.</span>
         </div>
-        <button className="cr-btn cr-btn-ghost cr-btn-block" onClick={onClose}>Cancelar</button>
+        <button className="cr-btn cr-btn-ghost cr-btn-block" disabled={renewing} onClick={onClose}>Fechar código</button>
+        {(network || renewError || expired) && <SupportLink />}
       </div>
     </CrApp>
   );
 }
 
-type Resgates = { redemptions: Array<{ id: string; receiptCode: string; at: number; reversed: boolean; title: string; partner: string; location: string; type: string | null; value: number | null; photo: string | null; category: string; categoryColor: TicketCor }>; estimatedSavingsCents: number };
+type Resgates = { redemptions: Array<{ id: string; receiptCode: string; at: number; reversed: boolean; title: string; partner: string; location: string; type: string | null; value: number | null; photo: string | null; logo?: string | null; category: string; categoryColor: TicketCor }>; estimatedSavingsCents: number };
 function Economia({ data }: { data: Resgates }) {
   const n = data.redemptions.filter(r => !r.reversed).length;
   return data.estimatedSavingsCents > 0
-    ? <div className="cr-destaque"><div><div className="k">Você já economizou</div><div className="v">{brl(data.estimatedSavingsCents)}</div></div><span className="m">em {n} {n === 1 ? 'rolê' : 'rolês'}</span></div>
+    ? <div className="cr-destaque"><div><div className="k">Economia estimada nos seus rolês</div><div className="v">{brl(data.estimatedSavingsCents)}</div></div><span className="m">em {n} {n === 1 ? 'rolê' : 'rolês'}</span></div>
     : <div className="cr-destaque"><div><div className="k">Resgates</div><div className="v">{n}</div></div><span className="m">{n ? 'bom rolê!' : 'o primeiro tá te esperando'}</span></div>;
 }
 
 function Uso() {
-  const l = useLoad(() => get<Resgates>('/api/redemptions'));
+  const l = useView<Resgates>('/api/redemptions');
   const rs = l.data?.redemptions ?? [];
   return (
     <>
@@ -399,7 +492,7 @@ function Uso() {
           {/* DEC-055: os mesmos tickets do "Usar cupom", já com o canhoto destacado. */}
           {rs.length ? <div className="cr-stack" role="list" aria-label="Cupons usados">
             {rs.map(r => (
-              <TicketMini key={r.id} cor={r.categoryColor} partner={r.partner} photo={r.photo} title={r.title} type={r.type} value={r.value} rasgado
+              <TicketMini key={r.id} cor={r.categoryColor} partner={r.partner} photo={r.photo} logo={r.logo} title={r.title} type={r.type} value={r.value} rasgado
                 label={`${r.partner}: ${r.title}. ${r.reversed ? 'Estornado' : 'Utilizado'} em ${dateTime(r.at)}. Comprovante ${r.receiptCode}.`}
                 meta={<>{dateTime(r.at)} · {r.location}<br />Comprovante {r.receiptCode}</>}
                 carimbo={r.reversed ? <Carimbo tone="estorno">Estornado</Carimbo> : <Carimbo>Utilizado</Carimbo>} />
@@ -462,7 +555,7 @@ function Compras() {
 function Perfil({ me, plan, logout }: { me: Me; plan?: Ent; logout: () => void }) {
   const started = plan && plan.valid_from <= me.now;
   const [sugerir, setSugerir] = useState(false);
-  const l = useLoad(() => get<Resgates>('/api/redemptions'));
+  const l = useView<Resgates>('/api/redemptions');
   return (
     <>
       <Head title="Minha conta" lifted>
@@ -498,6 +591,8 @@ function Perfil({ me, plan, logout }: { me: Me; plan?: Ent; logout: () => void }
           {plan && <button className="cr-row" onClick={() => setSugerir(true)}><Icon name="plus" /><div className="grow">Sugerir um lugar para o clube</div><Icon name="right" /></button>}
           {me.operatorLocations > 0 && <a className="cr-row" href="#/parceiro"><Icon name="scan" /><div className="grow">Validar cupom (parceiro)</div><Icon name="right" /></a>}
           {me.admin && <a className="cr-row" href="#/admin"><Icon name="chart" /><div className="grow">Painel administrativo</div><Icon name="right" /></a>}
+          <a className="cr-row" href="#/cancelamento"><Icon name="card" /><div className="grow">Ajuda com cancelamento e reembolso</div><Icon name="right" /></a>
+          <div className="cr-row"><Icon name="info" /><div className="grow"><SupportLink /></div></div>
           <a className="cr-row" href="#/termos"><Icon name="shield" /><div className="grow">Privacidade e termos</div><Icon name="right" /></a>
           <button className="cr-row danger" onClick={logout}><Icon name="logout" /><div className="grow">Sair</div></button>
         </nav>
@@ -602,11 +697,12 @@ function SugestaoSheet({ citySlug, onClose }: { citySlug: string; onClose: () =>
   const [note, setNote] = useState('');
   const [done, setDone] = useState(false);
   const a = useAction();
+  const dialog = useDialogFocus<HTMLFormElement>(true, onClose);
   const send = async (e: React.FormEvent) => { e.preventDefault(); if (await a.run(() => post('/api/suggestions', { city: citySlug, name, note: note || undefined }))) setDone(true); };
   // Fora da área rolável: senão a navegação flutuante fica por cima da folha.
   return createPortal(
     <div className="cr-sheet-back" onClick={onClose}>
-      <form className="cr-sheet" role="dialog" aria-modal="true" aria-label="Sugerir um lugar" onClick={e => e.stopPropagation()} onSubmit={send}>
+      <form ref={dialog} tabIndex={-1} className="cr-sheet" role="dialog" aria-modal="true" aria-label="Sugerir um lugar" onClick={e => e.stopPropagation()} onSubmit={send}>
         <span className="alca" aria-hidden="true" />
         {done ? <>
           <h2 className="cr-h2">Valeu pela dica!</h2>
@@ -614,7 +710,7 @@ function SugestaoSheet({ citySlug, onClose }: { citySlug: string; onClose: () =>
           <button type="button" className="cr-btn cr-btn-primary cr-btn-block" onClick={onClose}>Fechar</button>
         </> : <>
           <h2 className="cr-h2">Sugerir um lugar</h2>
-          <label className="cr-field"><span>Nome do lugar</span><input value={name} maxLength={80} required autoFocus placeholder="Ex.: Pastelaria da Praça" onChange={e => setName(e.target.value)} /></label>
+          <label className="cr-field"><span>Nome do lugar</span><input value={name} maxLength={80} required placeholder="Ex.: Pastelaria da Praça" onChange={e => setName(e.target.value)} /></label>
           <label className="cr-field"><span>Por que ele? (opcional)</span><input value={note} maxLength={300} placeholder="Ex.: melhor pastel da cidade" onChange={e => setNote(e.target.value)} /></label>
           <CrError error={a.error} />
           <button className="cr-btn cr-btn-primary cr-btn-block" disabled={name.trim().length < 2 || a.busy}>{a.busy ? 'Enviando…' : 'Enviar sugestão'}</button>

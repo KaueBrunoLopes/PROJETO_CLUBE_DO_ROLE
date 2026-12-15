@@ -10,7 +10,7 @@ Este plano mostra o que será desenvolvido para lançar o Clube do Rolê digital
 - **Escopo:** o MVP completo da especificação, incluindo presente, cupons de assinatura e métricas.
 - **Não é cortado em nenhuma hipótese:** confirmação de pagamento pela API oficial do Asaas; eventos duplicados, fora de ordem e perdidos; cupom de uso único sob concorrência real; backup e restauração ensaiados; autorização explícita para produção.
 - **Calendário:** construção até 24/12, pausa em 25/12, homologação de 26 a 31/12, pausa em 01/01, produção de 02 a 04/01.
-- **Estado:** P0, P1 e P2 concluídas (DEC-001 a 034, DEC-T01 a T12; especificação aprovada em 10/12/2026). Próxima fase: P3.
+- **Estado:** P0, P1 e P2 concluídas (DEC-001 a 034, DEC-T01 a T12; especificação aprovada em 10/12/2026). P3–P7 implementadas na homologação integrada; seus gates finais ainda dependem de evidências da P8. P8 antecipada em andamento (docs/00 e docs/11); P9 não iniciada. Datas e requisitos do plano original preservados.
 
 ## 1. Cronograma até 05/01
 

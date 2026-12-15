@@ -42,6 +42,18 @@ describe('compra e pagamento', () => {
     expect((await startPurchase(w.env, 'https://app', bob, 'edi_1', 'SELF')).reused).toBe(true);
   });
 
+  it('não abre checkout com preço ou parcelas divergentes da cotação revisada', async () => {
+    const w = await world();
+    const m = fakeAsaas([]);
+    expect(await code(startPurchase(w.env, 'https://app', bob, 'edi_1', 'SELF', null, { amountCents: 11900, maxInstallments: 3 }))).toBe('QUOTE_CHANGED');
+    expect(m.calls.filter(c => c.method === 'POST' && c.path === '/checkouts')).toHaveLength(0);
+    const first = await startPurchase(w.env, 'https://app', bob, 'edi_1', 'SELF', null, { amountCents: 12000, maxInstallments: 3 });
+    await w.run('UPDATE editions SET price_cents=? WHERE id=?', 13000, 'edi_1');
+    expect(await code(startPurchase(w.env, 'https://app', bob, 'edi_1', 'SELF', null, { amountCents: 13000, maxInstallments: 3 }))).toBe('PENDING_CHECKOUT_MISMATCH');
+    expect(m.calls.filter(c => c.method === 'POST' && c.path === '/checkouts')).toHaveLength(1);
+    expect(await w.count("SELECT COUNT(*) n FROM purchases WHERE id=? AND status='PENDING'", first.purchaseId)).toBe(1);
+  });
+
   it('sem edição à venda não vende; quem já tem acesso não compra de novo', async () => {
     const w = await world();
     fakeAsaas([]);
@@ -93,6 +105,18 @@ describe('compra e pagamento', () => {
     await w.run('UPDATE purchases SET updated_at=? WHERE id=?', w.t - 10 * 60000, purchaseId);
     expect(await reconcile(w.env)).toBe(1);
     expect(await w.count("SELECT COUNT(*) n FROM entitlements WHERE purchase_id=?", purchaseId)).toBe(1);
+  });
+
+  it('concilia compra antiga enquanto a edição está vigente', async () => {
+    const w = await world();
+    const payments = [{ id: 'pay_1', status: 'CONFIRMED', value: 120 }];
+    fakeAsaas(payments);
+    const { purchaseId } = await startPurchase(w.env, 'https://app', bob, 'edi_1', 'SELF');
+    await verifyPurchase(w.env, purchaseId);
+    await w.run('UPDATE purchases SET confirmed_at=?,updated_at=? WHERE id=?', w.t - 90 * DAY, w.t - 2 * DAY, purchaseId);
+    payments[0]!.status = 'CHARGEBACK_REQUESTED';
+    expect(await reconcile(w.env)).toBe(1);
+    expect(await w.count("SELECT COUNT(*) n FROM entitlements WHERE purchase_id=? AND status='SUSPENDED'", purchaseId)).toBe(1);
   });
 
   it('chargeback suspende; disputa ganha reativa; estorno revoga', async () => {

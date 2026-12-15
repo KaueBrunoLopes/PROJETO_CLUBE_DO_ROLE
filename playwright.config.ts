@@ -7,8 +7,8 @@ export default defineConfig({
   workers: 1,
   use: { baseURL: 'http://127.0.0.1:8788', trace: 'off', launchOptions: process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {} },
   projects: [
-    { name: 'celular', use: { ...devices['Pixel 7'] }, testIgnore: /admin/ },
-    { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testMatch: /admin/ },
+    { name: 'celular', use: { ...devices['Pixel 7'] }, testIgnore: /admin|desktop/ },
+    { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testMatch: /admin|desktop/ },
   ],
   webServer: { command: 'npm run e2e:server', url: 'http://127.0.0.1:8788/api/health', timeout: 180_000, reuseExistingServer: false },
 });

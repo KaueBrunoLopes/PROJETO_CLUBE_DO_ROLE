@@ -10,7 +10,7 @@ Fontes oficiais: [webhooks](https://docs.asaas.com/docs/receba-eventos-do-asaas-
 2. **Retorno:** o Asaas devolve o cliente para `APP_ORIGIN`. A página mostra "em confirmação" até o pagamento ser conferido. O domínio de retorno precisa ser o mesmo cadastrado nos dados comerciais da conta.
 3. **Webhook:** `POST /api/webhooks/asaas`, autenticado pelo cabeçalho `asaas-access-token` (segredo `ASAAS_WEBHOOK_TOKEN`, 32 caracteres ou mais), corpo limitado, gravado na caixa de entrada com `event_id` único antes de responder 200.
 4. **Processamento separado:** a rotina de 5 em 5 minutos lê a caixa de entrada e **consulta a cobrança na API oficial** (`GET /payments/:id`) antes de qualquer mudança. Confere valor em centavos, referência externa, sessão de checkout e ambiente. Nunca ativa acesso só pelo conteúdo do webhook.
-5. **Conciliação:** a mesma rotina consulta as compras pendentes (`GET /payments?checkoutSession=`) e as confirmadas recentes, recupera pagamento sem webhook e acha estorno ou disputa sem evento. Divergência vira ocorrência para o admin, não correção silenciosa.
+5. **Conciliação:** a mesma rotina consulta as compras pendentes (`GET /payments?checkoutSession=`) e as confirmadas durante a vigência da edição ou nos 60 dias posteriores à confirmação, recupera pagamento sem webhook e acha estorno ou disputa sem evento. Divergência vira ocorrência para o admin, não correção silenciosa.
 6. **Reembolso:** o admin reembolsa pelo painel (`POST /payments/:id/refund`); o acesso é revogado quando o Asaas confirma.
 7. **Contestação:** abre → acesso suspenso; clube ganha → volta; clube perde → revogado (DEC-025). Presente com contestação fica retido.
 8. **Extrato:** o relatório de repasse lê `GET /financialTransactions` só para leitura (docs/13).

@@ -1,12 +1,21 @@
 import { expect, test } from '@playwright/test';
 import { login, totp } from './helpers';
+import { cortesiasNoPainel } from './cortesias';
+import { roteirosEconomia } from './roteiros-passos';
 
-test('admin passa pelo MFA, cria edição com datas locais e vê indicadores', async ({ page }) => {
+test('admin passa pelo MFA, cria edição com datas locais e vê indicadores', async ({ page, browser }) => {
   await login(page, 'admin@exemplo.test', '/#/admin');
   const secret = (await page.locator('p.code.small').innerText()).trim();
   await page.getByLabel('Código').fill(totp(secret));
   await page.getByRole('button', { name: 'Confirmar' }).click();
   await expect(page.getByRole('heading', { name: 'Indicadores' })).toBeVisible();
+  const menu = page.getByRole('navigation', { name: 'Seções do painel' });
+  await expect(menu.getByRole('link')).toHaveCount(19);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(menu.getByRole('link')).toHaveCount(0);
+  await menu.getByRole('button', { name: /Menu/ }).click();
+  await expect(menu.getByRole('link')).toHaveCount(19);
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByRole('tab', { name: 'Parceiros e ofertas' }).click();
   await expect(page.getByRole('heading', { name: 'Parceiros', exact: true })).toBeVisible();
 
@@ -84,4 +93,10 @@ test('admin passa pelo MFA, cria edição com datas locais e vê indicadores', a
   await expect(page.getByText('Esta tela vale para todas as cidades')).toBeVisible();
   await page.getByRole('button', { name: 'Limpar filtro' }).click();
   await expect(bar.getByLabel('Cidade')).toHaveValue('');
+
+  // Cortesias com cupons escolhidos, prazo e WhatsApp (DEC-065).
+  await cortesiasNoPainel(page, browser);
+
+  // Roteiros de economia (DEC-068).
+  await roteirosEconomia(page, browser);
 });

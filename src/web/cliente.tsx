@@ -1,12 +1,15 @@
 import type { ReactNode } from 'react';
+import { LoadingMark } from './loading';
+import { useEntrance } from './motion';
 import { message } from './api';
 import { Icon, Scene, categoryIcon } from './icons';
 
 /** Peças da área do assinante, venda e parceiro na identidade V2 "Pôr do Sol" (docs/09, design/v2-por-do-sol). */
 export const LOGO = '/marca/clube-do-role-adesivo-160.png';
 
-export function CrApp({ children, nav, noite, cta, className }: { children: ReactNode; nav?: ReactNode; noite?: boolean; cta?: boolean; className?: string }) {
-  return <div className={`cr-app${nav ? ' with-nav' : ''}${noite ? ' noite' : ''}${cta ? ' with-cta' : ''}${className ? ` ${className}` : ''}`}>{noite && <div className="cr-deco-sol" aria-hidden="true" />}{children}{nav}</div>;
+export function CrApp({ children, nav, noite, cta, className, motionKey = '', motion = true }: { children: ReactNode; nav?: ReactNode; noite?: boolean; cta?: boolean; className?: string; motionKey?: string | number | boolean; motion?: boolean }) {
+  const entrance = useEntrance<HTMLDivElement>(motionKey, motion, true);
+  return <div ref={entrance} className={`cr-app${nav ? ' with-nav' : ''}${noite ? ' noite' : ''}${cta ? ' with-cta' : ''}${className ? ` ${className}` : ''}`}>{noite && <div className="cr-deco-sol" aria-hidden="true" />}{children}{nav}</div>;
 }
 
 /** Botão redondo creme de voltar/fechar (44px). */
@@ -34,13 +37,13 @@ export function Brand({ right }: { right?: ReactNode }) {
   return <div className="cr-brand"><a href="#/" aria-label="Clube do Rolê, início"><img src={LOGO} alt="" width={54} height={52} /></a><span className="nome" aria-hidden="true">Clube do Rolê</span>{right}</div>;
 }
 
-export type NavTab = 'inicio' | 'compras' | 'cupons' | 'uso' | 'perfil';
+export type NavTab = 'inicio' | 'economia' | 'cupons' | 'uso' | 'perfil';
 /** Navegação flutuante escura; o botão central sol leva aos cupons. */
 export function BottomNav({ on }: { on: NavTab }) {
-  const items: Array<[NavTab, string, string, string]> = [['inicio', '#/conta', 'home', 'Início'], ['compras', '#/conta/compras', 'ticket', 'Compras'], ['cupons', '#/conta/cupons', 'qr', 'Usar cupom'], ['uso', '#/conta/uso', 'clock', 'Histórico'], ['perfil', '#/conta/perfil', 'user', 'Conta']];
+  const items: Array<[NavTab, string, string, string]> = [['inicio', '#/conta', 'home', 'Início'], ['economia', '#/conta/economia', 'trophy', 'Economia'], ['cupons', '#/conta/cupons', 'qr', 'Usar cupom'], ['uso', '#/conta/uso', 'clock', 'Histórico'], ['perfil', '#/conta/perfil', 'user', 'Conta']];
   return (
     <nav className="cr-nav" aria-label="Navegação">
-      {items.map(([k, href, ic, label]) => <a key={k} href={href} className={k === 'cupons' ? 'central' : undefined} aria-current={on === k ? 'page' : undefined} aria-label={label} title={label}><Icon name={ic} size={k === 'cupons' ? 26 : 24} /></a>)}
+      {items.map(([k, href, ic, label]) => <a key={k} href={href} className={k === 'cupons' ? 'central' : undefined} aria-current={on === k ? 'page' : undefined} aria-label={label} title={label}><Icon name={ic} size={k === 'cupons' ? 24 : 22} /><span className="ux-nav-label">{label}</span></a>)}
     </nav>
   );
 }
@@ -87,9 +90,9 @@ export function seal(type: string, value: number | null): [string, string] {
 
 export function CrError({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   if (!error) return null;
-  return <div className="cr-alert bad" role="alert">{typeof error === 'string' ? error : message(error)} {onRetry && <button className="cr-link" onClick={onRetry}>Tentar de novo</button>}</div>;
+  return <div className="cr-alert bad" role="alert">{typeof error === 'string' ? error : message(error)} {onRetry && <button type="button" className="cr-link" onClick={onRetry}>Tentar de novo</button>}</div>;
 }
-export function CrLoading({ label = 'Carregando…' }: { label?: string }) { return <p className="cr-muted" role="status" style={{ textAlign: 'center', padding: 24, margin: 0 }}>{label}</p>; }
+export function CrLoading({ label = 'Carregando…' }: { label?: string }) { return <LoadingMark label={label} />; }
 
 export function Foot({ instagram }: { instagram?: string | null }) {
   return <footer className="cr-foot"><a href="#/termos">Termos de uso</a> · <a href="#/privacidade">Privacidade</a>{instagram && <> · <a href={`https://www.instagram.com/${instagram}/`} target="_blank" rel="noreferrer">@{instagram}</a></>} · Clube do Rolê</footer>;

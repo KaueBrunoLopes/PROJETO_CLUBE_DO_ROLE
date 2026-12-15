@@ -11,8 +11,13 @@ on:
         description: 'Digite exatamente: PUBLICAR PRODUCAO'
         required: true
         type: string
+      sha_aprovado:
+        description: 'SHA completo aprovado no gate P9'
+        required: true
+        type: string
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: deploy-production
   cancel-in-progress: false
@@ -27,9 +32,16 @@ jobs:
       - name: Trava (só main e só com a frase)
         env:
           CONFIRMACAO: ${{ inputs.confirmacao }}
+          SHA_APROVADO: ${{ inputs.sha_aprovado }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           [ "$GITHUB_REF" = "refs/heads/main" ] || { echo "Produção só é publicada a partir da main (recebido: $GITHUB_REF)."; exit 1; }
           [ "$CONFIRMACAO" = "PUBLICAR PRODUCAO" ] || { echo "Frase de confirmação incorreta; nada foi feito."; exit 1; }
+          [ "$SHA_APROVADO" = "$GITHUB_SHA" ] || { echo "SHA diferente do aprovado."; exit 1; }
+          curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&branch=main&event=push&status=success&per_page=10" \
+            | jq -e --arg sha "$GITHUB_SHA" 'any(.workflow_runs[]?; .head_sha == $sha and .head_branch == "main" and .event == "push" and .conclusion == "success")' >/dev/null \
+            || { echo "CI de push na main não aprovado para o SHA solicitado."; exit 1; }
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -46,6 +58,56 @@ jobs:
           origin=$(grep -E '^APP_ORIGIN' <<<"$prod" | sed -E 's/.*"(.*)".*/\1/')
           [[ "$origin" =~ ^https://[a-z0-9.-]+$ ]] || { echo "APP_ORIGIN de produção inválido: $origin"; exit 1; }
           echo "ORIGIN=$origin" >> "$GITHUB_ENV"
+      - name: Conferir segredos antes de alterar infraestrutura
+        env:
+          DATA_ENC_KEY: ${{ secrets.PROD_DATA_ENC_KEY }}
+          ASAAS_API_KEY: ${{ secrets.PROD_ASAAS_API_KEY }}
+          ASAAS_WEBHOOK_TOKEN: ${{ secrets.PROD_ASAAS_WEBHOOK_TOKEN }}
+          GOOGLE_CLIENT_ID: ${{ secrets.PROD_GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.PROD_GOOGLE_CLIENT_SECRET }}
+          TURNSTILE_SITE_KEY: ${{ secrets.PROD_TURNSTILE_SITE_KEY }}
+          TURNSTILE_SECRET: ${{ secrets.PROD_TURNSTILE_SECRET }}
+          EMAIL_API_KEY: ${{ secrets.PROD_EMAIL_API_KEY }}
+          EMAIL_FROM: ${{ secrets.PROD_EMAIL_FROM }}
+          ADMIN_BOOTSTRAP_EMAILS: ${{ secrets.PROD_ADMIN_BOOTSTRAP_EMAILS }}
+          CF_ANALYTICS_TOKEN: ${{ secrets.PROD_CF_ANALYTICS_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.PROD_CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          for key in ASAAS_API_KEY ASAAS_WEBHOOK_TOKEN GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET TURNSTILE_SITE_KEY TURNSTILE_SECRET EMAIL_API_KEY EMAIL_FROM ADMIN_BOOTSTRAP_EMAILS; do
+            [ -n "${!key}" ] || { echo "Segredo obrigatório ausente: $key"; exit 1; }
+          done
+          [ ${#ASAAS_WEBHOOK_TOKEN} -ge 32 ] || { echo "Token do webhook inválido."; exit 1; }
+          [ -z "$DATA_ENC_KEY" ] || [ ${#DATA_ENC_KEY} -ge 32 ] || { echo "Chave de cifra inválida."; exit 1; }
+          printf '%s' "$EMAIL_FROM" | grep -Eq '^([^<>]+<)?[^@<>[:space:]]+@[^@<>[:space:]]+>?$' || { echo "Remetente inválido."; exit 1; }
+          code=$(curl -sS -o "$RUNNER_TEMP/existing-preflight.json" -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/clube-role/secrets")
+          if [ "$code" = 200 ]; then
+            jq -e '.success == true and (.result | type == "array")' "$RUNNER_TEMP/existing-preflight.json" >/dev/null
+            if ! jq -e '[.result[]?.name] | index("DATA_ENC_KEY") != null' "$RUNNER_TEMP/existing-preflight.json" >/dev/null; then
+              [ ${#DATA_ENC_KEY} -ge 32 ] || { echo "Chave de cifra inicial ausente."; exit 1; }
+            fi
+          elif [ "$code" = 404 ]; then
+            [ ${#DATA_ENC_KEY} -ge 32 ] || { echo "Primeira publicação exige chave de cifra."; exit 1; }
+          else
+            echo "Não foi possível verificar o Worker (HTTP $code)."; exit 1
+          fi
+          rm -f "$RUNNER_TEMP/existing-preflight.json"
+          # Resend: chave somente de envio. Domínio Verified e envio de teste são evidências manuais do gate.
+      - name: Conferir o Asaas de produção (só leitura)
+        env:
+          ASAAS_API_KEY: ${{ secrets.PROD_ASAAS_API_KEY }}
+          ASAAS_WEBHOOK_TOKEN: ${{ secrets.PROD_ASAAS_WEBHOOK_TOKEN }}
+        run: |
+          [ -n "$ASAAS_API_KEY" ] || { echo "Sem PROD_ASAAS_API_KEY: a venda real não vai funcionar."; exit 1; }
+          [ ${#ASAAS_WEBHOOK_TOKEN} -ge 32 ] || { echo "PROD_ASAAS_WEBHOOK_TOKEN ausente ou com menos de 32 caracteres"; exit 1; }
+          A=https://api.asaas.com/v3
+          code=$(curl -sS -o /tmp/acc.json -w '%{http_code}' -H "access_token: $ASAAS_API_KEY" -H 'User-Agent: clube-prod-ci' "$A/customers?limit=1")
+          echo "Chave Asaas produção: HTTP $code"; [ "$code" = 200 ] || exit 1
+          curl -fsS -o /tmp/wh.json -H "access_token: $ASAAS_API_KEY" -H 'User-Agent: clube-prod-ci' "$A/webhooks"
+          jq -e --arg u "$ORIGIN/api/webhooks/asaas" 'any(.data[]?; .url == $u and .enabled == true and .interrupted == false and .hasAuthToken == true and .sendType == "SEQUENTIALLY" and (.apiVersion | tostring) == "3" and ((.events // []) | index("PAYMENT_CONFIRMED") != null and index("PAYMENT_RECEIVED") != null and index("PAYMENT_REFUNDED") != null and index("PAYMENT_CHARGEBACK_REQUESTED") != null and index("CHECKOUT_PAID") != null))' /tmp/wh.json >/dev/null \
+            || { echo "Webhook obrigatório não está pronto."; exit 1; }
+          echo "Webhook de produção configurado."
+          rm -f /tmp/acc.json /tmp/wh.json
       - name: Ponto de restauração do banco (Time Travel)
         run: |
           # Guarda no log o marcador de agora, antes das migrations. Para voltar: docs/12-OPERACAO-E-RECUPERACAO.md, seção 3.
@@ -89,26 +151,6 @@ jobs:
           '
           npx wrangler secret bulk "$RUNNER_TEMP/secrets.json" --env production
           rm -f "$RUNNER_TEMP/secrets.json"
-      - name: Conferir o Asaas de produção (só leitura)
-        env:
-          ASAAS_API_KEY: ${{ secrets.PROD_ASAAS_API_KEY }}
-          ASAAS_WEBHOOK_TOKEN: ${{ secrets.PROD_ASAAS_WEBHOOK_TOKEN }}
-        run: |
-          [ -n "$ASAAS_API_KEY" ] || { echo "Sem PROD_ASAAS_API_KEY: a venda real não vai funcionar."; exit 1; }
-          [ ${#ASAAS_WEBHOOK_TOKEN} -ge 32 ] || { echo "PROD_ASAAS_WEBHOOK_TOKEN ausente ou com menos de 32 caracteres"; exit 1; }
-          A=https://api.asaas.com/v3
-          code=$(curl -sS -o /tmp/acc.json -w '%{http_code}' -H "access_token: $ASAAS_API_KEY" -H 'User-Agent: clube-prod-ci' "$A/customers?limit=1")
-          echo "Chave Asaas produção: HTTP $code"; [ "$code" = 200 ] || exit 1
-          curl -sS -o /tmp/wh.json -H "access_token: $ASAAS_API_KEY" -H 'User-Agent: clube-prod-ci' "$A/webhooks"
-          jq -c --arg u "$ORIGIN/api/webhooks/asaas" '[.data[]? | {url_ok: (.url == $u), enabled, interrupted, hasAuthToken, cobranca: ([.events[]?|select(startswith("PAYMENT_"))]|length), checkout: ([.events[]?|select(startswith("CHECKOUT_"))]|length)}]' /tmp/wh.json \
-            || echo "Resposta dos webhooks em formato inesperado (conteúdo omitido)"
-          rm -f /tmp/acc.json /tmp/wh.json
-      - name: Conferir o e-mail (Resend), sem enviar nada
-        env:
-          EMAIL_API_KEY: ${{ secrets.PROD_EMAIL_API_KEY }}
-        run: |
-          [ -n "$EMAIL_API_KEY" ] || { echo "Sem PROD_EMAIL_API_KEY: login por código não vai funcionar."; exit 1; }
-          curl -sS -H "Authorization: Bearer $EMAIL_API_KEY" https://api.resend.com/domains | jq -c '[.data[]? | {name, status}]' || true
       - name: Teste de fumaça
         run: |
           for i in 1 2 3 4 5 6 7 8 9 10; do
@@ -118,4 +160,7 @@ jobs:
           jq -e '.status == "ok" and .env == "production"' <<<"$out" >/dev/null || { echo "/api/health não respondeu como produção"; exit 1; }
           curl -fsS "$ORIGIN/robots.txt" | head -5
           curl -fsS -o /dev/null -w 'página inicial: HTTP %{http_code}\n' "$ORIGIN/"
-          curl -fsS "$ORIGIN/api/public/config" | jq -c '{env, google, turnstile: (.turnstileSiteKey != null)}'
+          curl -fsS "$ORIGIN/api/public/config" | jq -e '.env == "production" and .google == true and (.turnstileSiteKey | type == "string" and length > 0) and (.termsVersion | type == "string" and length > 0)' >/dev/null
+          curl -fsS "$ORIGIN/api/public/cities" | jq -e '.cities | type == "array"' >/dev/null
+          [ "$(curl -sS -o /dev/null -w '%{http_code}' "$ORIGIN/api/me")" = 401 ]
+          [ "$(curl -sS -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' "$ORIGIN/api/webhooks/asaas")" = 401 ]

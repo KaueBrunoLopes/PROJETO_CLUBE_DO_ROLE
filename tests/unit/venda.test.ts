@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DAY, world, type World } from '../helpers/fixtures';
 import { adminRoute } from '../../src/worker/routes/admin';
-import { publicCatalog } from '../../src/worker/routes/app';
+import { publicCatalog, publicCities, publicLanding } from '../../src/worker/routes/app';
 import { joinWaitlist } from '../../src/worker/routes/venda';
 import { injectSeo, loadSeo, robotsTxt } from '../../src/worker/lib/seo';
 import { editionMonths } from '../../src/web/pages/Venda';
@@ -17,6 +17,19 @@ async function out(p: Promise<Response>) {
 }
 const admin = (w: World, method: string, path: string, data?: unknown) => out(adminRoute(w.env, req(method, `/api/admin/${path}`, data), adm, `/api/admin/${path}`).then(r => r!));
 const catalog = async (w: World) => (await out(publicCatalog(w.env, req('GET', '/api/public/catalog?city=tres-lagoas')))).body;
+
+describe('Consulta inicial consolidada da venda', () => {
+  it('mantém cidade, preço e catálogo público iguais aos endpoints originais', async () => {
+    const w = await world();
+    const cities = (await out(publicCities(w.env))).body.cities;
+    const landing = (await out(publicLanding(w.env))).body;
+    expect(landing.city).toEqual(cities[0]);
+    expect(landing.catalog).toEqual(await catalog(w));
+    expect(landing.catalog.partners[0].offers[0]).not.toHaveProperty('rules_text');
+    await w.run('UPDATE cities SET active=0');
+    expect((await out(publicLanding(w.env))).body).toEqual({ city: null, catalog: null });
+  });
+});
 
 describe('Economia estimada na venda (DEC-050, A1)', () => {
   it('sem valor de referência cadastrado, não mostra nada', async () => {

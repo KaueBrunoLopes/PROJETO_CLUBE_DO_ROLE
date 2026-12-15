@@ -19,8 +19,32 @@ test('assinante gera cupom, atendente valida pelo código curto e o cupom não v
   await ana.getByRole('button', { name: /Cantina Exemplo/ }).click();
   await ana.getByRole('button', { name: 'Usar agora no balcão' }).click();
   // Jornada 2.3: confirma que está no local antes de gerar o código.
-  await ana.getByRole('button', { name: 'Estou aqui, gerar código' }).click();
+  const sheet = ana.getByRole('dialog');
+  await expect(sheet.getByRole('button', { name: 'Estou aqui, gerar código' })).toBeFocused();
+  let statusAttempts = 0;
+  let releaseStatus!: () => void;
+  const statusGate = new Promise<void>(resolve => { releaseStatus = resolve; });
+  await ana.route('**/api/challenges/*', async route => {
+    statusAttempts++;
+    if (statusAttempts === 1) await route.fulfill({ status: 503, json: { error: 'INTERNAL' } });
+    else { await statusGate; await route.continue(); }
+  });
+  let issueAttempts = 0;
+  await ana.route('**/api/offers/*/challenge', async route => {
+    issueAttempts++;
+    if (issueAttempts === 1) await route.fulfill({ status: 503, json: { error: 'INTERNAL' } });
+    else await route.continue();
+  });
+  await sheet.getByRole('button', { name: 'Estou aqui, gerar código' }).click();
+  await expect(sheet.getByRole('alert')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Estou aqui, gerar código' }).click();
   await expect(ana.getByLabel('QR code do cupom')).toBeVisible();
+  expect(issueAttempts).toBe(2);
+  try {
+    await expect(ana.getByText('Sem confirmação do servidor.', { exact: false })).toBeVisible();
+    await expect(ana.getByLabel('Código do cupom')).toBeVisible();
+  } finally { releaseStatus(); }
+  await expect(ana.getByText('Sem confirmação do servidor.', { exact: false })).toHaveCount(0, { timeout: 12000 });
   const code = (await ana.getByLabel('Código do cupom').innerText()).replace(/\s/g, '');
 
   const op = await (await browser.newContext()).newPage();
@@ -33,8 +57,18 @@ test('assinante gera cupom, atendente valida pelo código curto e o cupom não v
   await expect(op.getByText('Resgate confirmado')).toBeVisible();
 
   await expect(ana.getByText('Cupom utilizado')).toBeVisible({ timeout: 10_000 });
+  // Pesquisa rápida: um toque na nota já grava; marca e envio são opcionais.
+  await ana.getByRole('radio', { name: 'Excelente' }).click();
+  await ana.getByRole('button', { name: 'Atendimento' }).click();
+  await ana.getByRole('button', { name: 'Enviar' }).click();
+  await expect(ana.getByText(/Valeu! Sua opinião/)).toBeVisible();
   await ana.getByRole('button', { name: 'Concluir' }).click();
   await expect(ana.getByRole('button', { name: /Cantina Exemplo/ })).toBeDisabled();
+
+  // Economia no lugar de Compras: o resgate já conta.
+  await ana.getByRole('link', { name: 'Economia' }).click();
+  await expect(ana.getByText('Você já economizou')).toBeVisible();
+  await expect(ana.getByText('Primeiro rolê')).toBeVisible();
 
   // Mesmo código de novo: recusado.
   await op.getByRole('button', { name: 'Validar outro' }).click();

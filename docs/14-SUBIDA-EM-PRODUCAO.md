@@ -108,7 +108,7 @@ DEC-BASE-08: o repositório deixa de ser público **antes** do lançamento comer
 Consequências, todas aceitas na DEC-BASE-08:
 - Cópias feitas enquanto o repositório era público continuam existindo. Por isso nenhum segredo real foi commitado; se um dia for, a resposta é **trocar a credencial**, não só apagar do histórico.
 - O GitHub Actions passa a gastar a franquia mensal de minutos do plano gratuito para repositórios privados. CI com E2E leva poucos minutos por execução; acompanhar em Settings → Billing.
-- "Required reviewers" de environment não existe em repositório privado no plano gratuito. A trava da produção é o próprio workflow: só roda a partir da `main`, só manualmente e só com a frase `PUBLICAR PRODUCAO`.
+- "Required reviewers" de environment não existe em repositório privado no plano gratuito. A trava da produção é o próprio workflow: só roda a partir da `main`, só manualmente, com a frase `PUBLICAR PRODUCAO`, o SHA completo aprovado e CI de push na `main` bem-sucedido para esse SHA.
 
 **Segredos de produção** (Repository secrets, todos com prefixo `PROD_`):
 
@@ -157,8 +157,8 @@ Consequências, todas aceitas na DEC-BASE-08:
 
 ## 8. Publicação [Equipe, com autorização]
 
-1. GitHub → Actions → **Publicar PRODUÇÃO** → Run workflow → branch `main` → digitar `PUBLICAR PRODUCAO`.
-2. O workflow, em ordem: instala, roda `npm run check`, confere o `wrangler.toml`, **registra o marcador de Time Travel do banco antes das migrations**, aplica as migrations no D1 de produção, publica o Worker no domínio, envia os segredos, confere o Asaas real e o Resend só com leitura, e faz o teste de fumaça (`/api/health` respondendo `production`, `robots.txt`, página inicial e configuração pública).
+1. GitHub → Actions → **Publicar PRODUÇÃO** → Run workflow → branch `main` → digitar `PUBLICAR PRODUCAO` e informar o SHA completo aprovado.
+2. O workflow confere a autorização pelo SHA e o CI de push na main, instala, roda `npm run check`, confere a configuração e segredos obrigatórios e o Asaas real só com leitura antes de modificar infraestrutura. Registra o marcador Time Travel, aplica migrations, publica o Worker, preserva a chave de cifra existente e faz smoke de ambiente, banco (configuração e cidades) e rotas protegidas. A confirmação de domínio Verified e envio real do Resend fica no gate manual, pois a chave de envio não precisa ter permissão para listar domínios.
 3. Copiar para o registro da publicação (docs/00): SHA, número da execução, marcador de Time Travel e o resultado de cada passo.
 4. Se algum passo falhar: o workflow para ali. Ler o passo vermelho, corrigir e rodar de novo. As migrations são aditivas e já aplicadas não se repetem. Para voltar atrás, docs/12, seção 4.
 

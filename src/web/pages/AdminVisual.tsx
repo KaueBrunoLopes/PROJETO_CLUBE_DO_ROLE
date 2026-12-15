@@ -22,7 +22,8 @@ async function reduzir(file: File, kind: Kind = 'photo'): Promise<Blob> {
   for (const q of [0.82, 0.7, 0.55]) {
     let b = await blob('image/webp', q);
     if (!b || b.type !== 'image/webp') b = await blob(kind === 'logo' ? 'image/png' : 'image/jpeg', q);
-    if (b && b.size <= 700 * 1024) return b;
+    if (b && b.size <= (kind === 'logo' ? 80 : 180) * 1024) return b;
+    if (q === 0.55 && b && b.size <= 700 * 1024) return b;
   }
   throw new Error('FOTO_GRANDE');
 }

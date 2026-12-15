@@ -11,7 +11,7 @@ export async function login(page: Page, email: string, start = '/#/conta') {
   const code = /(\d{6})/.exec(mails.mails.find(m => m.to === email)!.subject)![1]!;
   await page.getByLabel('Código').fill(code);
   await page.getByRole('button', { name: 'Entrar' }).click();
-  // O login recarrega a página: espera o formulário sumir antes de seguir.
+  // O login revalida a sessão no próprio app: espera o formulário sumir antes de seguir.
   await expect(page.getByLabel('Seu e-mail')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Entrar' })).toHaveCount(0);
 }
