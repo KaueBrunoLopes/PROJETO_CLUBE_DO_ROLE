@@ -2,6 +2,9 @@
 ## Economia gamificada e pesquisa pós-resgate — 11/12/2026
 DEC-066/067: aba "Economia" no lugar de "Compras" (níveis editáveis, conquistas, "o clube já se pagou", economia por categoria e da cidade); compras seguem em Conta > Compras e pagamentos. Pesquisa de um toque na tela "Cupom utilizado" (nota 1–5, marcas e comentário opcionais) e seção "Satisfação e economia" no painel Tooru. Migration 0016 (0013–0015 reservadas para frentes paralelas).
 
+## Cortesias com cupons escolhidos, prazo e WhatsApp — 11/12/2026
+DEC-065: cortesia do painel Tooru pode liberar acesso completo (como antes) ou só cupons escolhidos, com prazo de uso próprio dentro da campanha, e ser enviada pelo WhatsApp do admin (wa.me com mensagem pronta e editável, sem API). Quem recebe vê só os cupons liberados e o prazo; comprar ou ativar presente transforma a cortesia limitada em acesso completo. Migration 0013.
+
 ## Logo e Instagram do parceiro — 11/12/2026
 DEC-064: logo do parceiro no canto inferior direito das etiquetas, na tela da oferta e no card do cupom aberto; botão "Ver no Instagram" na oferta; painel aceita @perfil, perfil ou link do Instagram e grava só o nome do perfil (src/shared/instagram.ts). Sem migration.
 
