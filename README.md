@@ -1,24 +1,56 @@
-# Clube do Rolê — fundação de desenvolvimento
+# Clube do Rolê
 
-**Estado:** kit inicial para revisão; não é um produto pronto, nem possui infraestrutura remota provisionada. Nenhuma política comercial foi implementada como definitiva.
+Clube de benefícios digital: o assinante compra o acesso a uma edição da cidade, recebe cupons dos parceiros no celular e o atendente confirma o uso na hora. PWA (React + Vite) servida por um Cloudflare Worker com banco D1; pagamentos pelo Asaas.
 
-## Início
-1. Leia [estado atual](docs/00-ESTADO-ATUAL.md), [guia de implementação](docs/GUIA-DE-IMPLEMENTACAO.md) e [instruções para agentes](AGENTS.md).
-2. Use Node.js 22 LTS ou versão LTS compatível e npm. Execute `npm install` (primeira instalação: revisar versões e gerar package-lock.json), `npm run check` e `npm run test:e2e` após `npx playwright install chromium`.
-3. Interface local: `npm run dev`. API local: `npm run db:local`, depois `npm run api:dev`. Copie .dev.vars.example para .dev.vars somente localmente, substituindo valores vazios por segredos de teste; nunca use credenciais de produção.
-4. O endpoint Asaas apenas recebe e persiste metadados autenticados no inbox, sem conceder acesso. O cliente de consulta é somente leitura, fixo no Sandbox por enquanto.
-5. As fixtures são integralmente fictícias. O exemplo SQL de resgate é um laboratório, não uma migration de negócio.
+**Estado (11/12/2026):** MVP em homologação. Produção ainda não implantada e só com autorização explícita do proprietário. Detalhes em [docs/00-ESTADO-ATUAL.md](docs/00-ESTADO-ATUAL.md).
 
-## Seis pacotes
-| Pacote | Localização |
+## Documentação
+
+| Documento | Para quê |
 |---|---|
-| Fundação técnica | src/worker, src/web, wrangler.toml, migrations/ |
-| Segurança e qualidade | src/core, tests/, SECURITY.md, docs/02-SEGURANCA.md |
-| Documentação e agentes | docs/, AGENTS.md, CLAUDE.md |
-| Asaas | src/worker/asaas.ts, docs/04-ASAAS.md |
-| Fundação visual | src/web/, docs/05-DESIGN.md |
-| Simulação | fixtures/, tests/, scripts/ |
+| [00 — Estado atual](docs/00-ESTADO-ATUAL.md) | checkpoint: onde está cada ambiente, pendências, próxima ação, registro de publicações |
+| [01 — Decisões](docs/01-DECISOES.md) | decisões estruturais e de design (as comerciais ficam fora do Git) |
+| [02 — Segurança](docs/02-SEGURANCA.md) | ameaças e controles implementados |
+| [03 — Modelos](docs/03-TEMPLATES.md) | modelos de requisito, decisão, PR, checkpoint e incidente |
+| [04 — Asaas](docs/04-ASAAS.md) | integração de pagamento, eventos e conciliação |
+| [07 — Arquitetura e dados](docs/07-ARQUITETURA-E-DADOS.md) | componentes, fluxos críticos, modelo de dados e ambientes |
+| [09 — Design e protótipos](docs/09-DESIGN-E-PROTOTIPOS.md) | identidade V2 "Pôr do Sol" e padrão Tooru do painel |
+| [10 — Plano e gates](docs/10-PLANO-E-GATES.md) | fases P0 a P9, datas e critérios de cada gate |
+| [11 — Testes e homologação](docs/11-TESTES-E-HOMOLOGACAO.md) | evidências exigidas antes da produção |
+| [12 — Operação e recuperação](docs/12-OPERACAO-E-RECUPERACAO.md) | rotina, backup, restauração, rollback e incidentes |
+| [13 — Repasse entre as partes](docs/13-REPASSE-ENTRE-AS-PARTES.md) | relatório de repasse do painel |
+| [14 — Subida em produção](docs/14-SUBIDA-EM-PRODUCAO.md) | **passo a passo e checklist para publicar no domínio próprio** |
+| [Guia de implementação](docs/GUIA-DE-IMPLEMENTACAO.md) | regras de etapa e de ambiente |
+| [AGENTS.md](AGENTS.md) | instruções permanentes para quem desenvolve, inclusive IA |
 
-Não há deploy automático. A conta Cloudflare, domínio, banco e segredos devem ser exclusivos deste projeto. Configure homologação e produção apenas após as decisões e gates. Não reutilize dados, código privado ou credenciais de outros projetos.
+## Rodar localmente
 
-**Visibilidade aprovada (09/12/2026):** manter público durante desenvolvimento e homologação para aproveitar GitHub Actions em runners padrão; tornar privado antes da publicação comercial. A privacidade posterior não revoga cópias anteriores. Não inserir dados reais, segredos, estratégias ou documentos comerciais confidenciais; utilizar versões sanitizadas e manter materiais integrais fora do Git público. Não há autorização para produção.
+Requer Node.js 22 e npm.
+
+```bash
+npm ci
+cp .dev.vars.example .dev.vars   # só local; valores vazios funcionam no modo local
+npm run check                    # tipos, lint, testes unitários e SQL, build
+npm run db:local && npm run db:seed
+npm run api:dev                  # app + API em http://127.0.0.1:8787 com dados fictícios
+npm run test:e2e                 # Playwright (sobe o próprio servidor na porta 8788)
+```
+
+No modo local, e-mails ficam gravados na tabela `outbox` do banco local (nada é enviado), o anti-robô é dispensado e o Asaas usa sempre o sandbox. Nunca usar credenciais de produção em `.dev.vars`.
+
+## Ambientes
+
+| | Local | Homologação | Produção |
+|---|---|---|---|
+| Configuração | `wrangler.toml` (topo) | `[env.homolog]` | `[env.production]` |
+| Banco | D1 local | `clube-role-homolog` | `clube-role-prod` |
+| Asaas | sandbox | sandbox | real |
+| Publicação | — | Actions → "Publicar homologação" (manual) | Actions → "Publicar PRODUÇÃO" (manual, só `main`, frase de confirmação, com autorização) |
+
+Contas Cloudflare, GitHub, domínio e Asaas são exclusivos deste projeto (DEC-BASE-01 a 03).
+
+## Regras do repositório
+
+- **Repositório público até antes do lançamento** (DEC-BASE-08): nada de segredos, dados reais, preços, percentuais, estratégia comercial ou documentos internos no Git. Valores comerciais são configurados no painel.
+- Nenhuma publicação sem autorização do proprietário. Migrations sempre aditivas.
+- Branches curtas, PR com CI verde ([CONTRIBUTING.md](CONTRIBUTING.md)). Vulnerabilidades: [SECURITY.md](SECURITY.md).
