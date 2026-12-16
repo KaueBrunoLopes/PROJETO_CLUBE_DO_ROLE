@@ -1,4 +1,7 @@
 # Histórico
+## Roteiros prontos de economia — 11/12/2026
+DEC-068 (PR #24, migration 0014): carrossel de roteiros no Início do assinante; painel Tooru com sugestão por IA (Workers AI, binding `AI` em `[env.homolog.ai]`/`[env.production.ai]`, orçamento diário próprio abaixo da cota gratuita, trava antes da chamada), sugestão automática sem IA e criação manual; sugestão vira rascunho até o admin publicar. Consumo da IA em Uso e limites. Ver docs/07.
+
 ## Cortesias com cupons escolhidos, prazo e WhatsApp — 11/12/2026
 DEC-065: cortesia do painel Tooru pode liberar acesso completo (como antes) ou só cupons escolhidos, com prazo de uso próprio dentro da campanha, e ser enviada pelo WhatsApp do admin (wa.me com mensagem pronta e editável, sem API). Quem recebe vê só os cupons liberados e o prazo; comprar ou ativar presente transforma a cortesia limitada em acesso completo. Migration 0013.
 

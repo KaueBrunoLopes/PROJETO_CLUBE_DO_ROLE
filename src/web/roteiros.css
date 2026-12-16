@@ -1,0 +1,48 @@
+/* Roteiros prontos de economia (DEC-068): cards do Início (identidade V2) e tela do painel Tooru. */
+.cr-rots { display: flex; flex-direction: column; gap: 12px; }
+.cr-rot { flex: none; width: 272px; min-height: 196px; scroll-snap-align: start; border: var(--borda-adesivo); border-radius: var(--radius-card); box-shadow: var(--sombra-card); padding: 14px 16px 14px; text-align: left; font: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 6px; position: relative; overflow: hidden; margin: 6px 0; }
+.cr-rot .topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.cr-rot .oc, .cr-rot-folha .oc { display: inline-flex; align-items: center; gap: 6px; background: var(--asfalto); color: var(--giz); border-radius: var(--radius-pilula); padding: 4px 10px; font: 700 12px/1 var(--font-texto); text-transform: uppercase; letter-spacing: .04em; }
+.cr-rot .n { font: 700 12px/1 var(--font-texto); opacity: .85; }
+.cr-rot .eco { display: flex; align-items: baseline; gap: 6px; margin-top: 4px; }
+.cr-rot .eco .v { font: 400 40px/1 var(--font-numero); letter-spacing: .01em; }
+.cr-rot .eco .k { font: 700 13px/1.1 var(--font-texto); }
+.cr-rot .t { font: 400 21px/1.15 var(--font-marker); }
+.cr-rot .s { font: 500 13px/1.3 var(--font-texto); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cr-rot .avs { display: flex; align-items: center; margin-top: auto; padding-top: 6px; min-width: 0; }
+.cr-rot .av, .cr-rot-folha .av { width: 32px; height: 32px; border-radius: 50%; border: var(--borda-fina); overflow: hidden; display: inline-flex; align-items: center; justify-content: center; font: 400 12px/1 var(--font-numero); flex: none; }
+.cr-rot .av + .av { margin-left: -9px; }
+.cr-rot .av .cr-foto, .cr-rot-folha .av .cr-foto { width: 100%; height: 100%; object-fit: cover; }
+.cr-rot .nomes { margin-left: 8px; font: 600 12px/1.2 var(--font-texto); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.cr-rot.bg-spray .oc { background: var(--giz); color: var(--asfalto); }
+.cr-rot:focus-visible { outline: 3px solid var(--asfalto); outline-offset: 3px; }
+
+.cr-rot-veu { position: fixed; inset: 0; background: rgb(13 12 18 / .55); z-index: 60; display: flex; align-items: flex-end; justify-content: center; }
+.cr-rot-folha { width: min(100%, 520px); max-height: 88vh; overflow: auto; background: var(--giz); border: var(--borda-adesivo); border-bottom: 0; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; color: var(--asfalto); }
+.cr-rot-folha .cab { position: relative; padding: 18px 20px 18px; border-bottom: var(--borda-adesivo); display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.cr-rot-folha .cab .cr-roundbtn { position: absolute; top: 12px; right: 12px; }
+.cr-rot-folha .cab h2 { margin: 4px 56px 0 0; font: 400 26px/1.1 var(--font-marker); }
+.cr-rot-folha .cab p { margin: 0; font: 500 14px/1.35 var(--font-texto); }
+.cr-rot-folha .cab .eco { background: var(--papel); color: var(--asfalto); border: var(--borda-fina); border-radius: var(--radius-pilula); padding: 6px 12px; font: 600 14px/1 var(--font-texto); box-shadow: var(--sombra-adesivo); }
+.cr-rot-folha .cab .eco b { font: 400 18px/1 var(--font-numero); }
+.cr-rot-folha .paradas { list-style: none; margin: 0; padding: 16px 20px 4px; display: flex; flex-direction: column; gap: 12px; position: relative; }
+.cr-rot-folha .parada { width: 100%; display: flex; align-items: center; gap: 12px; background: var(--papel); border: var(--borda-fina); border-radius: var(--radius-card-lista); box-shadow: var(--sombra-adesivo); padding: 10px 12px; text-align: left; font: inherit; color: inherit; cursor: pointer; min-height: var(--toque-minimo); }
+.cr-rot-folha .parada:disabled { opacity: .6; cursor: default; box-shadow: none; }
+.cr-rot-folha .num { width: 26px; height: 26px; border-radius: 50%; background: var(--asfalto); color: var(--giz); display: inline-flex; align-items: center; justify-content: center; font: 400 14px/1 var(--font-numero); flex: none; }
+.cr-rot-folha .av { width: 44px; height: 44px; border-radius: 12px; }
+.cr-rot-folha .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cr-rot-folha .nota { font: 700 11px/1 var(--font-texto); text-transform: uppercase; letter-spacing: .05em; color: var(--tinta-suave); }
+.cr-rot-folha .meta { font: 500 13px/1.3 var(--font-texto); color: var(--tinta-suave); }
+.cr-rot-folha .tags { display: flex; gap: 6px; margin-top: 2px; }
+.cr-rot-folha .rodape { padding: 8px 20px 24px; margin: 0; text-align: center; }
+
+/* Painel Tooru */
+.rot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.rot-card { gap: 8px; }
+.rot-card .rot-t { font-size: 18px; }
+.rot-items { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.rot-items li.off { text-decoration: line-through; opacity: .7; }
+.rot-bar { height: 10px; border-radius: 999px; background: var(--surface-sunken, #eee); overflow: hidden; }
+.rot-bar span { display: block; height: 100%; background: var(--success, #2f7d32); }
+.rot-bar span.warn { background: #c98a00; }
+.rot-bar span.crit { background: var(--danger, #b3261e); }
