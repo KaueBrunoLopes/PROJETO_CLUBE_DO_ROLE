@@ -28,6 +28,7 @@ export function RodapeVenda({ city, instagram, maxInstallments }: { city?: strin
             <b>Institucional</b>
             <a href="#/termos">Termos de uso</a>
             <a href="#/privacidade">Política de privacidade</a>
+            <a href="#/cancelamento">Cancelamento e reembolso</a>
             <a href="#/seja-parceiro">Seja parceiro</a>
             {instagram && <a href={`https://www.instagram.com/${instagram}/`} target="_blank" rel="noreferrer"><Icon name="instagram" size={16} /> @{instagram}</a>}
           </nav>

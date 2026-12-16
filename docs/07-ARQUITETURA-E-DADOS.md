@@ -202,12 +202,12 @@ Erros padronizados: 401, 403, 404 (para evitar enumeração), 409 (conflito ou c
 |---|---|---|---|
 | Onde roda | máquina local (wrangler) | conta Cloudflare do clube | conta Cloudflare do clube |
 | Banco | D1 local | D1 homolog | D1 prod |
-| Arquivos | R2 local | R2 homolog | R2 prod |
+| Arquivos | no D1 (fotos e logos) | no D1 | no D1 (R2 só se o mapa passar a ser servido pelo clube) |
 | Asaas | sandbox | sandbox | real (somente após autorização) |
 | Dados | fictícios | fictícios ou tratados | reais |
 | Publicação | livre | após CI verde no SHA | após gate P9 e autorização explícita do proprietário |
 
-Segredos fora do código, um conjunto por ambiente; MFA nas contas privilegiadas; menor privilégio em tokens de deploy. Nenhuma credencial, banco, bucket, Worker ou pipeline compartilhado com projetos anteriores (APROVADO).
+Segredos fora do código, um conjunto por ambiente (GitHub `HOMOLOG_*` e `PROD_*`, enviados ao Worker pelos workflows manuais; passo a passo em docs/14); MFA nas contas privilegiadas; menor privilégio em tokens de deploy. Nenhuma credencial, banco, bucket, Worker ou pipeline compartilhado com projetos anteriores (APROVADO).
 
 ## 7. Migração do clube impresso
 

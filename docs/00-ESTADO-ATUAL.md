@@ -1,27 +1,51 @@
 # Estado atual
-Data: 10/12/2026. Etapa: construção do MVP em homologação (gate de especificação aprovado pelo proprietário em 10/12/2026).
 
-- Especificação do MVP aprovada; entrevistas de negócio encerradas. O registro completo das decisões comerciais fica fora do Git (repositório público, DEC-BASE-08).
-- Lançamento previsto: abertura da edição em 05/01/2027. Construção 11–24/12, homologação 26–31/12, produção 02–04/01 **somente com autorização explícita**.
-- Backend (Cloudflare Worker + D1) implementado na branch `claude/project-thread-ce5dcv`:
-  - login por Google ou código por e-mail, aceite de termos 18+, MFA (TOTP) obrigatório para admin;
-  - edições por cidade com datas, preço e parcelas configuráveis no painel; venda só com edição à venda;
-  - compra via Checkout hospedado do Asaas (Pix/cartão/parcelado), webhook → caixa de entrada → consulta oficial, conciliação periódica, chargeback, estorno em 7 dias, presente por código;
-  - resgate por QR ou código curto confirmado pelo atendente; uso único garantido no banco (gatilhos + UNIQUE + batch atômico), idempotência e estorno auditado;
-  - painel admin: cidades, edições, parceiros, unidades, ofertas versionadas, importação da planilha com prévia, operadores, cortesias, compras, cupons promocionais, resgates, métricas e auditoria.
-- Testes: unitários e de jornada com D1 simulado sobre SQLite (`tests/helpers/d1.ts`), concorrência real com SQLite em `tests/sql`. Não substituem teste em D1 real nem no sandbox do Asaas (pendente em homologação).
-- Telas (PWA React): página de venda, área do assinante (cupom QR/código curto, uso, compras, presente), painel do atendente (câmera ou código) e painel admin. E2E Playwright contra `wrangler dev --local` com dados fictícios (`fixtures/seed-local.sql`).
-- Design: identidade V2 "Pôr do Sol" aprovada em 10/12/2026 (DEC-DESIGN-01), com tokens e protótipo em `design/v2-por-do-sol/`. **Migração do `src/web` feita em 10/12/2026**: página de venda, entrada, compra, área do assinante e painel do parceiro usam só os tokens V2 (`src/web/cliente.css`), com fontes Outfit, Anton, Permanent Marker e Sedgwick Ave Display via Fontsource (Rubik e Inter removidas) e o logo `public/marca/clube-do-role-adesivo*.png`. O painel central (admin) segue a identidade Tooru, bordô e bege com Manrope (`design/tokens/tooru.css` + apelidos em `src/web/temas.css`). Sucesso e erro continuam com as cores v1 (`--success`, `--danger` em `temas.css`) até a V2 definir equivalentes.
-- Navegação do assinante: Início, Compras, botão central "Usar cupom", Histórico e Conta. Explorar (mapa) e Favoritos do protótipo não existem no produto e ficaram de fora.
-- Rascunho de Termos de Uso e Política de Privacidade entregue para revisão jurídica (fora do Git).
-- Pendente: domínio, conta Cloudflare do clube (Workers Paid), conta Asaas + sandbox, provedor de e-mail, texto final dos termos após o advogado, teste no sandbox do Asaas.
-- Homologação no ar em workers.dev desde 10/12/2026 (Asaas sandbox, Resend, Turnstile). A publicação é manual (workflow `deploy-homolog.yml` só com `workflow_dispatch`), e a versão V2 ainda não foi publicada. Produção não implantada.
-- Painel de indicadores (10/12/2026, branch `claude/project-thread-5imie1`): seção **Indicadores** do admin com filtros de período, cidade, edição e agrupamento (dia, semana, mês), comparação com o período anterior, tendências, funil (visitas → pagamento iniciado → pago), formas de pagamento, assinantes e ativação, resgates (economia estimada, mapa de calor, tempo até a confirmação), parceiros e ofertas sem uso, edições, saúde da operação e exportação CSV. Tudo agregado, sem dado pessoal, num único `db.batch()` (`src/worker/lib/metrics.ts`). Visitas da página de venda contadas de forma anônima por dia (migration `0004_visitas.sql`, sem IP nem cookie). Painel do parceiro ganhou a aba **Números** com contagens da própria empresa. Sem comparação com o impresso. Publicação na homologação depende de autorização (precisa aplicar a migration 0004).
-- Cupom em ticket e foto do parceiro (11/12/2026, branch `claude/project-thread-u24anv` → base `claude/project-thread-ce5dcv`): cupom com canhoto destacável na cor da categoria (10 opções feitas só com tokens V2, escolhidas no painel em **Parceiros e ofertas → Categorias e cor do cupom**, com sugestão automática pelo nome); "Usar cupom" mostra os benefícios como tickets e o Histórico mostra os mesmos tickets já destacados, com carimbo "Utilizado"/"Estornado". Foto do parceiro nos cards, no cabeçalho da oferta e nos tickets: envio pelo painel (reduzida no navegador, até 700 KB, assinatura do arquivo conferida, guardada no D1 e servida com cache longo em `/api/img/partners/:id?v=`) ou link https; sem foto, segue a arte em grafite. Admin agora cria e edita categorias. Migration aditiva `0007_ticket_foto.sql`. Não publicado na homologação.
-- Engajamento (10–11/12/2026, branch `claude/project-thread-2zpzom` → base `claude/project-thread-ce5dcv`): "Vale hoje", selo "Nova" (dias no painel), favoritos, "Sugira um lugar", notificações push gratuitas (Web Push próprio, chaves VAPID no banco cifradas) e convite para adicionar à tela inicial. Migration aditiva `0005_engajamento.sql`. Detalhes em docs/07, seção 2.6. Não publicado na homologação.
-- Página de vendas (11/12/2026, branch `claude/project-thread-sew13l` → base `claude/project-thread-ce5dcv`, DEC-049..054): selo com a contagem ao vivo de parceiros e benefícios no topo; cartão de preço com "equivale a R$ X por mês" (preço ÷ meses da edição) e economia estimada (soma de "Economia média" × usos permitidos, liga/desliga no painel); barra fixa de compra quando o preço sai da tela; "Por que assinar"; bloco de presente; parceiros com descrição, Instagram e selo "Nova"; compartilhar com um amigo (nativo do celular, sem ele WhatsApp e copiar link); 10 dúvidas; Instagram do clube (painel). Venda fechada mostra a lista "Avise-me" (e-mail com consentimento e Turnstile; aviso único pelo painel e os e-mails são apagados depois). `/` recebe título com a cidade, descrição, Open Graph/Twitter com imagem própria (`public/og/clube-do-role.png`) e dados estruturados; fora de produção `noindex` (meta, `X-Robots-Tag` e `robots.txt`); `sitemap.xml` só em produção. Em telas a partir de 960px, duas colunas com o preço fixo ao lado. Painel: seção "Página de vendas". Migration aditiva `0006_venda.sql`. Não publicado na homologação. Política de privacidade precisa citar a lista "Avise-me".
-- Faixa de logos (11/12/2026, DEC-058, branch `claude/project-thread-sew13l`): faixa fina e deslizante no topo da página de vendas com os parceiros marcados no painel ("Destacar na faixa", salva na hora). Logo próprio do parceiro (envio reduzido no navegador, PNG/WebP com transparência, ou link https), separado da foto do card; sem logo usa a foto e, sem foto, as iniciais. Pausa ao tocar, bordas que somem, `prefers-reduced-motion` vira fileira parada. Migration aditiva `0008_faixa_parceiros.sql`. Não publicado na homologação.
-- Vitrine em ticket (11/12/2026, pedido do Kaue): a lista de parceiros da página de vendas usa o mesmo ticket do app (foto à esquerda, canhoto na cor da categoria, selo do benefício), um ticket por benefício, só com o resumo (DEC-020). A vitrine pública passou a trazer a cor da categoria e o valor do benefício. Botão de compra agora diz "Quero ser do Clube".
+Data: 11/12/2026 · Etapa: **construção do MVP em homologação (P3 a P7), preparando P8 e P9** · Produção: **não implantada, sem autorização**.
 
-- 11/12/2026: rodapé da página de vendas (convite "Quero ser parceiro", Termos de uso, Política de privacidade, formas de pagamento e "Uma solução Tooru"). Formulário #/seja-parceiro grava em `partner_leads` (migration 0012, com consentimento, anti-robô e limite por IP); lista no painel em "Interessados em parceria" (contatado, arquivar, apagar, CSV). Termos e privacidade separados em #/termos e #/privacidade.
-- 11/12/2026: card de preço vende a conta simples: "Assine por R$ X", "ou Nx de R$ Y" (preço ÷ parcelas da edição) com frase de apoio editável no painel (`sale_price_hook`) e "Se paga em N usos" (preço ÷ economia média de um uso, só se N ≤ 5). Sai o "equivale a R$ X por mês nos N meses".
+## Onde está cada coisa
+
+| Item | Situação |
+|---|---|
+| Branch de trabalho | `claude/project-thread-ce5dcv` (recebe os PRs de funcionalidade; vai para a `main` antes da produção) |
+| Homologação | `https://clube-role-homolog.kbl-empresas.workers.dev`, Asaas sandbox, Resend, Turnstile. Última publicação: 11/12/2026 ~19:20 UTC, SHA `e3740dc`, execução 48857151183, migrations até `0012` |
+| Produção | não existe. Roteiro completo em [docs/14](14-SUBIDA-EM-PRODUCAO.md); workflow "Publicar PRODUÇÃO" pronto, nunca executado |
+| Repositório | público até antes do lançamento (DEC-BASE-08); passos para privatizar em docs/14, seção 6 |
+| Decisões | estruturais e de design em [docs/01](01-DECISOES.md); comerciais (DEC-001 em diante) fora do Git, por o repositório ser público |
+| Especificação do MVP | aprovada pelo proprietário em 10/12/2026 (gate P2) |
+| Calendário | construção até 24/12, homologação 26–31/12, produção 02–04/01 **só com autorização explícita**, abertura 05/01/2027 (docs/10) |
+
+## O que o sistema já faz
+
+Cloudflare Worker + D1, PWA React. Resumo; o histórico detalhado de cada entrega está no [CHANGELOG](../CHANGELOG.md).
+
+- **Cliente:** página de vendas (vitrine em ticket, faixa de logos, card de preço, Avise-me, SEO, rodapé com termos e parceria), login Google ou código por e-mail com aceite 18+, compra pelo checkout do Asaas (Pix, cartão, parcelado), presente por código, cupom em ticket com QR e código curto, "Usar cupom", histórico, "Perto de mim" e mapa, favoritos, "Vale hoje", notificações push gratuitas.
+- **Parceiro (atendente):** confirma o cupom pela câmera ou pelo código; aba Números com contagens da própria empresa.
+- **Painel Tooru (admin com MFA):** cidades e edições (preço, parcelas e datas no painel), parceiros, unidades, ofertas versionadas, importação de planilha, categorias e cores, operadores, cortesias, cupons promocionais, compras, reembolso, resgates e estorno, indicadores, clientes e engajamento, mensagens e lembretes, interessados em parceria, página de vendas, uso e limites da Cloudflare, repasse entre as partes, auditoria; filtro global por cidade e campanha.
+- **Pagamento:** webhook → caixa de entrada → consulta oficial do Asaas → direito por edição; conciliação a cada 5 min; contestação suspende; reembolso revoga.
+- **Resgate:** uso único garantido no banco (UNIQUE, gatilhos e batch atômico), idempotente, com estorno auditado.
+
+## Testes
+
+`npm run check` (tipos, lint, unitários e jornada sobre D1 simulado, invariantes SQL concorrentes, build) e `npm run test:e2e` (Playwright contra `wrangler dev --local`). Compra real no sandbox funcionou em 10/12/2026. A evidência da jornada obrigatória em D1 real está sendo reunida em [docs/11](11-TESTES-E-HOMOLOGACAO.md).
+
+## Pendências para a produção
+
+Lista completa e ordenada em docs/14, seção 7. As que dependem do proprietário:
+1. Comprar o domínio e apontar para a Cloudflare.
+2. Workers Paid e MFA na conta Cloudflare.
+3. Conta Asaas de produção aprovada, com chave Pix, site cadastrado, nota fiscal e webhook.
+4. Google OAuth publicado, Turnstile e Resend no domínio.
+5. Texto final dos termos e da privacidade (advogado).
+6. Planilha final de parceiros e ofertas.
+7. Mover os segredos para o nível do repositório e privatizar o GitHub.
+8. Autorização explícita da publicação, com o SHA.
+
+## Próxima ação
+
+Concluir as funcionalidades em andamento, fechar a evidência de docs/11 na homologação e, com as contas prontas, preencher os `PREENCHER_*` do `wrangler.toml` em PR próprio.
+
+## Registro de publicações em produção
+
+| Data | SHA | Execução | Marcador Time Travel | Resultado | Autorizado por |
+|---|---|---|---|---|---|
+| — | — | — | — | nenhuma publicação | — |
