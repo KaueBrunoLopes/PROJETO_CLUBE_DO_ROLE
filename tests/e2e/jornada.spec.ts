@@ -33,8 +33,18 @@ test('assinante gera cupom, atendente valida pelo código curto e o cupom não v
   await expect(op.getByText('Resgate confirmado')).toBeVisible();
 
   await expect(ana.getByText('Cupom utilizado')).toBeVisible({ timeout: 10_000 });
+  // Pesquisa rápida: um toque na nota já grava; marca e envio são opcionais.
+  await ana.getByRole('radio', { name: 'Excelente' }).click();
+  await ana.getByRole('button', { name: 'Atendimento' }).click();
+  await ana.getByRole('button', { name: 'Enviar' }).click();
+  await expect(ana.getByText(/Valeu! Sua opinião/)).toBeVisible();
   await ana.getByRole('button', { name: 'Concluir' }).click();
   await expect(ana.getByRole('button', { name: /Cantina Exemplo/ })).toBeDisabled();
+
+  // Economia no lugar de Compras: o resgate já conta.
+  await ana.getByRole('link', { name: 'Economia' }).click();
+  await expect(ana.getByText('Você já economizou')).toBeVisible();
+  await expect(ana.getByText('Primeiro rolê')).toBeVisible();
 
   // Mesmo código de novo: recusado.
   await op.getByRole('button', { name: 'Validar outro' }).click();

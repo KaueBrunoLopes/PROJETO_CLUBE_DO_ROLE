@@ -14,6 +14,7 @@ import { partnerRepasseRoute } from './routes/repasse';
 import * as I from './routes/indicadores';
 import { asaasWebhook } from './routes/webhook';
 import * as E from './routes/engajamento';
+import * as EC from './routes/economia';
 import { joinWaitlist } from './routes/venda';
 import { createPartnerLead } from './routes/parceria';
 import { memberRoteiros } from './routes/roteiros';
@@ -105,6 +106,8 @@ on('POST', '/api/offers/([A-Za-z0-9_-]+)/challenge', withAuth((env, r, a, m) => 
 on('GET', '/api/challenges/([A-Za-z0-9_-]+)', withAuth((env, _r, a, m) => P.challengeStatus(env, a, m[1]!)));
 on('GET', '/api/roteiros', withAuth((env, r, a) => memberRoteiros(env, r, a)));
 on('GET', '/api/redemptions', withAuth((env, _r, a) => P.myRedemptions(env, a)));
+on('POST', '/api/redemptions/([A-Za-z0-9_-]+)/feedback', withAuth((env, r, a, m) => EC.saveFeedback(env, r, a, m[1]!)));
+on('GET', '/api/economia', withAuth((env, _r, a) => EC.myEconomy(env, a)));
 on('POST', '/api/favorites/([A-Za-z0-9_-]+)', withAuth((env, r, a, m) => E.setFavorite(env, r, a, m[1]!)));
 on('POST', '/api/suggestions', withAuth((env, r, a) => E.suggestPlace(env, r, a)));
 on('GET', '/api/push/key', withAuth((env, _r, a) => E.pushKey(env, a)));
