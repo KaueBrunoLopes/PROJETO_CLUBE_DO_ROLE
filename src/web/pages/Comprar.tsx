@@ -9,7 +9,7 @@ import type { City } from './Venda';
 export type Me = {
   user: { id: string; email: string; name: string | null }; termsAccepted: boolean; termsVersion: string;
   roles: Array<{ role: string; location_id: string | null }>; admin: { mfaEnabled: boolean; mfaOk: boolean } | null; operatorLocations: number; financeViewer?: boolean;
-  entitlements: Array<{ id: string; status: string; source: string; valid_from: number; valid_until: number; edition: string; city: string; city_slug: string }>; now: number;
+  entitlements: Array<{ id: string; status: string; source: string; scope?: 'ALL' | 'OFFERS'; courtesy_until?: number | null; courtesy_offers?: number; valid_from: number; valid_until: number; edition: string; city: string; city_slug: string }>; now: number;
 };
 
 /** Aceite dos termos com declaração de maioridade (DEC-022). */
@@ -55,7 +55,8 @@ export function Comprar({ me, editionId, gift, reloadMe }: { me: Me; editionId: 
   if (!me.termsAccepted) return <TermsGate me={me} onDone={reloadMe} />;
   if (cities.loading) return <CrApp><Head title="Escolha seu plano" back="#/" /><CrLoading /></CrApp>;
   if (!edition) return <CrApp><Head title="Escolha seu plano" back="#/" /><div className="cr-scroll"><CrError error="Edição não encontrada." /></div></CrApp>;
-  const has = me.entitlements.some(e => e.status !== 'REVOKED' && e.edition === edition.name && e.city === edition.city);
+  // Cortesia limitada (cupons escolhidos ou prazo próprio) não impede comprar: a compra libera tudo.
+  const has = me.entitlements.some(e => e.status !== 'REVOKED' && !cortesiaLimitada(e) && e.edition === edition.name && e.city === edition.city);
   const applyPromo = (e: React.FormEvent) => { e.preventDefault(); void q.run(async () => setQuote(await post('/api/purchases/quote', { editionId, promoCode: promo }))); };
   const pay = async () => {
     const r = await buy.run(() => post<{ checkoutUrl: string; purchaseId: string }>('/api/purchases', { editionId, kind: gift ? 'GIFT' : 'SELF', promoCode: promo || undefined, turnstileToken: ts.token }));
@@ -141,3 +142,6 @@ export function CompraStatus({ id }: { id: string }) {
     </CrApp>
   );
 }
+
+/** Cortesia que não é o acesso completo da campanha toda (mesma regra do servidor). */
+export const cortesiaLimitada = (e: Me['entitlements'][number]) => e.source === 'COURTESY' && (e.scope === 'OFFERS' || !!e.courtesy_until);
