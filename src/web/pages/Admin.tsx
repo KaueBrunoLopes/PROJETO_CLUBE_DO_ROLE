@@ -208,7 +208,7 @@ function Catalogo() {
       <Field label="Nome fantasia"><input required value={editP.name ?? ''} onChange={e => setEditP({ ...editP, name: e.target.value })} /></Field>
       <Field label="Categoria"><select required value={editP.category_id ?? ''} onChange={e => setEditP({ ...editP, category_id: e.target.value })}><option value="">Escolha</option>{d.categories.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
       <Field label="Descrição curta"><input maxLength={300} value={editP.description ?? ''} onChange={e => setEditP({ ...editP, description: e.target.value })} /></Field>
-      <Field label="Instagram"><input value={editP.instagram ?? ''} onChange={e => setEditP({ ...editP, instagram: e.target.value })} /></Field>
+      <Field label="Instagram" help={'@perfil, perfil ou o link do perfil. Aparece como botão "Ver no Instagram" na oferta. Vazio = sem botão.'}><input value={editP.instagram ?? ''} maxLength={80} placeholder="@seunegocio" onChange={e => setEditP({ ...editP, instagram: e.target.value })} /></Field>
       <Field label="Site"><input value={editP.site ?? ''} onChange={e => setEditP({ ...editP, site: e.target.value })} /></Field>
       <Field label="Responsável"><input value={editP.contact_name ?? ''} onChange={e => setEditP({ ...editP, contact_name: e.target.value })} /></Field>
       <Field label="Telefone do responsável"><input value={editP.contact_phone ?? ''} onChange={e => setEditP({ ...editP, contact_phone: e.target.value })} /></Field>

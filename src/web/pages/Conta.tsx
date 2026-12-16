@@ -11,10 +11,11 @@ import { byProximity, distanceKm, isValidLatLng } from '../../shared/geo';
 import { usePush } from '../push';
 import { useInstalar } from '../instalar';
 import { Carimbo, Foto, TicketGrande, TicketMini } from '../ticket';
+import { instagramUrl } from '../../shared/instagram';
 import type { TicketCor } from '../../shared/categorias';
 
 type Offer = {
-  id: string; title: string; type: string; value: number | null; benefit: string; when: string; availableNow: boolean; validToday: boolean; isNew: boolean; favorite: boolean; remaining: number; usage_limit: number; partner: string; partner_description: string | null; partner_photo: string | null; category_color: TicketCor;
+  id: string; title: string; type: string; value: number | null; benefit: string; when: string; availableNow: boolean; validToday: boolean; isNew: boolean; favorite: boolean; remaining: number; usage_limit: number; partner: string; partner_description: string | null; partner_photo: string | null; partner_logo?: string | null; category_color: TicketCor;
   instagram: string | null; category: string; min_people: number | null; eligible_items: string | null; excluded_items: string | null; rules_text: string | null; ref_value_cents: number | null;
   locations: Array<{ id: string; name: string; address: string; district: string | null; hours: string | null; phone: string | null; lat: number | null; lng: number | null }>;
 };
@@ -230,7 +231,7 @@ function OfferRow({ o, onOpen, km, fav }: { o: Offer; onOpen: (o: Offer) => void
 function OfferTicket({ o, onOpen, km, fav }: { o: Offer; onOpen: (o: Offer) => void; km?: number | null; fav?: boolean }) {
   const usado = o.remaining === 0;
   return (
-    <TicketMini cor={o.category_color} partner={o.partner} photo={o.partner_photo} title={o.title} type={o.type} value={o.value} rasgado={usado} disabled={usado}
+    <TicketMini cor={o.category_color} partner={o.partner} photo={o.partner_photo} logo={o.partner_logo} title={o.title} type={o.type} value={o.value} rasgado={usado} disabled={usado}
       onClick={() => onOpen(o)} label={`${o.partner}: ${o.title}. ${o.category}.${usado ? ' Já utilizado.' : ''}`}
       carimbo={usado ? <Carimbo>Usado</Carimbo> : undefined}
       meta={<>{km !== undefined && km !== null && <span className="cr-dist">{distanceLabel(km)} · </span>}{o.category}{o.locations[0]?.district ? ` · ${o.locations[0].district}` : ''}</>}
@@ -263,13 +264,17 @@ function Detalhe({ offer: o, onBack, perto, favs }: { offer: Offer; onBack: () =
         <div className="cr-selo-grande" aria-hidden="true"><span className="v">{v}</span>{r && <span className="r">{r}</span>}</div>
       </Head>
       <div className="cr-scroll" style={{ paddingTop: 24 }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, paddingRight: 110 }}>
-          <h1 className="cr-title" style={{ fontSize: 24 }}>{o.partner}</h1>
-          <span style={{ fontSize: 15, fontWeight: 600 }}>{o.title}</span>
+        <div className="cr-oferta-nome">
+          <Foto src={o.partner_logo} className="tk-plogo" alt={`Logo de ${o.partner}`} />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
+            <h1 className="cr-title" style={{ fontSize: 24 }}>{o.partner}</h1>
+            <span style={{ fontSize: 15, fontWeight: 600 }}>{o.title}</span>
+          </div>
         </div>
         <p className="cr-muted" style={{ margin: '-8px 0 0', fontSize: 15 }}>{o.benefit}{o.partner_description ? `. ${o.partner_description}` : ''}</p>
         {loc && <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14, fontWeight: 600, marginTop: -8 }}><Icon name="pin" size={16} />{loc.address}{loc.district ? `, ${loc.district}` : ''}{dist(loc) !== null && <span className="cr-dist"> · {distanceLabel(dist(loc))}</span>}</span>}
         {loc && <ComoChegar loc={loc} />}
+        {o.instagram && <span className="cr-chips"><a className="cr-chip cr-chip-ig" href={instagramUrl(o.instagram)} target="_blank" rel="noreferrer" aria-label={`Abrir o Instagram de ${o.partner}`}><Icon name="instagram" size={16} />Ver no Instagram · @{o.instagram}</a></span>}
         <div className="cr-chips">
           {o.isNew && <span className="cr-chip"><Icon name="sparkles" size={15} />Nova no clube</span>}
           <span className="cr-chip"><Icon name="calendar" size={15} />{o.when}{!o.availableNow && o.validToday && o.remaining > 0 ? ' · vale mais tarde hoje' : ''}</span>
@@ -288,7 +293,6 @@ function Detalhe({ offer: o, onBack, perto, favs }: { offer: Offer; onBack: () =
             {locs.map((l, i) => <li key={i}><b>{l.name}:</b> {l.address}{l.district ? `, ${l.district}` : ''}{l.hours ? ` · ${l.hours}` : ''}{l.phone ? ` · ${l.phone}` : ''}{dist(l) !== null ? ` · ${distanceLabel(dist(l))}` : ''}{locs.length > 1 && <> <ComoChegar loc={l} /></>}</li>)}
           </ul>
         </section>
-        {o.instagram && <a className="cr-link" style={{ alignSelf: 'flex-start', padding: 0 }} href={`https://instagram.com/${o.instagram.replace(/^@/, '')}`} target="_blank" rel="noreferrer">{o.instagram}</a>}
         <CrError error={a.error} />
       </div>
       <div className="cr-cta">
@@ -337,7 +341,7 @@ function Cupom({ coupon, offer, onClose, onRenew }: { coupon: { challengeId: str
           <div className="cr-okmark"><Icon name="check" size={48} /></div>
           <h2 className="cr-h1" style={{ textAlign: 'center' }}>Cupom utilizado</h2>
           <p style={{ margin: 0, textAlign: 'center' }}>{r.partner} confirmou seu {r.offerTitle} em {dateTime(r.at)}. Bom rolê!</p>
-          <TicketGrande cor={offer.category_color} category={offer.category} partner={offer.partner} title={offer.title} type={offer.type} value={offer.value} rasgado>
+          <TicketGrande cor={offer.category_color} category={offer.category} partner={offer.partner} logo={offer.partner_logo} title={offer.title} type={offer.type} value={offer.value} rasgado>
             <div style={{ alignSelf: 'stretch', textAlign: 'left' }}>
               <div className="cr-kv"><span>Comprovante</span><b className="cr-anton" style={{ fontSize: 20 }}>{r.receiptCode}</b></div>
               <div className="cr-kv"><span>Local</span><b>{r.location}</b></div>
@@ -356,7 +360,7 @@ function Cupom({ coupon, offer, onClose, onRenew }: { coupon: { challengeId: str
     <CrApp noite>
       <div className="cr-scroll" style={{ paddingTop: 'calc(20px + env(safe-area-inset-top))', gap: 18 }}>
         <div className="cr-topbar"><RoundBack to={onClose} label="Fechar" icon="x" /><h1 className="t">Mostre ao atendente</h1></div>
-        <TicketGrande cor={offer.category_color} category={offer.category} partner={offer.partner} title={offer.title} type={offer.type} value={offer.value}>
+        <TicketGrande cor={offer.category_color} category={offer.category} partner={offer.partner} logo={offer.partner_logo} title={offer.title} type={offer.type} value={offer.value}>
             {expired ? <>
               <p className="cr-alert" style={{ margin: 0 }}>Código expirado sem uso. Seu benefício continua intacto: gere outro quando estiver no balcão.</p>
               <button className="cr-btn cr-btn-primary cr-btn-block" onClick={onRenew}><Icon name="qr" size={20} />Gerar novo código</button>
@@ -377,7 +381,7 @@ function Cupom({ coupon, offer, onClose, onRenew }: { coupon: { challengeId: str
   );
 }
 
-type Resgates = { redemptions: Array<{ id: string; receiptCode: string; at: number; reversed: boolean; title: string; partner: string; location: string; type: string | null; value: number | null; photo: string | null; category: string; categoryColor: TicketCor }>; estimatedSavingsCents: number };
+type Resgates = { redemptions: Array<{ id: string; receiptCode: string; at: number; reversed: boolean; title: string; partner: string; location: string; type: string | null; value: number | null; photo: string | null; logo?: string | null; category: string; categoryColor: TicketCor }>; estimatedSavingsCents: number };
 function Economia({ data }: { data: Resgates }) {
   const n = data.redemptions.filter(r => !r.reversed).length;
   return data.estimatedSavingsCents > 0
@@ -399,7 +403,7 @@ function Uso() {
           {/* DEC-055: os mesmos tickets do "Usar cupom", já com o canhoto destacado. */}
           {rs.length ? <div className="cr-stack" role="list" aria-label="Cupons usados">
             {rs.map(r => (
-              <TicketMini key={r.id} cor={r.categoryColor} partner={r.partner} photo={r.photo} title={r.title} type={r.type} value={r.value} rasgado
+              <TicketMini key={r.id} cor={r.categoryColor} partner={r.partner} photo={r.photo} logo={r.logo} title={r.title} type={r.type} value={r.value} rasgado
                 label={`${r.partner}: ${r.title}. ${r.reversed ? 'Estornado' : 'Utilizado'} em ${dateTime(r.at)}. Comprovante ${r.receiptCode}.`}
                 meta={<>{dateTime(r.at)} · {r.location}<br />Comprovante {r.receiptCode}</>}
                 carimbo={r.reversed ? <Carimbo tone="estorno">Estornado</Carimbo> : <Carimbo>Utilizado</Carimbo>} />

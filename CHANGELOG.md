@@ -1,4 +1,7 @@
 # Histórico
+## Logo e Instagram do parceiro — 11/12/2026
+DEC-064: logo do parceiro no canto inferior direito das etiquetas, na tela da oferta e no card do cupom aberto; botão "Ver no Instagram" na oferta; painel aceita @perfil, perfil ou link do Instagram e grava só o nome do perfil (src/shared/instagram.ts). Sem migration.
+
 ## Documentação para produção — 11/12/2026
 Guia único de subida em produção (docs/14), operação, backup, rollback e incidentes (docs/12), roteiro de evidências da homologação (docs/11), workflow manual "Publicar PRODUÇÃO" (só `main`, frase de confirmação, segredos `PROD_*` no nível do repositório, marcador de Time Travel antes das migrations, chave de cifra enviada só na primeira vez, conferências só leitura e teste de fumaça) e seção `[env.production]` completa no `wrangler.toml` (domínio, `APP_ORIGIN`, observabilidade). README, estado atual, decisões, segurança, Asaas e guia de implementação atualizados. Removidos `infra/wrangler.*.example.toml` (substituídos pelas seções `[env.*]` do `wrangler.toml`; citavam R2, que o MVP não usa). Achado: no GitHub Free, segredos de *environment* param de funcionar em repositório privado; os segredos precisam ir para o nível do repositório antes da DEC-BASE-08.
 

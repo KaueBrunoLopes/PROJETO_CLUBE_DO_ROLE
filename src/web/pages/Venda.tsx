@@ -163,7 +163,7 @@ export function Venda({ loggedIn }: { loggedIn?: boolean }) {
               {view === 'lista' && <div className="cr-stack" role="list" aria-label="Benefícios dos parceiros">
                 {/* Mesmo ticket do app (DEC-055/056): foto à esquerda e canhoto na cor da categoria. Só o resumo: regras completas são do assinante (DEC-020). */}
                 {partners.flatMap(p => p.offers.map((o, i) => ({ p, o, i }))).slice(0, verTodos ? undefined : VITRINE_LIMITE).map(({ p, o, i }) => (
-                  <TicketMini key={`${p.id}-${o.id ?? i}`} cor={isTicketCor(p.categoryColor) ? p.categoryColor : suggestTicketCor(p.category)} partner={p.name} photo={p.photo} title={o.title} type={o.kind} value={o.value ?? null}
+                  <TicketMini key={`${p.id}-${o.id ?? i}`} cor={isTicketCor(p.categoryColor) ? p.categoryColor : suggestTicketCor(p.category)} partner={p.name} photo={p.photo} logo={p.logo} title={o.title} type={o.kind} value={o.value ?? null}
                     label={`${p.name}: ${o.title}. ${p.category}.`}
                     meta={<>{km.get(p.id) != null && <span className="cr-dist">{distanceLabel(km.get(p.id))} · </span>}{p.category}{p.locations[0]?.district ? ` · ${p.locations[0].district}` : ''}</>}
                     tags={(o.isNew || p.instagram) ? <>

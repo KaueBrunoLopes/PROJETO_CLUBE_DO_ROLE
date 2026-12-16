@@ -12,6 +12,7 @@ import { editionOnSale, quote, redeemGift, requestRefund, startPurchase, type Ed
 import { activeEntitlement, issueChallenge, receiptByChallenge } from '../lib/redeem';
 import { describeBenefit, type OfferType } from '../../shared/offers';
 import { ticketCor } from '../../shared/categorias';
+import { instagramHandle } from '../../shared/instagram';
 import { describeDays, formatMinutes, isValidToday, isWithinSchedule } from '../../shared/schedule';
 import { DEFAULT_MAP_STYLE, DEFAULT_RADIUS_KM, parseRadiusOptions } from '../../shared/geo';
 
@@ -56,7 +57,7 @@ export async function publicCatalog(env: Env, request: Request) {
   type PubLoc = { id: string; name: string; address: string; district: string | null; lat: number | null; lng: number | null };
   const partners = new Map<string, { id: string; name: string; description: string | null; instagram: string | null; photo: string | null; logo: string | null; featured: boolean; category: string; categoryColor: string; offers: { id: string; title: string; kind: string; value: number | null; isNew: boolean }[]; locations: PubLoc[] }>();
   for (const r of rows.results) {
-    if (!partners.has(r.pid)) partners.set(r.pid, { id: r.pid, name: r.name, description: r.description, instagram: r.instagram, photo: r.photo, logo: r.logo, featured: !!r.featured, category: r.category, categoryColor: ticketCor(r.category_color, r.category), offers: [], locations: [] });
+    if (!partners.has(r.pid)) partners.set(r.pid, { id: r.pid, name: r.name, description: r.description, instagram: instagramHandle(r.instagram), photo: r.photo, logo: r.logo, featured: !!r.featured, category: r.category, categoryColor: ticketCor(r.category_color, r.category), offers: [], locations: [] });
     partners.get(r.pid)!.offers.push({ id: r.oid, title: r.title, kind: r.type, value: r.value, isNew: sale.isNew(r.published_at) });
   }
   // DEC-050 (A1): economia estimada = soma de (economia média × usos na edição) das ofertas que têm o valor cadastrado.
@@ -178,7 +179,7 @@ export async function memberOffers(env: Env, request: Request, auth: Auth | null
   const offers = await env.DB.prepare(
     `SELECT o.id,v.title,v.type,v.value,v.cap_cents,v.eligible_items,v.excluded_items,v.days_mask,v.start_min,v.end_min,v.min_people,v.usage_limit,v.ref_value_cents,v.rules_text,o.published_at,
       EXISTS(SELECT 1 FROM favorites f WHERE f.user_id=? AND f.offer_id=o.id) favorite,
-      p.id partner_id,p.name partner,p.description partner_description,p.instagram,p.photo_url partner_photo,cat.name category,cat.color category_color,
+      p.id partner_id,p.name partner,p.description partner_description,p.instagram,p.photo_url partner_photo,p.logo_url partner_logo,cat.name category,cat.color category_color,
       (SELECT COUNT(*) FROM redemptions r WHERE r.user_id=? AND r.offer_id=o.id AND r.edition_id=? AND r.reversed_at IS NULL) used
      FROM offers o JOIN offer_versions v ON v.id=o.current_version_id JOIN partners p ON p.id=o.partner_id JOIN categories cat ON cat.id=p.category_id
      WHERE o.city_id=? AND o.status='PUBLISHED' AND p.active=1 ORDER BY cat.sort,p.name,v.title`)
@@ -195,6 +196,7 @@ export async function memberOffers(env: Env, request: Request, auth: Auth | null
     city: city!.name, editionId: ent!.edition_id, validUntil: ent!.valid_until,
     offers: offers.results.map(o => ({
       ...o,
+      instagram: instagramHandle(o.instagram as string | null),
       favorite: !!o.favorite,
       category_color: ticketCor(o.category_color, o.category),
       isNew: days > 0 && o.published_at !== null && o.published_at > newSince,
@@ -226,17 +228,17 @@ export async function challengeStatus(env: Env, auth: Auth | null, id: string) {
 export async function myRedemptions(env: Env, auth: Auth | null) {
   const a = requireUser(auth);
   const rows = await env.DB.prepare(
-    `SELECT r.id,r.receipt_code,r.created_at,r.reversed_at,r.snapshot_json,l.name location,p.photo_url photo,c.name category,c.color category_color
+    `SELECT r.id,r.receipt_code,r.created_at,r.reversed_at,r.snapshot_json,l.name location,p.photo_url photo,p.logo_url logo,c.name category,c.color category_color
      FROM redemptions r JOIN locations l ON l.id=r.location_id JOIN offers o ON o.id=r.offer_id JOIN partners p ON p.id=o.partner_id JOIN categories c ON c.id=p.category_id
      WHERE r.user_id=? ORDER BY r.created_at DESC LIMIT 200`)
-    .bind(a.user.id).all<{ id: string; receipt_code: string; created_at: number; reversed_at: number | null; snapshot_json: string; location: string; photo: string | null; category: string; category_color: string | null }>();
+    .bind(a.user.id).all<{ id: string; receipt_code: string; created_at: number; reversed_at: number | null; snapshot_json: string; location: string; photo: string | null; logo: string | null; category: string; category_color: string | null }>();
   let saved = 0;
   const items = rows.results.map(r => {
     const s = JSON.parse(r.snapshot_json) as { title: string; partner: string; refValueCents: number | null; type?: string; value?: number | null };
     if (!r.reversed_at && s.refValueCents) saved += s.refValueCents;
     // DEC-055: o ticket usado repete o visual do cupom (cor da categoria e foto atuais do parceiro; texto do momento do uso).
     return { id: r.id, receiptCode: r.receipt_code, at: r.created_at, reversed: !!r.reversed_at, title: s.title, partner: s.partner, location: r.location,
-      type: s.type ?? null, value: s.value ?? null, photo: r.photo, category: r.category, categoryColor: ticketCor(r.category_color, r.category) };
+      type: s.type ?? null, value: s.value ?? null, photo: r.photo, logo: r.logo, category: r.category, categoryColor: ticketCor(r.category_color, r.category) };
   });
   return json({ redemptions: items, estimatedSavingsCents: saved });
 }
