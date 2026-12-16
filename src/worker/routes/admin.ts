@@ -17,6 +17,7 @@ import { adminSatisfaction, setSatisfactionSettings } from './economia';
 import { archiveSuggestion, getEngagement, pushFirstPublished, sendCityPush, setEngagementSettings } from './admin-engajamento';
 import { repasseRoute } from './repasse';
 import { adminInfraRoute } from './admin-infra';
+import { adminRoteirosRoute } from './roteiros';
 import * as CL from './admin-clientes';
 import { exportWaitlist, getSaleSettings, notifyWaitlist, setSaleSettings } from './venda';
 import { courtesyOffersOf, grantCourtesy } from './admin-cortesias';
@@ -658,6 +659,8 @@ export async function adminRoute(env: Env, request: Request, auth: Auth | null, 
   if (visual) return visual;
   const infra = adminInfraRoute(ctx, m, r0, r1);
   if (infra) return infra;
+  const roteiros = adminRoteirosRoute(ctx, m, r0, r1, r2);
+  if (roteiros) return roteiros;
   if (r0 === 'partners') { if (m === 'POST' && !r1) return savePartner(ctx); if (m === 'PUT' && r1) return savePartner(ctx, r1); }
   if (r0 === 'locations') {
     if (m === 'POST' && !r1) return saveLocation(ctx); if (m === 'PUT' && r1 && !r2) return saveLocation(ctx, r1);

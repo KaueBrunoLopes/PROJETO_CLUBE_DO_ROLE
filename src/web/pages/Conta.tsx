@@ -14,6 +14,7 @@ import { Carimbo, Foto, TicketGrande, TicketMini } from '../ticket';
 import { instagramUrl } from '../../shared/instagram';
 import type { TicketCor } from '../../shared/categorias';
 import { EconomiaTela, PesquisaRapida } from '../economia';
+import { Roteiros } from '../roteiros';
 
 type Offer = {
   id: string; title: string; type: string; value: number | null; benefit: string; when: string; availableNow: boolean; validToday: boolean; isNew: boolean; favorite: boolean; remaining: number; usage_limit: number; partner: string; partner_description: string | null; partner_photo: string | null; partner_logo?: string | null; category_color: TicketCor;
@@ -156,6 +157,8 @@ function Catalogo({ citySlug, q, onOpen, until, edition, lista, perto, favs }: {
   if (!near) resto.sort((a, b) => Number(livre(b)) - Number(livre(a)));
   return (
     <>
+      {/* Início ≠ Usar cupom: no Início, os roteiros prontos de economia vêm primeiro (DEC-068). */}
+      {!lista && !filtrando && !q && !cat && <Roteiros citySlug={citySlug} offers={offers} onOpen={onOpen} />}
       {cats.length > 1 && <Categorias cats={cats} on={cat} set={setCat} cores={Object.fromEntries(offers.map(o => [o.category, o.category_color]))} />}
       <PertoBar perto={perto} radii={geo.radiusKm} radius={radius} setRadius={setRadius} agora={agora} setAgora={setAgora} view={view} setView={setView}
         extra={<>

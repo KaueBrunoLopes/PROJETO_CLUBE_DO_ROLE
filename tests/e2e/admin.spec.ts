@@ -1,8 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { login, totp } from './helpers';
 import { cortesiasNoPainel } from './cortesias';
+import { roteirosEconomia } from './roteiros-passos';
 
 test('admin passa pelo MFA, cria edição com datas locais e vê indicadores', async ({ page, browser }) => {
+  // Um teste só (o MFA do admin só se configura uma vez na base do E2E) cobrindo vários fluxos do painel.
+  test.setTimeout(120_000);
   await login(page, 'admin@exemplo.test', '/#/admin');
   const secret = (await page.locator('p.code.small').innerText()).trim();
   await page.getByLabel('Código').fill(totp(secret));
@@ -88,4 +91,6 @@ test('admin passa pelo MFA, cria edição com datas locais e vê indicadores', a
 
   // Cortesias com cupons escolhidos, prazo e WhatsApp (DEC-065).
   await cortesiasNoPainel(page, browser);
+  // Roteiros de economia (DEC-068).
+  await roteirosEconomia(page, browser);
 });
