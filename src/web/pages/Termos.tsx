@@ -5,15 +5,15 @@ import { CrApp, Head } from '../cliente';
  * Termos de uso (#/termos) e Política de privacidade (#/privacidade), na mesma página com âncoras.
  * O texto final vem da revisão jurídica; a versão vigente é controlada no painel (Configurações).
  */
-export function Termos({ secao = 'uso' }: { secao?: 'uso' | 'privacidade' }) {
+export function Termos({ secao = 'uso' }: { secao?: 'uso' | 'privacidade' | 'cancelamento' }) {
   useEffect(() => {
-    if (secao === 'privacidade') document.getElementById('privacidade')?.scrollIntoView();
+    if (secao !== 'uso') document.getElementById(secao)?.scrollIntoView();
     else window.scrollTo(0, 0);
   }, [secao]);
   const h3 = { fontSize: 16, marginTop: 16 } as const;
   return (
     <CrApp>
-      <Head title={secao === 'privacidade' ? 'Privacidade' : 'Termos de uso'} back="#/" lifted />
+      <Head title={secao === 'privacidade' ? 'Privacidade' : secao === 'cancelamento' ? 'Cancelamento' : 'Termos de uso'} back="#/" lifted />
       <article className="cr-scroll lift">
       <div className="cr-card sombra cr-pad prose" style={{ fontSize: 15, lineHeight: 1.5 }}>
       <p className="cr-alert">Versão em revisão jurídica. O texto definitivo será publicado antes do lançamento.</p>
@@ -24,7 +24,12 @@ export function Termos({ secao = 'uso' }: { secao?: 'uso' | 'privacidade' }) {
           <li>O Clube do Rolê dá acesso a benefícios oferecidos por estabelecimentos parceiros durante a edição contratada, na cidade escolhida.</li>
           <li>O acesso é pessoal, para maiores de 18 anos. Só o titular gera cupons; o acompanhante aproveita quando a regra do benefício permitir.</li>
           <li>Cada benefício tem regras, dias, horários e limite de usos próprios, mostrados no app antes do uso. O desconto é concedido pelo parceiro.</li>
-          <li>Pagamento pelo Asaas (Pix ou cartão). Arrependimento: cancelamento com reembolso integral em até 7 dias da compra.</li>
+          <li>Pagamento pelo Asaas (Pix ou cartão).</li>
+        </ul>
+        <h3 id="cancelamento" className="cr-title" style={{ ...h3, scrollMarginTop: 16 }}>Cancelamento e reembolso</h3>
+        <ul>
+          <li>Você pode cancelar em até 7 dias da compra, pela própria conta (direito de arrependimento).</li>
+          <li>Se ainda não usou nenhum cupom, o valor volta integralmente e de forma automática. Se já usou, a equipe analisa o pedido e responde por e-mail.</li>
         </ul>
       </section>
       <section id="privacidade" aria-labelledby="priv-t" style={{ scrollMarginTop: 16 }}>

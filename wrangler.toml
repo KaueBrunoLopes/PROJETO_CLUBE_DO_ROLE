@@ -43,13 +43,21 @@ database_name = "clube-role-homolog"
 database_id = "d0b70206-85a3-42f3-8a4e-6e9382d7e7eb"
 migrations_dir = "migrations"
 
-# ---- Produção: só com autorização explícita do Kaue. ----
+# ---- Produção: só com autorização explícita do Kaue. Passo a passo em docs/14-SUBIDA-EM-PRODUCAO.md. ----
+# Antes da primeira publicação: trocar os três PREENCHER_* abaixo (o workflow de produção para se algum sobrar).
 [env.production]
 name = "clube-role"
 workers_dev = false
+preview_urls = false
+# Domínio próprio (DEC-BASE-01). O DNS precisa estar na conta Cloudflare do clube; a Cloudflare cria o registro e o certificado.
+routes = [{ pattern = "PREENCHER_DOMINIO", custom_domain = true }]
+[env.production.observability]
+enabled = true
 [env.production.vars]
 APP_ENV = "production"
 EMAIL_PROVIDER = "resend"
+# Endereço público, sem barra no fim (ex.: https://dominio.com.br). Usado no login Google, no retorno do Asaas e nos links dos e-mails.
+APP_ORIGIN = "https://PREENCHER_DOMINIO"
 [env.production.triggers]
 crons = ["*/5 * * * *"]
 [[env.production.d1_databases]]

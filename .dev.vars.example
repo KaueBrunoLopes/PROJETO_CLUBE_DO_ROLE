@@ -1,5 +1,5 @@
 # Copie para .dev.vars (local) — nunca commite valores reais.
-# Em homolog/produção use `wrangler secret put NOME --env homolog`.
+# Em homologação e produção os segredos vão pelo GitHub (HOMOLOG_* e PROD_*) e são enviados pelos workflows de publicação (docs/14).
 APP_ORIGIN=http://127.0.0.1:8787
 ASAAS_API_KEY=
 ASAAS_WEBHOOK_TOKEN=
@@ -13,3 +13,9 @@ EMAIL_FROM=
 DATA_ENC_KEY=
 # E-mails (separados por vírgula) que viram admin no primeiro login.
 ADMIN_BOOTSTRAP_EMAILS=
+# Opcionais. Painel "Uso e limites": token só de leitura (Account Analytics: Read) e ID da conta Cloudflare.
+CF_ANALYTICS_TOKEN=
+CF_ACCOUNT_ID=
+# Estilo do mapa (vazio = OpenFreeMap).
+MAP_STYLE_URL=
+# NÃO definir ASAAS_BASE_URL em produção: o endereço real é escolhido por APP_ENV.
